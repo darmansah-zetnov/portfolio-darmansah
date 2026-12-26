@@ -7,14 +7,20 @@ import {
   createDarkStudioEnvironment,
   type BuiltPrincipleObject,
 } from './PrincipleObject';
+import type {
+  PrincipleSculptureKey,
+  PrinciplesTimelineState,
+} from '../../utils/principlesTimeline';
 
 interface Philosophy3DSceneProps {
   activeSculptureKey: SculptureKey;
   anchorRefs: React.MutableRefObject<Partial<Record<SculptureKey, HTMLDivElement | null>>>;
+  timelineStateRef?: React.MutableRefObject<PrinciplesTimelineState | null>;
+  embedded?: boolean;
   onWebglFallback?: (unavailable: boolean) => void;
 }
 
-const SCULPTURE_KEYS: SculptureKey[] = [
+const SCULPTURE_KEYS: PrincipleSculptureKey[] = [
   'p01',
   'p02',
   'p03',
@@ -58,6 +64,8 @@ interface SceneSlotState {
 export function Philosophy3DScene({
   activeSculptureKey,
   anchorRefs,
+  timelineStateRef,
+  embedded = false,
   onWebglFallback,
 }: Philosophy3DSceneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -90,12 +98,25 @@ export function Philosophy3DScene({
       return;
     }
 
+    const getViewportSize = () => {
+      if (embedded) {
+        const w = Math.max(container.clientWidth || window.innerWidth, 1);
+        const h = Math.max(container.clientHeight || window.innerHeight, 1);
+        return { w, h };
+      }
+      return {
+        w: Math.max(window.innerWidth, 1),
+        h: Math.max(window.innerHeight, 1),
+      };
+    };
+
+    const initialSize = getViewportSize();
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.04;
     renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.setSize(initialSize.w, initialSize.h, false);
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -131,7 +152,7 @@ export function Philosophy3DScene({
     // Camera distance calibrated for confident sculptural presence with zero clipping
     const fov = 34;
     const cameraZ = 8.4;
-    const camera = new THREE.PerspectiveCamera(fov, window.innerWidth / Math.max(window.innerHeight, 1), 0.1, 60);
+    const camera = new THREE.PerspectiveCamera(fov, initialSize.w / initialSize.h, 0.1, 60);
     camera.position.set(0, 0, cameraZ);
     camera.lookAt(0, 0, 0);
 
@@ -158,6 +179,7 @@ export function Philosophy3DScene({
 
     // Pre-warm Semesta slot for crisp transition from Contents into Principle 01
     ensureSlot('p01');
+    let lastPrewarmedIndex = 0;
 
     const pointer = { targetX: 0, targetY: 0, x: 0, y: 0 };
     const onPointerMove = (e: PointerEvent) => {
@@ -168,8 +190,7 @@ export function Philosophy3DScene({
     window.addEventListener('pointermove', onPointerMove, { passive: true });
 
     const onResize = () => {
-      const w = window.innerWidth;
-      const h = Math.max(window.innerHeight, 1);
+      const { w, h } = getViewportSize();
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
@@ -177,6 +198,8 @@ export function Philosophy3DScene({
     };
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
+    const ro = embedded ? new ResizeObserver(onResize) : null;
+    ro?.observe(container);
 
     const onContextLost = (e: Event) => {
       e.preventDefault();
@@ -189,6 +212,7 @@ export function Philosophy3DScene({
     let lastTime = performance.now();
     let frameId = 0;
     let disposed = false;
+    let wasStageVisible = false;
 
     const afterDraw = (cb: () => void) => {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -229,24 +253,146 @@ export function Philosophy3DScene({
       pointer.x = THREE.MathUtils.damp(pointer.x, pointer.targetX, 3.0, dt);
       pointer.y = THREE.MathUtils.damp(pointer.y, pointer.targetY, 3.0, dt);
 
-      const vw = Math.max(window.innerWidth, 1);
-      const vh = Math.max(window.innerHeight, 1);
+      const { w: vw, h: vh } = getViewportSize();
 
-      // Compute visible world dimensions at z=0 so DOM anchor rects map 1:1 to 3D space
+      // Compute visible world dimensions at z=0 so coordinates map 1:1 to stage space
       const worldHeight = 2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * cameraZ;
       const worldWidth = worldHeight * (vw / vh);
 
       const dampRate = isSoftwareGl ? 8.0 : 5.4;
+      const tlState = timelineStateRef?.current;
+      const hasTimelineGate = timelineStateRef !== undefined;
+      const useTimeline = Boolean(tlState && tlState.active);
+
+      // Strictly hide and clear the entire 3D canvas whenever outside the Ten Principles sequence
+      if (hasTimelineGate && !useTimeline) {
+        if (wasStageVisible) {
+          slots.forEach((slot) => {
+            slot.opacity = 0;
+            slot.positioned = false;
+            slot.obj.group.visible = false;
+          });
+          renderer.clear();
+          wasStageVisible = false;
+        }
+        if (container.style.visibility !== 'hidden') {
+          container.style.opacity = '0';
+          container.style.visibility = 'hidden';
+          container.style.filter = 'none';
+          container.style.willChange = 'auto';
+        }
+        if (isSoftwareGl) {
+          afterDraw(tick);
+        } else {
+          frameId = requestAnimationFrame(tick);
+        }
+        return;
+      }
+
+      if (hasTimelineGate && useTimeline && !wasStageVisible) {
+        wasStageVisible = true;
+        container.style.visibility = 'visible';
+      }
+
+      const closingExit = useTimeline
+        ? THREE.MathUtils.clamp(tlState?.closingExit ?? 0, 0, 1)
+        : 0;
+      if (hasTimelineGate && useTimeline) {
+        if (closingExit > 0.002) {
+          const blurPx = closingExit * 12;
+          const stageOpacity = Math.max(0, 1 - closingExit);
+          container.style.opacity = stageOpacity.toFixed(3);
+          container.style.filter = blurPx < 0.08 ? 'none' : `blur(${blurPx.toFixed(2)}px)`;
+          container.style.willChange = 'filter, opacity';
+        } else {
+          if (container.style.opacity !== '1') {
+            container.style.opacity = '1';
+          }
+          if (container.style.filter !== 'none' && container.style.filter !== '') {
+            container.style.filter = 'none';
+          }
+          if (container.style.willChange !== 'auto') {
+            container.style.willChange = 'auto';
+          }
+        }
+      }
+
+      if (useTimeline && tlState) {
+        // Silently pre-warm the upcoming sculpture one principle ahead for stutter-free handoffs
+        const nextIdx = tlState.activeIndex + 1;
+        if (nextIdx > lastPrewarmedIndex && nextIdx < SCULPTURE_KEYS.length) {
+          lastPrewarmedIndex = nextIdx;
+          const nextKey = SCULPTURE_KEYS[nextIdx];
+          if (!slots.has(nextKey)) {
+            ensureSlot(nextKey);
+          }
+        }
+      }
+
+      // Gently breathe studio key light angle with pointer for live curved reflections
+      keyLight.position.set(4.5 + pointer.x * 2.2, 5.2 - pointer.y * 1.4, 4.8);
 
       for (let i = 0; i < SCULPTURE_KEYS.length; i++) {
         const key = SCULPTURE_KEYS[i];
-        const anchor = anchorRefs.current[key];
-        if (!anchor) continue;
+        let centerX: number;
+        let centerY: number;
+        let stageW: number;
+        let stageH: number;
+        let rectW: number;
+        let rectH: number;
+        let targetOpacity: number;
+        let cueScaleMul = 1;
+        let cueRotX = 0;
+        let cueRotY = 0;
+        let cueRotZ = 0;
+        let cueZOffset: number | null = null;
 
-        const rect = anchor.getBoundingClientRect();
-        const centerX = rect.left + rect.width * 0.5;
-        const centerY = rect.top + rect.height * 0.5;
-        const targetOpacity = computeAnchorOpacity(centerY, vh);
+        if (useTimeline && tlState) {
+          const cue = tlState.cues[key];
+          if (!cue || cue.opacity < 0.005) {
+            const existing = slots.get(key);
+            if (existing) {
+              existing.opacity = THREE.MathUtils.damp(existing.opacity, 0, dampRate * 1.4, dt);
+              if (existing.opacity < 0.01) {
+                existing.opacity = 0;
+                existing.obj.group.visible = false;
+              }
+            }
+            continue;
+          }
+          centerX = cue.centerXFrac * vw;
+          centerY = cue.centerYFrac * vh;
+          stageW = cue.stageWidthFrac * vw;
+          stageH = cue.stageHeightFrac * vh;
+          rectW = stageW;
+          rectH = stageH;
+          targetOpacity = cue.opacity;
+          cueScaleMul = cue.scaleMul;
+          cueRotX = cue.rotOffsetX;
+          cueRotY = cue.rotOffsetY;
+          cueRotZ = cue.rotOffsetZ;
+          cueZOffset = cue.zOffset;
+        } else {
+          const anchor = anchorRefs.current[key];
+          if (!anchor) {
+            const existing = slots.get(key);
+            if (existing) {
+              existing.opacity = 0;
+              existing.obj.group.visible = false;
+            }
+            continue;
+          }
+
+          const rect = anchor.getBoundingClientRect();
+          centerX = rect.left + rect.width * 0.5;
+          centerY = rect.top + rect.height * 0.5;
+          rectW = rect.width;
+          rectH = rect.height;
+          const stageRect = anchor.parentElement?.getBoundingClientRect() ?? rect;
+          stageW = Math.max(stageRect.width, rect.width);
+          stageH = Math.max(stageRect.height, rect.height);
+          targetOpacity = computeAnchorOpacity(centerY, vh);
+        }
 
         const existingSlot = slots.get(key);
         if (!existingSlot && targetOpacity < 0.02) {
@@ -256,8 +402,12 @@ export function Philosophy3DScene({
         const slot = ensureSlot(key);
         const { obj } = slot;
 
-        // Smooth coordinated opacity fade
-        slot.opacity = THREE.MathUtils.damp(slot.opacity, targetOpacity, dampRate, dt);
+        // Smooth coordinated opacity fade (exact 1:1 sync during Principle 10's closing dissolve)
+        if (useTimeline && closingExit > 0.002 && key === 'p10') {
+          slot.opacity = targetOpacity;
+        } else {
+          slot.opacity = THREE.MathUtils.damp(slot.opacity, targetOpacity, useTimeline ? dampRate * 1.55 : dampRate, dt);
+        }
         if (slot.opacity < 0.01 && targetOpacity < 0.01) {
           obj.group.visible = false;
           continue;
@@ -265,21 +415,17 @@ export function Philosophy3DScene({
 
         obj.group.visible = true;
 
-        // Convert anchor center to world coordinates at z=0
+        // Convert viewport center to world coordinates at z=0
         const targetWorldX = ((centerX / vw) * 2 - 1) * (worldWidth * 0.5);
         const targetWorldY = -((centerY / vh) * 2 - 1) * (worldHeight * 0.5);
 
-        // Compute target scale proportional to anchor size (or dominant smartphone width fraction when set)
-        const minDimPx = Math.min(rect.width, rect.height);
+        // Compute target scale proportional to visual stage (exact silhouette-aware fitting for Semesta)
+        const minDimPx = Math.min(rectW, rectH);
         const pxToWorld = worldHeight / vh;
         let baseObjectScale: number;
         let fadeScale: number;
         if (obj.mobileWidthFraction && obj.visualSpan) {
           if (obj.verticalSpan) {
-            // Exact silhouette-aware responsive fitting for smartphone, tablet, desktop, and large desktop
-            const stageRect = anchor.parentElement?.getBoundingClientRect() ?? rect;
-            const stageW = Math.max(stageRect.width, rect.width);
-            const stageH = Math.max(stageRect.height, rect.height);
             const silhouetteAspect = obj.visualSpan / obj.verticalSpan;
 
             let targetWidthPx: number;
@@ -287,27 +433,22 @@ export function Philosophy3DScene({
             let maxHeightPx: number;
 
             if (vw < 640) {
-              // Smartphone portrait: 88-92% of viewport width with clean side margins
               targetWidthPx = vw * obj.mobileWidthFraction;
               maxWidthPx = vw - 24;
               maxHeightPx = Math.min(stageH * 0.96, vh * 0.34);
             } else if (vw < 1024 && vw > vh) {
-              // Smartphone landscape: prominent width balanced safely against short landscape height
               targetWidthPx = stageW * 0.80;
               maxWidthPx = vw - 48;
               maxHeightPx = Math.min(vh * 0.50, stageH * 0.96);
             } else if (vw < 1024) {
-              // Tablet portrait: 84-90% of available visual-stage width
               targetWidthPx = stageW * (obj.tabletWidthFraction ?? 0.87);
               maxWidthPx = vw - 48;
               maxHeightPx = Math.min(vh * 0.38, stageH * 0.96);
             } else if (vw < 1280) {
-              // Tablet landscape: 84-90% of available visual-stage width
               targetWidthPx = stageW * (obj.tabletWidthFraction ?? 0.87);
               maxWidthPx = Math.min(stageW * 0.92, vw - 64);
               maxHeightPx = Math.min(vh * 0.45, stageH * 0.96);
             } else {
-              // Desktop, large desktop & ultrawide: 82-88% of visual stage capped cleanly around 680px
               targetWidthPx = Math.min(
                 stageW * (obj.desktopWidthFraction ?? 0.86),
                 obj.desktopMaxPx ?? 680
@@ -323,9 +464,8 @@ export function Philosophy3DScene({
             const isMobile = vw < 640;
             const targetWidthPx = isMobile
               ? vw * obj.mobileWidthFraction
-              : Math.min(rect.width * (obj.desktopScaleBoost ?? 1.16), 540);
-            // Balance maximum mobile presence against clean vertical air above/below the crown vertices
-            const maxHeightPx = isMobile ? minDimPx * 1.07 : rect.height * 1.44;
+              : Math.min(rectW * (obj.desktopScaleBoost ?? 1.16), 540);
+            const maxHeightPx = isMobile ? minDimPx * 1.07 : rectH * 1.44;
             const aspectSafePx = Math.min(targetWidthPx, maxHeightPx * (obj.mobileMaxAspect ?? 1.14));
             baseObjectScale = (aspectSafePx * pxToWorld) / obj.visualSpan;
             fadeScale = 0.86 + slot.opacity * 0.14;
@@ -335,26 +475,28 @@ export function Philosophy3DScene({
           baseObjectScale = desiredDiameterWorld / 2.24; // normalized around ~2.24 unit object span
           fadeScale = 0.88 + slot.opacity * 0.26; // settles at ~1.14x confident visual emphasis
         }
-        const targetScale = baseObjectScale * fadeScale;
+        const targetScale = baseObjectScale * fadeScale * cueScaleMul;
 
-        // Initialize position immediately on first reveal or unpositioned hero so objects never drift across text
+        // Initialize position immediately on first reveal so objects never drift across text
         if (!slot.positioned || (slot.opacity < 0.04 && targetOpacity >= 0.02)) {
           slot.posX = targetWorldX;
           slot.posY = targetWorldY;
           slot.scale = targetScale;
           slot.positioned = true;
         } else {
-          slot.posX = THREE.MathUtils.damp(slot.posX, targetWorldX, dampRate * 1.4, dt);
-          slot.posY = THREE.MathUtils.damp(slot.posY, targetWorldY, dampRate * 1.4, dt);
-          slot.scale = THREE.MathUtils.damp(slot.scale, targetScale, dampRate, dt);
+          const posRate = useTimeline ? dampRate * 1.75 : dampRate * 1.4;
+          slot.posX = THREE.MathUtils.damp(slot.posX, targetWorldX, posRate, dt);
+          slot.posY = THREE.MathUtils.damp(slot.posY, targetWorldY, posRate, dt);
+          slot.scale = THREE.MathUtils.damp(slot.scale, targetScale, posRate, dt);
         }
 
         const floatY = obj.lockAxis
           ? 0
           : Math.sin(elapsed * 0.78 + i * 0.85) * obj.floatAmp * motionFlag * baseObjectScale;
-        const scrollTilt = ((centerY / vh) - 0.5) * 0.42;
+        const scrollTilt = useTimeline ? 0 : ((centerY / vh) - 0.5) * 0.42;
+        const targetZ = cueZOffset !== null ? cueZOffset : (slot.opacity - 1) * 1.1;
 
-        obj.group.position.set(slot.posX, slot.posY + floatY, (slot.opacity - 1) * 1.1);
+        obj.group.position.set(slot.posX, slot.posY + floatY, targetZ);
         obj.group.scale.setScalar(slot.scale);
 
         if (obj.lockAxis) {
@@ -368,11 +510,15 @@ export function Philosophy3DScene({
           }
         } else {
           obj.group.rotation.x =
-            obj.baseRot.x + elapsed * obj.spinRate.x * motionFlag + pointer.y * 0.16 + scrollTilt * 0.45;
+            obj.baseRot.x +
+            elapsed * obj.spinRate.x * motionFlag +
+            pointer.y * 0.16 +
+            scrollTilt * 0.45 +
+            cueRotX;
           obj.group.rotation.y =
-            obj.baseRot.y + elapsed * obj.spinRate.y * motionFlag + pointer.x * 0.26;
+            obj.baseRot.y + elapsed * obj.spinRate.y * motionFlag + pointer.x * 0.26 + cueRotY;
           obj.group.rotation.z =
-            obj.baseRot.z + Math.sin(elapsed * 0.34 + i) * 0.04 * motionFlag;
+            obj.baseRot.z + Math.sin(elapsed * 0.34 + i) * 0.04 * motionFlag + cueRotZ;
         }
 
         if (obj.subGroups) {
@@ -409,9 +555,6 @@ export function Philosophy3DScene({
           u.uPointer.value.set(pointer.x, pointer.y);
         }
 
-        // Gently breathe studio key light angle with pointer for live curved reflections
-        keyLight.position.set(4.5 + pointer.x * 2.2, 5.2 - pointer.y * 1.4, 4.8);
-
         for (let m = 0; m < obj.extraMaterials.length; m++) {
           const mat = obj.extraMaterials[m];
           if ('opacity' in mat) {
@@ -439,6 +582,7 @@ export function Philosophy3DScene({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
+      ro?.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
 
       slots.forEach(({ obj }) => {
@@ -455,18 +599,27 @@ export function Philosophy3DScene({
         container.removeChild(renderer.domElement);
       }
     };
-  }, [anchorRefs, onWebglFallback]);
+  }, [anchorRefs, embedded, onWebglFallback, timelineStateRef]);
 
   if (fallback) {
     return null;
   }
+
+  const gatedInitialStyle = timelineStateRef
+    ? { opacity: 0, visibility: 'hidden' as const }
+    : undefined;
 
   return (
     <div
       ref={containerRef}
       data-testid="philosophy-shared-canvas"
       data-active-sculpture={activeSculptureKey}
-      className="pointer-events-none fixed inset-0 z-[1]"
+      style={gatedInitialStyle}
+      className={
+        embedded
+          ? 'pointer-events-none absolute inset-0 z-0'
+          : 'pointer-events-none fixed inset-0 z-[1]'
+      }
     />
   );
 }

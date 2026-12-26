@@ -12,7 +12,7 @@ export function PhilosophyIntroduction({ language }: PhilosophyIntroductionProps
     <section
       id="preface"
       aria-labelledby="preface-heading"
-      className="relative z-10 flex min-h-[100svh] snap-start scroll-mt-0 flex-col border-b border-white/[0.08]"
+      className="relative z-10 flex min-h-[100svh] scroll-mt-0 flex-col"
     >
       <SectionHeaderRow>
         <h2

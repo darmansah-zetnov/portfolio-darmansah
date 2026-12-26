@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { ArrowDownRight } from 'lucide-react';
 import type { LanguageCode } from '../../data/philosophy';
 
@@ -67,19 +67,6 @@ export function SemestaEditorialReflection({
 
   const copy = ACTION_COPY[language];
 
-  // Relax touch scroll snapping while expanded so readers never feel trapped on small screens
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    if (isExpanded) {
-      document.documentElement.setAttribute('data-semesta-expanded', 'true');
-    } else {
-      document.documentElement.removeAttribute('data-semesta-expanded');
-    }
-    return () => {
-      document.documentElement.removeAttribute('data-semesta-expanded');
-    };
-  }, [isExpanded]);
-
   const handleToggle = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     setIsExpanded((prev) => !prev);
@@ -96,7 +83,8 @@ export function SemestaEditorialReflection({
 
       <div
         key={`semesta-body-${language}`}
-        className="break-normal text-left text-[13.5px] font-light leading-[1.68] text-[#C8C5CE] sm:text-[14px] lg:text-[14.5px]"
+        lang={language}
+        className="philosophy-body-justify text-[13.5px] font-light leading-[1.68] text-[#C8C5CE] sm:text-[14px] lg:text-[14.5px]"
       >
         <p className="m-0">
           <span>{excerptParagraph}</span>

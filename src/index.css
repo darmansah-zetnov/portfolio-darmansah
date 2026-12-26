@@ -35,26 +35,6 @@
     scrollbar-width: thin;
   }
 
-  /* Gentle touch-driven snapping for smartphones & tablets (portrait and landscape) without
-     forced section dragging. Desktop pointer devices keep natural wheel/trackpad scrolling. */
-  @media (hover: none) and (pointer: coarse), (max-width: 1023px) {
-    html[data-book-scroll="true"] {
-      scroll-snap-type: y proximity;
-    }
-
-    /* Release scroll snapping while a Contents accordion or Semesta's inline reflection
-       is expanded so visitors can read freely without scroll trapping. */
-    html[data-book-scroll="true"][data-contents-expanded="true"],
-    html[data-book-scroll="true"][data-semesta-expanded="true"] {
-      scroll-snap-type: none;
-    }
-
-    /* Allow smooth, continuous, reversible scrubbing through the hero */
-    html[data-book-scroll="true"][data-hero-active="true"]:not([data-contents-expanded="true"]) {
-      scroll-snap-type: y proximity;
-    }
-  }
-
   html[data-book-scroll="true"]::-webkit-scrollbar-track {
     background: transparent;
   }
@@ -166,6 +146,68 @@
   text-shadow: 0 0 18px rgba(216, 184, 255, 0.14);
 }
 
+@layer components {
+  /* Editorial book-grade typesetting strictly for /philosophy body-text paragraphs.
+     Consistent full inter-word justification across mobile, tablet, and desktop. */
+  .reflection-text,
+  .philosophy-body-justify {
+    text-align: justify;
+    text-align-last: auto;
+    text-justify: inter-word;
+    word-spacing: normal;
+    word-break: normal;
+    letter-spacing: inherit;
+    text-wrap: normal;
+    -webkit-hyphens: auto;
+    hyphens: auto;
+  }
+
+  /* Applied per non-final measured line inside the masked L->R reflection reveal */
+  .philosophy-body-justify-line {
+    text-align: justify;
+    text-align-last: justify;
+    text-justify: inter-word;
+    word-spacing: normal;
+    white-space: nowrap;
+  }
+
+  /* Scoped strictly to /philosophy closing section paragraphs: natural spacing without
+     forced hyphenation; left-aligned on narrow mobile, controlled justify on tablet/desktop. */
+  .closing-editorial-text {
+    text-align: left;
+    text-align-last: left;
+    word-spacing: normal;
+    word-break: normal;
+    overflow-wrap: normal;
+    -webkit-hyphens: none;
+    hyphens: none;
+    letter-spacing: inherit;
+  }
+
+  @media (min-width: 768px) {
+    .closing-editorial-text {
+      text-align: justify;
+      text-align-last: left;
+      text-justify: inter-word;
+    }
+  }
+
+  .closing-editorial-line {
+    text-align: left;
+    text-align-last: left;
+    word-spacing: normal;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 768px) {
+    .closing-editorial-line {
+      text-align: justify;
+      text-align-last: justify;
+      text-justify: inter-word;
+    }
+  }
+}
+
 .philosophy-hero-lead {
   font-family: var(--font-philosophy);
   font-weight: 300;
@@ -217,6 +259,67 @@
    outer boundary (right-4 = 1rem on <640px, sm:right-7 = 1.75rem on >=640px). */
 :root {
   --philosophy-content-gutter: 1rem;
+
+  /* 8-tier Philosophy Editorial Typography Hierarchy (Inter Light primary) */
+  /* 1. Main Title */
+  --philo-main-title-size: clamp(2.5rem, 6.2vw, 5.25rem);
+  --philo-main-title-weight: 300;
+  --philo-main-title-tracking: -0.05em;
+  --philo-main-title-leading: 0.98;
+  --philo-main-title-color: #f5f5f7;
+
+  /* 2. Subheading 1 */
+  --philo-subheading-1-size: clamp(2.15rem, 4.1vw, 3.25rem);
+  --philo-subheading-1-weight: 300;
+  --philo-subheading-1-tracking: -0.04em;
+  --philo-subheading-1-leading: 1.04;
+  --philo-subheading-1-color: #f4f1f8;
+
+  /* 3. Subheading 2 */
+  --philo-subheading-2-size: clamp(1.2rem, 2vw, 1.55rem);
+  --philo-subheading-2-weight: 300;
+  --philo-subheading-2-tracking: -0.02em;
+  --philo-subheading-2-leading: 1.22;
+  --philo-subheading-2-color: #f4f1f8;
+
+  /* 4. Tagline 1 */
+  --philo-tagline-1-size: clamp(0.875rem, 0.35vw + 0.8rem, 1rem);
+  --philo-tagline-1-weight: 300;
+  --philo-tagline-1-tracking: 0em;
+  --philo-tagline-1-leading: 1.55;
+  --philo-tagline-1-color: #a5a0ad;
+
+  /* 5. Tagline 2 */
+  --philo-tagline-2-size: clamp(0.8125rem, 0.25vw + 0.76rem, 0.9375rem);
+  --philo-tagline-2-weight: 300;
+  --philo-tagline-2-tracking: 0em;
+  --philo-tagline-2-leading: 1.42;
+  --philo-tagline-2-color: rgba(202, 182, 232, 0.74);
+
+  /* 6. Tagline 3 */
+  --philo-tagline-3-size: clamp(0.75rem, 0.15vw + 0.72rem, 0.84375rem);
+  --philo-tagline-3-weight: 300;
+  --philo-tagline-3-tracking: 0.02em;
+  --philo-tagline-3-leading: 1.4;
+  --philo-tagline-3-color: rgba(165, 160, 173, 0.78);
+
+  /* 7. Body Text 1 */
+  --philo-body-1-size: clamp(0.9375rem, 0.3vw + 0.86rem, 1.0625rem);
+  --philo-body-1-weight: 300;
+  --philo-body-1-tracking: 0em;
+  --philo-body-1-leading: 1.65;
+  --philo-body-1-color: #d8d4df;
+
+  /* 8. Body Text 2 */
+  --philo-body-2-size: clamp(0.8125rem, 0.2vw + 0.77rem, 0.9rem);
+  --philo-body-2-weight: 300;
+  --philo-body-2-tracking: 0em;
+  --philo-body-2-leading: 1.6;
+  --philo-body-2-color: #b5b0be;
+
+  /* Subtle semantic accents for index markers & hairlines */
+  --philo-roman-color: #b48af5;
+  --philo-divider-color: rgba(244, 241, 248, 0.08);
 }
 
 @media (min-width: 640px) {
@@ -229,6 +332,80 @@
   width: 100%;
   margin-inline: auto;
   padding-inline: var(--philosophy-content-gutter);
+}
+
+/* Reusable 8-tier typography utility classes (opt-in per section) */
+.philo-main-title {
+  font-family: var(--font-philosophy);
+  font-size: var(--philo-main-title-size);
+  font-weight: var(--philo-main-title-weight);
+  letter-spacing: var(--philo-main-title-tracking);
+  line-height: var(--philo-main-title-leading);
+  color: var(--philo-main-title-color);
+}
+
+.philo-subheading-1 {
+  font-family: var(--font-philosophy);
+  font-size: var(--philo-subheading-1-size);
+  font-weight: var(--philo-subheading-1-weight);
+  letter-spacing: var(--philo-subheading-1-tracking);
+  line-height: var(--philo-subheading-1-leading);
+  color: var(--philo-subheading-1-color);
+}
+
+.philo-subheading-2 {
+  font-family: var(--font-philosophy);
+  font-size: var(--philo-subheading-2-size);
+  font-weight: var(--philo-subheading-2-weight);
+  letter-spacing: var(--philo-subheading-2-tracking);
+  line-height: var(--philo-subheading-2-leading);
+  color: var(--philo-subheading-2-color);
+}
+
+.philo-tagline-1 {
+  font-family: var(--font-philosophy);
+  font-size: var(--philo-tagline-1-size);
+  font-weight: var(--philo-tagline-1-weight);
+  letter-spacing: var(--philo-tagline-1-tracking);
+  line-height: var(--philo-tagline-1-leading);
+  color: var(--philo-tagline-1-color);
+}
+
+.philo-tagline-2 {
+  font-family: var(--font-philosophy);
+  font-size: var(--philo-tagline-2-size);
+  font-weight: var(--philo-tagline-2-weight);
+  font-style: italic;
+  letter-spacing: var(--philo-tagline-2-tracking);
+  line-height: var(--philo-tagline-2-leading);
+  color: var(--philo-tagline-2-color);
+}
+
+.philo-tagline-3 {
+  font-family: var(--font-philosophy);
+  font-size: var(--philo-tagline-3-size);
+  font-weight: var(--philo-tagline-3-weight);
+  letter-spacing: var(--philo-tagline-3-tracking);
+  line-height: var(--philo-tagline-3-leading);
+  color: var(--philo-tagline-3-color);
+}
+
+.philo-body-1 {
+  font-family: var(--font-philosophy);
+  font-size: var(--philo-body-1-size);
+  font-weight: var(--philo-body-1-weight);
+  letter-spacing: var(--philo-body-1-tracking);
+  line-height: var(--philo-body-1-leading);
+  color: var(--philo-body-1-color);
+}
+
+.philo-body-2 {
+  font-family: var(--font-philosophy);
+  font-size: var(--philo-body-2-size);
+  font-weight: var(--philo-body-2-weight);
+  letter-spacing: var(--philo-body-2-tracking);
+  line-height: var(--philo-body-2-leading);
+  color: var(--philo-body-2-color);
 }
 
 /* Digital-book principle page sizing with dynamic mobile viewport and safe-area insets */

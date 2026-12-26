@@ -273,6 +273,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
   const heroHeaderRef = useRef<HTMLElement | null>(null);
   const headlineLeadRef = useRef<HTMLSpanElement | null>(null);
   const headlineEmphasisRef = useRef<HTMLSpanElement | null>(null);
+  const taglineRef = useRef<HTMLParagraphElement | null>(null);
   const stage2PinTrackRef = useRef<HTMLDivElement | null>(null);
   const stage2TextRef = useRef<HTMLParagraphElement | null>(null);
   const stage2LineWrapRefs = useRef<Array<HTMLSpanElement | null>>([]);
@@ -327,6 +328,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
   });
 
   const [activeStageIndex, setActiveStageIndex] = useState(0);
+  const [taglineEntered, setTaglineEntered] = useState(false);
   const paragraphs = PHILOSOPHY_PREFACE.paragraphs[language];
   const [stage2Lines, setStage2Lines] = useState<string[]>(() => [paragraphs[0]]);
   const stage3Words = useMemo(() => paragraphs[1].split(' '), [paragraphs]);
@@ -373,6 +375,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
     const headerEl = heroHeaderRef.current;
     const leadEl = headlineLeadRef.current;
     const emphEl = headlineEmphasisRef.current;
+    const taglineEl = taglineRef.current;
     let hProg = 0;
     if (pinTrackEl && headerEl && leadEl && emphEl) {
       const pinRect = pinTrackEl.getBoundingClientRect();
@@ -389,6 +392,12 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
         emphEl.style.filter = 'none';
         emphEl.style.transform = 'none';
         emphEl.style.willChange = 'auto';
+        if (taglineEl) {
+          taglineEl.style.opacity = simpleOpacity.toFixed(3);
+          taglineEl.style.filter = 'none';
+          taglineEl.style.transform = 'none';
+          taglineEl.style.willChange = 'auto';
+        }
       } else {
         // Synchronized editorial separation: same timing, easing, opacity fade, and blur intensity
         const exitT = smootherstep(0.1, 0.8, hProg);
@@ -410,6 +419,19 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
         emphEl.style.filter = exitFilter;
         emphEl.style.transform = `translate3d(${driftX.toFixed(1)}px, ${driftY.toFixed(1)}px, 0)`;
         emphEl.style.willChange = exitWillChange;
+
+        // Tagline: synchronized downward drift, fade, and blur with a subtle trailing beat
+        if (taglineEl) {
+          const tagExitT = smootherstep(0.12, 0.8, hProg);
+          const tagOpacity = (1 - tagExitT).toFixed(3);
+          const tagBlur = tagExitT * 8.5;
+          const tagFilter = tagBlur > 0.08 ? `blur(${tagBlur.toFixed(2)}px)` : 'none';
+          const tagDriftY = tagExitT * (isNarrow ? 30 : 48);
+          taglineEl.style.opacity = tagOpacity;
+          taglineEl.style.filter = tagFilter;
+          taglineEl.style.transform = `translate3d(0, ${tagDriftY.toFixed(1)}px, 0)`;
+          taglineEl.style.willChange = exitWillChange;
+        }
       }
 
       headerEl.style.visibility = hProg >= 0.998 ? 'hidden' : 'visible';
@@ -509,29 +531,33 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
     let scrollTurn = 0;
     let activeIdx = 0;
 
+    // Subtle responsive upward framing for the hero 3D sculpture while keeping its lower arc touching "The mind behind"
+    const heroCenterFrac = isNarrow ? 0.465 : aspect < 1.15 ? 0.455 : 0.445;
+    const postExitCenterFrac = heroCenterFrac - 0.03;
+
     // Continuous choreography linked directly to real DOM positions (fully reversible!)
     if (hProg < 0.84) {
-      // Hold exact approved opening hero sculpture pose while headline remains visible/exiting
-      centerFrac = 0.5;
+      // Hold slightly elevated hero sculpture pose while headline remains visible/exiting
+      centerFrac = heroCenterFrac;
       scale = 1;
       camAzDeltaDeg = 0;
       camElDeltaDeg = 0;
       scrollTurn = 0;
       activeIdx = 0;
     } else if (hProg < 1) {
-      // ONLY after BOTH headline lines have completely disappeared: gentle upward (~5%) & slight scale (~90%) transition
+      // ONLY after BOTH headline lines have completely disappeared: gentle upward & slight scale (~90%) transition
       const t = smootherstep(0.84, 1, hProg);
-      centerFrac = lerp(0.5, 0.45, t);
+      centerFrac = lerp(heroCenterFrac, postExitCenterFrac, t);
       scale = lerp(1, 0.9, t);
       camAzDeltaDeg = lerp(0, -4, t);
       camElDeltaDeg = lerp(0, 2, t);
       scrollTurn = lerp(0, 0.05, t);
       activeIdx = 0;
     } else if (s2PinRect.top > 0) {
-      // Phase 1 — Approach: sculpture glides smoothly from post-exit pose (0.45, 0.90)
+      // Phase 1 — Approach: sculpture glides smoothly from post-exit pose
       // to its designated Stage 02 resting position while Stage 02 stays hidden
       const t = smootherstep(1, 0, s2PinTopFrac);
-      centerFrac = lerp(0.45, dockCenterFrac, t);
+      centerFrac = lerp(postExitCenterFrac, dockCenterFrac, t);
       scale = lerp(0.9, dockScale, t);
       camAzDeltaDeg = lerp(-4, -10, t);
       camElDeltaDeg = lerp(2, 5, t);
@@ -662,32 +688,17 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
     return () => mq.removeEventListener?.('change', onChange);
   }, [syncFromScroll]);
 
-  // Relax touch scroll snapping across the continuous hero storytelling sequence
+  // Subtle delayed entrance reveal for the hero tagline after the headline settles
   useEffect(() => {
-    const hero = heroSectionRef.current;
-    if (!hero) return;
-
-    const setHeroActive = (active: boolean) => {
-      if (active) {
-        document.documentElement.setAttribute('data-hero-active', 'true');
-      } else {
-        document.documentElement.removeAttribute('data-hero-active');
-      }
-    };
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        setHeroActive(entries.some((entry) => entry.isIntersecting));
-      },
-      { threshold: 0.01 }
-    );
-    observer.observe(hero);
-    setHeroActive(true);
-
-    return () => {
-      observer.disconnect();
-      document.documentElement.removeAttribute('data-hero-active');
-    };
+    if (typeof window === 'undefined') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setTaglineEntered(true);
+      return;
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      setTaglineEntered(true);
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, []);
 
   // Keep choreography synchronized with scroll & resize
@@ -772,7 +783,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
       id="philosophy-hero"
       aria-label="The Philosophy — Electric Obsidian"
       data-hero-stage={activeStageIndex + 1}
-      className="relative z-[1] border-b border-white/[0.08] bg-[#000000]"
+      className="relative z-[1] bg-[#000000]"
     >
       {/* ONE persistent 3D WebGL scene traveling smoothly down through the real editorial document */}
       <div className="pointer-events-none fixed inset-0 z-[1] flex items-center justify-center overflow-hidden">
@@ -816,7 +827,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
             </SectionHeaderRow>
           </div>
 
-          <div className="mx-auto w-full max-w-[1380px] px-6 pb-[11svh] sm:px-10 sm:pb-[10svh] md:px-12 lg:px-14 lg:pb-[9svh] xl:px-16">
+          <div className="mx-auto w-full max-w-[1380px] px-6 pb-[7.5svh] sm:px-10 sm:pb-[7svh] md:px-12 lg:px-14 lg:pb-[6svh] xl:px-16">
             <h1 className="flex w-full flex-col items-start drop-shadow-[0_8px_32px_rgba(0,0,0,0.92)]">
               <span
                 ref={headlineLeadRef}
@@ -831,6 +842,23 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
                 {PHILOSOPHY_HERO.headlineEmphasis}
               </span>
             </h1>
+            <p
+              ref={taglineRef}
+              className="philosophy-type mt-[clamp(1.1rem,2.2svh,1.75rem)] text-left text-[clamp(0.9375rem,0.35vw+0.84rem,1.0625rem)] font-light not-italic leading-[1.5] text-[#F4F1F8]/[0.72] drop-shadow-[0_4px_18px_rgba(0,0,0,0.92)]"
+            >
+              <span
+                style={{
+                  opacity: taglineEntered ? 1 : 0,
+                  filter: taglineEntered ? 'blur(0px)' : 'blur(6px)',
+                  transform: taglineEntered ? 'translate3d(0, 0, 0)' : 'translate3d(0, 6px, 0)',
+                  transition:
+                    'opacity 760ms cubic-bezier(0.22, 1, 0.36, 1) 260ms, filter 780ms cubic-bezier(0.22, 1, 0.36, 1) 260ms, transform 760ms cubic-bezier(0.22, 1, 0.36, 1) 260ms',
+                }}
+                className="block motion-reduce:!transform-none motion-reduce:!filter-none motion-reduce:!opacity-100 motion-reduce:!transition-none"
+              >
+                {PHILOSOPHY_HERO.tagline[language]}
+              </span>
+            </p>
           </div>
         </header>
       </div>

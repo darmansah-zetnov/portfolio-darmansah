@@ -56,8 +56,10 @@ export const PHILOSOPHY_HERO = {
   eyebrow: 'Philosophy',
   headlineLead: 'The mind behind',
   headlineEmphasis: 'the Work',
-  tagline:
-    'An evolving personal perspective on the world, life, people, and the principles that guide how I think, make decisions, solve problems, and contribute.',
+  tagline: {
+    en: 'A perspective shaped along the way, continually questioned and refined through experience.',
+    id: 'Sebuah perspektif yang terbentuk seiring perjalanan, terus dipertanyakan dan disempurnakan melalui pengalaman.',
+  },
   supportingLabel: 'TEN PRINCIPLES',
 };
 

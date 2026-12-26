@@ -71,7 +71,7 @@ export function PrincipleSection({
       data-principle-id={principle.id}
       data-principle-active={isActive ? 'true' : 'false'}
       onClick={() => onSelectPrinciple(principle.id)}
-      className="principle-page-section relative z-10 flex scroll-mt-0 snap-start flex-col border-t border-white/[0.08]"
+      className="principle-page-section relative z-10 flex scroll-mt-0 flex-col"
     >
       {/* Shared horizontal header row: tall thin Arabic principle numeral on the left, hamburger slot on the right */}
       <SectionHeaderRow topPadding={isSemesta ? 'pt-5 sm:pt-6' : 'pt-4 sm:pt-6'}>
@@ -167,13 +167,17 @@ export function PrincipleSection({
                   ) : (
                     <p
                       key={`${principle.id}-${language}`}
-                      className="max-w-[40ch] break-normal text-left text-[13.5px] font-light leading-[1.68] text-[#C8C5CE] sm:max-w-[46ch] sm:text-[14px] lg:max-w-[52ch] lg:text-[14.5px]"
+                      lang={language}
+                      className="philosophy-body-justify max-w-[40ch] text-[13.5px] font-light leading-[1.68] text-[#C8C5CE] sm:max-w-[46ch] sm:text-[14px] lg:max-w-[52ch] lg:text-[14.5px]"
                     >
                       {paragraphs.join(' ')}
                     </p>
                   )
                 ) : (
-                  <p className="max-w-[40ch] break-normal text-left text-[13.5px] font-light leading-[1.68] text-[#C8C5CE]/80 sm:max-w-[46ch] sm:text-[14px] lg:max-w-[52ch] lg:text-[14.5px]">
+                  <p
+                    lang={language}
+                    className="philosophy-body-justify max-w-[40ch] text-[13.5px] font-light leading-[1.68] text-[#C8C5CE]/80 sm:max-w-[46ch] sm:text-[14px] lg:max-w-[52ch] lg:text-[14.5px]"
+                  >
                     {pendingCopy.reflectionPending}
                   </p>
                 )}

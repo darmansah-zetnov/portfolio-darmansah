@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../data/routes';
 import { useLanguage } from '../../context/LanguageContext';
 import { LanguageSelector } from '../philosophy/LanguageSelector';
@@ -17,13 +17,17 @@ export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [visible, setVisible] = useState(true);
+  const [isAtTop, setIsAtTop] = useState(true);
   const location = useLocation();
+  const navigate = useNavigate();
   const isPhilosophyRoute = location.pathname === '/philosophy';
   const navVisible = visible || menuOpen;
+  const labelVisible = isPhilosophyRoute && isAtTop && !menuOpen;
   const { language, setLanguage } = useLanguage();
 
   const lastScrollYRef = useRef(0);
   const visibleRef = useRef(true);
+  const isAtTopRef = useRef(true);
   const menuOpenRef = useRef(false);
   const closeTimerRef = useRef<number | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -37,17 +41,50 @@ export function SiteHeader() {
     setMenuOpen(true);
   };
 
-  const closeMenu = () => {
-    if (!menuOpenRef.current) return;
+  const closeMenu = (navigateTo?: string) => {
+    if (!menuOpenRef.current) {
+      if (navigateTo) navigate(navigateTo);
+      return;
+    }
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     setIsClosing(true);
     setMenuOpen(false);
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
     }
+    if (prefersReducedMotion && navigateTo) {
+      closeTimerRef.current = null;
+      setIsClosing(false);
+      navigate(navigateTo);
+      return;
+    }
     closeTimerRef.current = window.setTimeout(() => {
       closeTimerRef.current = null;
       setIsClosing(false);
-    }, 680);
+      if (navigateTo) {
+        navigate(navigateTo);
+      }
+    }, 710);
+  };
+
+  const handleNavItemClick = (event: MouseEvent<HTMLAnchorElement>, targetPath: string) => {
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button !== 0
+    ) {
+      return;
+    }
+    event.preventDefault();
+    if (targetPath === location.pathname) {
+      closeMenu();
+      return;
+    }
+    closeMenu(targetPath);
   };
 
   useEffect(() => {
@@ -72,12 +109,16 @@ export function SiteHeader() {
     };
   }, [menuOpen]);
 
-  // Close menu and reveal hamburger whenever route changes
+  // Close menu and reset header visibility whenever route changes
   useEffect(() => {
     closeMenu();
+    const safeScroll = Math.max(window.scrollY, 0);
+    const nextAtTop = safeScroll <= 3;
     visibleRef.current = true;
     setVisible(true);
-    lastScrollYRef.current = 0;
+    isAtTopRef.current = nextAtTop;
+    setIsAtTop(nextAtTop);
+    lastScrollYRef.current = safeScroll;
   }, [location.pathname]);
 
   // Escape key closes overlay and returns focus to hamburger trigger
@@ -93,30 +134,49 @@ export function SiteHeader() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [menuOpen]);
 
-  // Smart scroll-direction auto-hide with rAF throttling (never hijacks scrolling)
+  // Single passive rAF-throttled scroll listener:
+  // - Hamburger button: global scroll-direction auto-hide with threshold hysteresis
+  // - Philosophy label: strict absolute-top visibility (hide > 8px, show only <= 3px)
   useEffect(() => {
     let rafId = 0;
+    const LABEL_HIDE_Y = 8;
+    const LABEL_SHOW_Y = 3;
+
+    const syncScroll = () => {
+      const safeScroll = Math.max(window.scrollY, 0);
+
+      const nextAtTop = isAtTopRef.current
+        ? safeScroll <= LABEL_HIDE_Y
+        : safeScroll <= LABEL_SHOW_Y;
+      if (nextAtTop !== isAtTopRef.current) {
+        isAtTopRef.current = nextAtTop;
+        setIsAtTop(nextAtTop);
+      }
+
+      const result = computeAutoHideVisibility({
+        scrollY: safeScroll,
+        lastScrollY: lastScrollYRef.current,
+        currentlyVisible: visibleRef.current,
+        isMenuOpen: menuOpenRef.current,
+        topSafeZone: 48,
+        threshold: 18,
+      });
+      lastScrollYRef.current = result.nextLastScrollY;
+      if (result.visible !== visibleRef.current) {
+        visibleRef.current = result.visible;
+        setVisible(result.visible);
+      }
+    };
 
     const handleScroll = () => {
       if (rafId) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = 0;
-        const result = computeAutoHideVisibility({
-          scrollY: window.scrollY,
-          lastScrollY: lastScrollYRef.current,
-          currentlyVisible: visibleRef.current,
-          isMenuOpen: menuOpenRef.current,
-          topSafeZone: 48,
-          threshold: 18,
-        });
-        lastScrollYRef.current = result.nextLastScrollY;
-        if (result.visible !== visibleRef.current) {
-          visibleRef.current = result.visible;
-          setVisible(result.visible);
-        }
+        syncScroll();
       });
     };
 
+    syncScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
@@ -128,15 +188,18 @@ export function SiteHeader() {
     <>
       <div
         data-nav-visible={navVisible ? 'true' : 'false'}
-        className={`pointer-events-none fixed inset-x-0 top-0 z-50 flex items-center justify-between px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] transition-[transform,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-7 sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] ${
-          navVisible ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0'
-        }`}
+        className="pointer-events-none fixed inset-x-0 top-0 z-50 flex items-center justify-between px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] sm:px-7 sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))]"
       >
         {isPhilosophyRoute ? (
           <span
-            aria-hidden={menuOpen}
-            className={`philosophy-heading text-[17px] font-light leading-none tracking-[-0.01em] text-[#FFFFFF] transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:text-[18px] ${
-              menuOpen ? 'opacity-0' : 'opacity-100'
+            aria-hidden={!labelVisible}
+            data-label-visible={labelVisible ? 'true' : 'false'}
+            className={`philosophy-heading text-[17px] font-light leading-none tracking-[-0.01em] text-[#FFFFFF] transition-[transform,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[18px] ${
+              !isAtTop
+                ? '-translate-y-full opacity-0'
+                : menuOpen
+                  ? 'translate-y-0 opacity-0'
+                  : 'translate-y-0 opacity-100'
             }`}
           >
             {PHILOSOPHY_HERO.eyebrow}
@@ -157,8 +220,10 @@ export function SiteHeader() {
           aria-controls="site-navigation-overlay"
           aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           data-nav-visible={navVisible ? 'true' : 'false'}
-          className={`flex h-11 w-11 items-center justify-center bg-transparent ${
-            navVisible ? 'pointer-events-auto' : 'pointer-events-none'
+          className={`flex h-11 w-11 items-center justify-center bg-transparent transition-[transform,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
+            navVisible
+              ? 'pointer-events-auto translate-y-0 opacity-100'
+              : 'pointer-events-none -translate-y-full opacity-0'
           }`}
         >
           <span className="relative block h-[14px] w-[24px]" aria-hidden="true">
@@ -191,20 +256,29 @@ export function SiteHeader() {
         style={{
           clipPath: menuOpen ? 'inset(0% 0% 0% 0%)' : 'inset(0% 0% 100% 0%)',
           transition: menuOpen
-            ? 'clip-path 580ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0ms linear 0ms'
-            : 'clip-path 520ms cubic-bezier(0.65, 0, 0.35, 1) 120ms, opacity 220ms cubic-bezier(0.4, 0, 0.2, 1) 420ms, visibility 0ms linear 640ms',
+            ? 'clip-path 740ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0ms linear 0ms'
+            : 'clip-path 600ms cubic-bezier(0.65, 0, 0.35, 1) 80ms, opacity 220ms cubic-bezier(0.4, 0, 0.2, 1) 480ms, visibility 0ms linear 700ms',
           willChange: menuOpen || isClosing ? 'clip-path, opacity' : 'auto',
         }}
-        className={`philosophy-container fixed inset-0 z-40 flex flex-col justify-start overflow-y-auto bg-[#000000] pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-[calc(2rem+env(safe-area-inset-bottom,0px))] motion-reduce:![clip-path:none] motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] sm:pb-[calc(3rem+env(safe-area-inset-bottom,0px))] ${
+        className={`philosophy-container fixed inset-0 z-40 flex flex-col justify-start overflow-y-auto bg-[#000000] pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-[calc(2rem+env(safe-area-inset-bottom,0px))] motion-reduce:![clip-path:none] motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms] sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] sm:pb-[calc(3rem+env(safe-area-inset-bottom,0px))] ${
           menuOpen ? 'visible opacity-100' : 'invisible pointer-events-none opacity-0'
         }`}
       >
         {/* Single top utility row: EN | ID aligned to left grid edge, X close slot aligned to right grid edge */}
         <div
-          className={`philosophy-type flex min-h-[44px] w-full shrink-0 items-center justify-between gap-4 transition-opacity ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!duration-150 ${
-            menuOpen
-              ? 'opacity-100 duration-[360ms] delay-[80ms]'
-              : 'pointer-events-none opacity-0 duration-200 delay-0'
+          style={{
+            opacity: menuOpen ? 1 : 0,
+            transform: menuOpen ? 'translate3d(0, 0, 0)' : 'translate3d(0, -8px, 0)',
+            filter: menuOpen ? 'blur(0px)' : 'blur(5px)',
+            transition: menuOpen
+              ? 'transform 580ms cubic-bezier(0.22, 1, 0.36, 1) 30ms, opacity 520ms cubic-bezier(0.22, 1, 0.36, 1) 30ms, filter 600ms cubic-bezier(0.22, 1, 0.36, 1) 30ms'
+              : isClosing
+                ? 'transform 360ms cubic-bezier(0.4, 0, 0.2, 1) 230ms, opacity 320ms cubic-bezier(0.4, 0, 0.2, 1) 230ms, filter 340ms cubic-bezier(0.4, 0, 0.2, 1) 230ms'
+                : 'none',
+            willChange: menuOpen || isClosing ? 'transform, opacity, filter' : 'auto',
+          }}
+          className={`philosophy-type flex min-h-[44px] w-full shrink-0 items-center justify-between gap-4 motion-reduce:!transform-none motion-reduce:!filter-none motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms] ${
+            menuOpen ? '' : 'pointer-events-none'
           }`}
         >
           <LanguageSelector
@@ -223,9 +297,9 @@ export function SiteHeader() {
         >
           <ul className="divide-y divide-[rgba(180,180,190,0.10)] border-y border-[rgba(180,180,190,0.10)]">
             {ROUTES.map((route, idx) => {
-              // Opening staggers smoothly from bottom item upward; closing lifts gently top-to-bottom into the curtain
-              const openDelayMs = 80 + (ROUTES.length - 1 - idx) * 55;
-              const closeDelayMs = idx * 42;
+              // Opening cascades smoothly top-to-bottom (60ms stagger); closing reverses cleanly bottom-to-top
+              const openDelayMs = 40 + idx * 60;
+              const closeDelayMs = (ROUTES.length - 1 - idx) * 52;
 
               return (
                 <li
@@ -235,23 +309,23 @@ export function SiteHeader() {
                     transform: menuOpen
                       ? 'translate3d(0, 0, 0)'
                       : isClosing
-                        ? 'translate3d(0, -16px, 0)'
-                        : 'translate3d(0, 18px, 0)',
-                    filter: menuOpen ? 'blur(0px)' : isClosing ? 'blur(7px)' : 'blur(8px)',
+                        ? 'translate3d(0, -14px, 0)'
+                        : 'translate3d(0, -16px, 0)',
+                    filter: menuOpen ? 'blur(0px)' : isClosing ? 'blur(8px)' : 'blur(10px)',
                     transition: menuOpen
-                      ? `transform 620ms cubic-bezier(0.16, 1, 0.3, 1) ${openDelayMs}ms, opacity 540ms cubic-bezier(0.22, 1, 0.36, 1) ${openDelayMs}ms, filter 600ms cubic-bezier(0.22, 1, 0.36, 1) ${openDelayMs}ms`
+                      ? `transform 700ms cubic-bezier(0.22, 1, 0.36, 1) ${openDelayMs}ms, opacity 620ms cubic-bezier(0.22, 1, 0.36, 1) ${openDelayMs}ms, filter 700ms cubic-bezier(0.22, 1, 0.36, 1) ${openDelayMs}ms`
                       : isClosing
-                        ? `transform 380ms cubic-bezier(0.32, 0, 0.2, 1) ${closeDelayMs}ms, opacity 320ms cubic-bezier(0.32, 0, 0.2, 1) ${closeDelayMs}ms, filter 340ms cubic-bezier(0.32, 0, 0.2, 1) ${closeDelayMs}ms`
+                        ? `transform 440ms cubic-bezier(0.4, 0, 0.2, 1) ${closeDelayMs}ms, opacity 380ms cubic-bezier(0.4, 0, 0.2, 1) ${closeDelayMs}ms, filter 420ms cubic-bezier(0.4, 0, 0.2, 1) ${closeDelayMs}ms`
                         : 'none',
                     willChange: menuOpen || isClosing ? 'transform, opacity, filter' : 'auto',
                   }}
-                  className="motion-reduce:!transform-none motion-reduce:!filter-none motion-reduce:!transition-opacity motion-reduce:!duration-150"
+                  className="motion-reduce:!transform-none motion-reduce:!filter-none motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms]"
                 >
                   <NavLink
                     to={route.path}
                     end={route.path === '/'}
                     tabIndex={menuOpen ? 0 : -1}
-                    onClick={() => closeMenu()}
+                    onClick={(event) => handleNavItemClick(event, route.path)}
                     className={({ isActive }) =>
                       `group flex min-h-[68px] touch-manipulation items-baseline justify-between gap-6 py-4 pr-[10px] transition-colors duration-200 sm:min-h-[82px] sm:py-5 ${
                         isActive ? 'text-[#C7A2F2]' : 'text-[#F4F1F8] hover:text-[#C7A2F2]'
@@ -261,7 +335,7 @@ export function SiteHeader() {
                     {({ isActive }) => (
                       <>
                         <span
-                          className={`text-[clamp(1.75rem,4.8vw,3.35rem)] font-light leading-none tracking-[-0.025em] ${
+                          className={`text-[clamp(1.6875rem,4.62vw,3.23rem)] font-light leading-none tracking-[-0.025em] ${
                             isActive ? 'font-editorial font-normal' : ''
                           }`}
                         >

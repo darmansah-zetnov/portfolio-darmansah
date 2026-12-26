@@ -58,7 +58,7 @@ export function PlaceholderPage({ routePath }: PlaceholderPageProps) {
         </div>
       </div>
 
-      <div className="mt-20 border-t border-white/[0.08] pt-10 lg:mt-28">
+      <div className="mt-20 pt-2 lg:mt-28 lg:pt-4">
         <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
           <p className="max-w-sm text-[13px] leading-[1.65] text-[#A5A0AD]/90 lg:col-span-4">
             {content.note}

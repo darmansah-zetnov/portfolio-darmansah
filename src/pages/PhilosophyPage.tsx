@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   PHILOSOPHY_CHAPTERS,
   PHILOSOPHY_PRINCIPLES,
@@ -9,44 +9,42 @@ import {
   getChapterByPrinciple,
   getPrincipleBySlug,
   getPrincipleSlug,
-  getPrinciplesForChapter,
 } from '../utils/philosophyState';
+import type { PrinciplesTimelineState } from '../utils/principlesTimeline';
 import { PhilosophyHero } from '../components/philosophy/PhilosophyHero';
 import { PhilosophyContents } from '../components/philosophy/PhilosophyContents';
-import { PhilosophyChapter } from '../components/philosophy/PhilosophyChapter';
+import {
+  PrinciplesCinematicStage,
+  type PrinciplesCinematicStageHandle,
+} from '../components/philosophy/PrinciplesCinematicStage';
 import { ClosingReflection } from '../components/philosophy/ClosingReflection';
-
-// Lazy-load the single shared Three.js scene so written editorial content paints instantly
-const LazyPhilosophy3DScene = lazy(() =>
-  import('../components/philosophy/Philosophy3DScene').then((mod) => ({
-    default: mod.Philosophy3DScene,
-  }))
-);
 
 export function PhilosophyPage() {
   const { language } = useLanguage();
   const [activeChapterId, setActiveChapterId] = useState<string>(PHILOSOPHY_CHAPTERS[0].id);
   const [activePrincipleId, setActivePrincipleId] = useState<string>(PHILOSOPHY_PRINCIPLES[0].id);
   const [webglFallback, setWebglFallback] = useState(false);
-  const [isContentsExpanded, setIsContentsExpanded] = useState(false);
 
   const anchorRefs = useRef<Partial<Record<SculptureKey, HTMLDivElement | null>>>({});
-  const chapterRefs = useRef<Record<string, HTMLElement | null>>({});
+  const stageNavRef = useRef<PrinciplesCinematicStageHandle | null>(null);
+  const timelineStateRef = useRef<PrinciplesTimelineState | null>({
+    active: false,
+    activeIndex: 0,
+    progress: 0,
+    cues: {},
+  });
 
   const registerAnchor = useCallback((key: SculptureKey, el: HTMLDivElement | null) => {
     anchorRefs.current[key] = el;
   }, []);
 
-  const setChapterRef = useCallback((chapterId: string, el: HTMLElement | null) => {
-    chapterRefs.current[chapterId] = el;
-  }, []);
-
-  const handleContentsExpandedChange = useCallback((expanded: boolean) => {
-    setIsContentsExpanded(expanded);
-  }, []);
-
   const activePrinciple =
     PHILOSOPHY_PRINCIPLES.find((item) => item.id === activePrincipleId) ?? PHILOSOPHY_PRINCIPLES[0];
+
+  const handleActivePrincipleChange = useCallback((principleId: string, chapterId: string) => {
+    setActivePrincipleId(principleId);
+    setActiveChapterId(chapterId);
+  }, []);
 
   const handleSelectPrinciple = useCallback((principleId: string) => {
     setActivePrincipleId(principleId);
@@ -63,11 +61,16 @@ export function PhilosophyPage() {
     if (typeof window !== 'undefined') {
       window.history.replaceState(null, '', `#${slug}`);
     }
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (stageNavRef.current?.scrollToPrinciple(target.id, prefersReducedMotion)) {
+      return;
+    }
+
     const el = document.getElementById(slug);
     if (el) {
-      const prefersReducedMotion =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       el.scrollIntoView({
         behavior: prefersReducedMotion ? 'auto' : 'smooth',
         block: 'start',
@@ -97,11 +100,20 @@ export function PhilosophyPage() {
       if (match) {
         setActivePrincipleId(match.id);
         setActiveChapterId(match.chapterId);
-        const el = document.getElementById(getPrincipleSlug(match));
-        if (el) {
-          requestAnimationFrame(() => el.scrollIntoView({ behavior: 'auto', block: 'start' }));
-          return;
-        }
+        // Wait two frames so the unified ScrollTrigger has finished computing pin offsets
+        let raf2 = 0;
+        const raf1 = window.requestAnimationFrame(() => {
+          raf2 = window.requestAnimationFrame(() => {
+            if (!stageNavRef.current?.scrollToPrinciple(match.id, true)) {
+              const el = document.getElementById(getPrincipleSlug(match));
+              el?.scrollIntoView({ behavior: 'auto', block: 'start' });
+            }
+          });
+        });
+        return () => {
+          window.cancelAnimationFrame(raf1);
+          window.cancelAnimationFrame(raf2);
+        };
       }
     }
     const rafId = window.requestAnimationFrame(() => {
@@ -110,27 +122,20 @@ export function PhilosophyPage() {
     return () => window.cancelAnimationFrame(rafId);
   }, []);
 
-  // Enable touch-only digital-book scroll snapping exclusively on /philosophy
+  // Enable subtle purple scrollbar styling exclusively on /philosophy
   useEffect(() => {
     document.documentElement.setAttribute('data-book-scroll', 'true');
     return () => {
       document.documentElement.removeAttribute('data-book-scroll');
-      document.documentElement.removeAttribute('data-contents-expanded');
     };
   }, []);
 
-  // Relax scroll snapping while a Contents accordion is expanded so expanded content is never trapped
+  // Reduced-motion fallback active-principle tracking (cinematic mode emits directly from timeline)
   useEffect(() => {
-    if (isContentsExpanded) {
-      document.documentElement.setAttribute('data-contents-expanded', 'true');
-    } else {
-      document.documentElement.removeAttribute('data-contents-expanded');
-    }
-  }, [isContentsExpanded]);
+    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (!mq.matches) return;
 
-  // Scroll-aware active principle tracking (never opens accordions or hijacks scrolling)
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
     const nodes = Array.from(document.querySelectorAll<HTMLElement>('article[data-principle-id]'));
     if (nodes.length === 0) return;
 
@@ -160,15 +165,6 @@ export function PhilosophyPage() {
 
   return (
     <div className="philosophy-type relative min-h-screen bg-[#000000] text-[#F4F1F8]">
-      {/* Single shared WebGL context floating all iridescent sculptures directly on #000000 */}
-      <Suspense fallback={null}>
-        <LazyPhilosophy3DScene
-          activeSculptureKey={activePrinciple.sculptureKey}
-          anchorRefs={anchorRefs}
-          onWebglFallback={setWebglFallback}
-        />
-      </Suspense>
-
       <div className="relative">
         <PhilosophyHero language={language} />
 
@@ -177,23 +173,23 @@ export function PhilosophyPage() {
           activePrincipleId={activePrincipleId}
           language={language}
           onJumpToPrinciple={handleNavigatePrinciple}
-          onExpandedChange={handleContentsExpandedChange}
         />
 
-        {PHILOSOPHY_CHAPTERS.map((chapter) => (
-          <PhilosophyChapter
-            key={chapter.id}
-            chapter={chapter}
-            principles={getPrinciplesForChapter(chapter.id)}
-            language={language}
-            activePrincipleId={activePrincipleId}
-            onNavigatePrinciple={handleNavigatePrinciple}
-            onSelectPrinciple={handleSelectPrinciple}
-            registerAnchor={registerAnchor}
-            webglFallback={webglFallback}
-            setChapterRef={setChapterRef}
-          />
-        ))}
+        <PrinciplesCinematicStage
+          ref={stageNavRef}
+          principles={PHILOSOPHY_PRINCIPLES}
+          language={language}
+          activePrincipleId={activePrincipleId}
+          activeSculptureKey={activePrinciple.sculptureKey}
+          timelineStateRef={timelineStateRef}
+          anchorRefs={anchorRefs}
+          registerAnchor={registerAnchor}
+          webglFallback={webglFallback}
+          onWebglFallback={setWebglFallback}
+          onActivePrincipleChange={handleActivePrincipleChange}
+          onNavigatePrinciple={handleNavigatePrinciple}
+          onSelectPrinciple={handleSelectPrinciple}
+        />
 
         <ClosingReflection language={language} />
       </div>

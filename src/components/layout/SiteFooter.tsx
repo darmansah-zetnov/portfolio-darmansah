@@ -5,8 +5,8 @@ export function SiteFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="relative z-20 snap-end border-t border-white/[0.08] bg-[#000000]">
-      <div className="mx-auto flex max-w-[1360px] flex-col gap-8 px-5 py-12 sm:px-8 md:flex-row md:items-end md:justify-between lg:px-12">
+    <footer className="relative z-20 bg-[#000000]">
+      <div className="mx-auto flex max-w-[1360px] flex-col gap-8 px-5 py-14 sm:px-8 sm:py-16 md:flex-row md:items-end md:justify-between lg:px-12">
         <div className="space-y-2">
           <p className="text-[15px] font-medium tracking-[-0.01em] text-[#F4F1F8]">
             {SITE_NAME}

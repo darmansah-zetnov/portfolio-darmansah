@@ -35,7 +35,11 @@ export function PhilosophyChapter({
       data-chapter-id={chapter.id}
       ref={(el) => setChapterRef(chapter.id, el)}
       aria-labelledby={`chapter-heading-${chapter.id}`}
-      className={chapter.id === 'understanding-existence' ? 'relative' : 'relative z-10'}
+      className={
+        chapter.id === 'understanding-existence'
+          ? 'relative mt-[clamp(7.5rem,14svh,11.5rem)]'
+          : 'relative z-10'
+      }
     >
       <div>
         {principles.map((principle) => (
