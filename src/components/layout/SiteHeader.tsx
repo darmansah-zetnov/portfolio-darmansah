@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { ROUTES } from '../../data/routes';
+import { useLanguage } from '../../context/LanguageContext';
+import { LanguageSelector } from '../philosophy/LanguageSelector';
 import { computeAutoHideVisibility } from '../../utils/navigation';
 
 /**
@@ -14,6 +16,7 @@ export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [visible, setVisible] = useState(true);
   const location = useLocation();
+  const { language, setLanguage } = useLanguage();
 
   const lastScrollYRef = useRef(0);
   const visibleRef = useRef(true);
@@ -96,7 +99,7 @@ export function SiteHeader() {
         aria-controls="site-navigation-overlay"
         aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
         data-nav-visible={visible || menuOpen ? 'true' : 'false'}
-        className={`fixed right-4 top-4 z-50 flex h-11 w-11 items-center justify-center bg-transparent transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus:translate-y-0 focus:opacity-100 focus:pointer-events-auto sm:right-7 sm:top-6 ${
+        className={`fixed right-4 top-[calc(1rem+env(safe-area-inset-top,0px))] z-50 flex h-11 w-11 items-center justify-center bg-transparent transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus:translate-y-0 focus:opacity-100 focus:pointer-events-auto sm:right-7 sm:top-[calc(1.5rem+env(safe-area-inset-top,0px))] ${
           visible || menuOpen
             ? 'translate-y-0 opacity-100 pointer-events-auto'
             : '-translate-y-4 opacity-0 pointer-events-none'
@@ -128,16 +131,32 @@ export function SiteHeader() {
         aria-modal="true"
         aria-label="Site navigation"
         aria-hidden={!menuOpen}
-        className={`fixed inset-0 z-40 flex flex-col justify-center bg-[#000000] px-7 transition-[opacity,visibility] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-14 lg:px-24 ${
+        className={`philosophy-container fixed inset-0 z-40 flex flex-col overflow-y-auto bg-[#000000] pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-[calc(1.75rem+env(safe-area-inset-bottom,0px))] transition-[opacity,visibility] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] sm:pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))] ${
           menuOpen ? 'visible opacity-100' : 'invisible pointer-events-none opacity-0'
         }`}
       >
-        <nav aria-label="Primary navigation" className="mx-auto w-full max-w-[960px]">
-          <p className="mb-10 text-[11px] font-medium uppercase tracking-[0.24em] text-[#A5A0AD]">
-            Navigation
-          </p>
+        {/* Single top utility row: LANGUAGE EN | ID on the left, fixed X close icon on the right */}
+        <div className="philosophy-type flex min-h-[44px] w-full items-center justify-between gap-4">
+          <div className="inline-flex items-center gap-3">
+            <span className="text-[10.5px] font-light uppercase leading-none tracking-[0.22em] text-[#8C8794]">
+              Language
+            </span>
+            <LanguageSelector
+              language={language}
+              onChange={setLanguage}
+              label="Site reading language"
+              tabIndex={menuOpen ? 0 : -1}
+            />
+          </div>
+          {/* Structural clearance slot aligned pixel-for-pixel with the fixed X close control */}
+          <div className="h-11 w-11 shrink-0" aria-hidden="true" />
+        </div>
 
-          <ul className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
+        <nav
+          aria-label="Primary navigation"
+          className="philosophy-type mt-8 w-full sm:mt-12 lg:my-auto lg:mx-auto lg:max-w-[960px] lg:py-8"
+        >
+          <ul className="divide-y divide-[rgba(180,180,190,0.10)] border-y border-[rgba(180,180,190,0.10)]">
             {ROUTES.map((route) => (
               <li key={route.path}>
                 <NavLink
@@ -146,7 +165,7 @@ export function SiteHeader() {
                   tabIndex={menuOpen ? 0 : -1}
                   onClick={() => setMenuOpen(false)}
                   className={({ isActive }) =>
-                    `group flex min-h-[68px] items-baseline justify-between gap-6 py-4 transition-colors duration-200 sm:min-h-[82px] ${
+                    `group flex min-h-[68px] items-baseline justify-between gap-6 py-4 transition-colors duration-200 sm:min-h-[82px] sm:py-5 ${
                       isActive ? 'text-[#C7A2F2]' : 'text-[#F4F1F8] hover:text-[#C7A2F2]'
                     }`
                   }

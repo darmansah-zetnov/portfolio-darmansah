@@ -12,8 +12,10 @@
 
   --font-sans: "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-instrument-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
   --font-display: "Barlow Condensed", "Geist", sans-serif;
   --font-philosophy: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-heading-weight: 300;
   --font-principle-numeral: "Big Shoulders Display", "Barlow Condensed", sans-serif;
 }
 
@@ -28,9 +30,33 @@
   }
 
   html[data-book-scroll="true"] {
-    scroll-snap-type: y proximity;
     scrollbar-color: rgba(112, 39, 232, 0.6) transparent;
     scrollbar-width: thin;
+  }
+
+  /* Touch-driven digital-book snapping for smartphones & tablets (portrait and landscape).
+     Desktop pointer devices keep natural mouse-wheel and trackpad scrolling without snapping. */
+  @media (hover: none) and (pointer: coarse), (max-width: 1023px) {
+    html[data-book-scroll="true"] {
+      scroll-snap-type: y proximity;
+      overscroll-behavior-y: contain;
+    }
+
+    html[data-book-scroll="true"]:not([data-contents-expanded="true"]) {
+      scroll-snap-type: y mandatory;
+    }
+
+    /* Release scroll snapping while a Contents accordion or Semesta's inline reflection
+       is expanded so visitors can read freely without scroll trapping. */
+    html[data-book-scroll="true"][data-contents-expanded="true"],
+    html[data-book-scroll="true"][data-semesta-expanded="true"] {
+      scroll-snap-type: none;
+    }
+
+    /* Allow smooth, continuous, reversible scrubbing through the 3-stage hero */
+    html[data-book-scroll="true"][data-hero-active="true"]:not([data-contents-expanded="true"]) {
+      scroll-snap-type: y proximity;
+    }
   }
 
   html[data-book-scroll="true"]::-webkit-scrollbar-track {
@@ -107,16 +133,28 @@
   font-feature-settings: "cv02" on, "cv03" on, "cv04" on, "cv11" on;
 }
 
+.philosophy-heading {
+  font-family: var(--font-philosophy);
+  font-weight: var(--font-heading-weight, 300);
+}
+
 .philosophy-numeral {
   font-family: var(--font-philosophy);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 
+.philosophy-principle-numeral {
+  font-family: var(--font-philosophy);
+  font-weight: var(--font-heading-weight, 300);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
 .philosophy-display-numeral {
   font-family: var(--font-principle-numeral);
+  font-weight: 300;
   font-variant-numeric: tabular-nums lining-nums;
-  line-height: 0.88;
+  line-height: 0.84;
 }
 
 .philosophy-italic {
@@ -127,9 +165,32 @@
 .philosophy-subtitle {
   font-family: var(--font-philosophy);
   font-style: italic;
-  font-weight: 400;
+  font-weight: 300;
   color: #d8b8ff;
   text-shadow: 0 0 18px rgba(216, 184, 255, 0.14);
+}
+
+.philosophy-hero-lead {
+  font-family: var(--font-philosophy);
+  font-weight: 300;
+  font-style: normal;
+  color: #f5f5f7;
+  letter-spacing: -0.03em;
+  line-height: 0.94;
+  text-shadow:
+    0 6px 30px rgba(0, 0, 0, 0.94),
+    0 2px 8px rgba(0, 0, 0, 0.88);
+}
+
+.philosophy-hero-emphasis {
+  font-family: var(--font-instrument-serif);
+  font-style: italic;
+  font-weight: 400;
+  color: #e4e4e7;
+  line-height: 1;
+  text-shadow:
+    0 6px 30px rgba(0, 0, 0, 0.94),
+    0 2px 8px rgba(0, 0, 0, 0.88);
 }
 
 .oled-hairline {
@@ -140,9 +201,84 @@
   border-color: rgba(199, 162, 242, 0.28);
 }
 
+/* Principle 01 (Semesta) calm ambient levitation on pure OLED #000000 */
+@keyframes semesta-levitate {
+  0%, 100% {
+    transform: translateY(-6px);
+  }
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+.semesta-planet-levitate {
+  animation: semesta-levitate 7s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Shared horizontal alignment token & container matching SiteHeader's fixed hamburger button
+   outer boundary (right-4 = 1rem on <640px, sm:right-7 = 1.75rem on >=640px). */
+:root {
+  --philosophy-content-gutter: 1rem;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --philosophy-content-gutter: 1.75rem;
+  }
+}
+
+.philosophy-container {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: var(--philosophy-content-gutter);
+}
+
+/* Digital-book principle page sizing with dynamic mobile viewport and safe-area insets */
+.principle-page-section {
+  min-height: 100vh;
+  min-height: 100svh;
+  min-height: 100dvh;
+}
+
+/* Interactive 3-stage Electric Obsidian hero track & sticky stage */
+.hero-scroll-track {
+  min-height: 295vh;
+  min-height: 295svh;
+}
+
+.hero-sticky-stage {
+  height: 100vh;
+  height: 100svh;
+  height: 100dvh;
+}
+
+.principle-page-footer {
+  padding-bottom: 1.25rem;
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 640px) {
+  .principle-page-footer {
+    padding-bottom: 1.75rem;
+    padding-bottom: calc(1.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 1024px) {
+  .principle-page-footer {
+    padding-bottom: 2rem;
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .semesta-planet-levitate {
+    animation: none;
   }
 
   *,

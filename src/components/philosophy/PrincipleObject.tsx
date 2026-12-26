@@ -735,57 +735,102 @@ const LIVING_BH_CORE_FRAGMENT_SHADER = /* glsl */ `
   }
 
   void main() {
-    // Calm ~28s subtle breathing shimmer on the photon-ring rim while core stays mysterious & stationary
-    float t = uTime * 0.22 * uMotion;
+    // Seamless 10.5-second harmonic cycle for unmistakably fluid surface motion
+    const float TAU = 6.2831853;
+    float cycle = uTime * (TAU / 10.5) * uMotion;
+    float t = uTime * 0.24 * uMotion;
 
     vec3 N = normalize(vNormalView);
     vec3 V = normalize(vViewPos);
 
     float ndv = clamp(dot(N, V), 0.0, 1.0);
-    // Tight rim profiles leave the interior event horizon pitch-dark and uncluttered
-    float outerRim   = pow(1.0 - ndv, 3.4);
+    // Clean circular rim profiles framing the polished spherical silhouette
+    float outerRim   = pow(1.0 - ndv, 3.3);
     float photonRing = pow(1.0 - ndv, 6.2);
     float hairline   = pow(1.0 - ndv, 11.5);
 
-    // Approved palette
-    vec3 cVoid      = vec3(0.012, 0.004, 0.028); // deep event-horizon center
-    vec3 cNearBlack = vec3(0.063, 0.020, 0.122); // #10051F
-    vec3 cDeepViol  = vec3(0.208, 0.063, 0.659); // #3510A8
-    vec3 cElecPurp  = vec3(0.482, 0.133, 1.000); // #7B22FF — dominant rim glow
-    vec3 cMagenta   = vec3(0.882, 0.173, 0.980); // #E12CFA — luminous rim bridge
-    vec3 cAmber     = vec3(1.000, 0.549, 0.196); // #FF8C32 — subtle whisper on rim only
-    vec3 cLavender  = vec3(0.847, 0.722, 1.000); // #D8B8FF — razor-crisp photon highlight
+    // Approved vivid surface palette
+    vec3 cDeepBlack = vec3(0.031, 0.012, 0.059); // #08030F — dominant obsidian base
+    vec3 cDeepViol  = vec3(0.329, 0.063, 0.780); // #5410C7 — rich saturated violet
+    vec3 cElecPurp  = vec3(0.545, 0.153, 1.000); // #8B27FF — vivid Electric Purple
+    vec3 cMagenta   = vec3(0.898, 0.176, 1.000); // #E52DFF — clearly visible Magenta
+    vec3 cLavender  = vec3(0.741, 0.545, 1.000); // #BD8BFF — subtle lavender transition
+    vec3 cWhiteSpec = vec3(0.965, 0.955, 1.000); // restrained curved studio reflection
 
-    // Align subtle lensing glow intensity perpendicular to the tilted accretion disk (roll = +0.34 rad)
+    // Rotate surface coordinates slightly to align flow naturally with the tilted orbital disk
+    vec3 p = normalize(vNormalObj);
+    float cRoll = cos(-0.34);
+    float sRoll = sin(-0.34);
+    vec3 q = vec3(p.x * cRoll - p.y * sRoll, p.x * sRoll + p.y * cRoll, p.z);
+
+    // Continuous 3D spherical-surface waves (zero UV seam, 2-3 broad sweeping color regions)
+    float warpX = 0.42 * sin(q.y * 2.2 - q.z * 1.4 + cycle);
+    float warpY = 0.36 * cos(q.x * 2.1 + q.z * 1.6 - cycle);
+
+    // Region 1: Broad Electric Purple ribbon gliding diagonally across the visible hemisphere
+    float wavePurple = 0.5 + 0.5 * sin(q.x * 2.35 + q.y * 1.75 + warpX - cycle);
+    float regionPurple = smoothstep(0.46, 0.90, wavePurple);
+
+    // Region 2: Saturated Magenta iridescent stream sweeping along the counter-diagonal
+    float waveMagenta = 0.5 + 0.5 * cos(q.x * 1.95 - q.y * 2.45 + q.z * 1.35 + warpY + cycle);
+    float regionMagenta = smoothstep(0.56, 0.94, waveMagenta);
+
+    // Region 3: Smooth Deep Violet under-flow bridging dark obsidian & luminous crests
+    float waveViolet = 0.5 + 0.5 * sin(q.y * 2.1 + q.z * 2.2 - cycle + warpX * 0.6);
+    float regionViolet = smoothstep(0.34, 0.86, waveViolet);
+
+    // Gentle curvature depth so moving colors stay clearly visible across the front face too
+    float hemiDepth = mix(0.64, 1.0, pow(1.0 - ndv, 1.05));
+
+    vec3 col = cDeepBlack;
+    col = mix(col, cDeepViol * 0.82, regionViolet * hemiDepth * 0.58);
+    col = mix(col, cElecPurp, regionPurple * hemiDepth * 0.84);
+    col = mix(col, cMagenta, regionMagenta * hemiDepth * 0.80);
+
+    // Subtle Lavender shimmer where Electric Purple and Magenta streams meet
+    float crestOverlap = regionPurple * regionMagenta;
+    col = mix(col, cLavender, smoothstep(0.32, 0.92, crestOverlap) * hemiDepth * 0.42);
+
+    // Subtle spherical directional shading preserves dense polished 3D volume
+    vec3 Lkey = normalize(vec3(0.46 + uPointer.x * 0.22, 0.68 - uPointer.y * 0.16, 0.62));
+    float bodyShade = mix(0.76, 1.08, pow(max(dot(N, Lkey), 0.0), 0.85));
+    col *= bodyShade;
+
+    // Align subtle photon-ring collar perpendicular to the tilted accretion disk (roll = +0.34 rad)
     vec2 diskNormalScreen = normalize(vec2(-sin(0.34), cos(0.34)));
     float poleWeight = abs(dot(normalize(N.xy + vec2(0.0001)), diskNormalScreen));
-    float lensBias = mix(0.62, 1.38, smoothstep(0.12, 0.90, poleWeight));
+    float lensBias = mix(0.62, 1.32, smoothstep(0.12, 0.90, poleWeight));
 
-    // Smooth angular shimmer gently drifting around the silhouette edge
     float rimAng = atan(N.y, N.x);
     float waveMag = 0.5 + 0.5 * sin(rimAng * 2.0 - t * 0.95);
-    float waveAmb = smoothstep(0.55, 0.98, 0.5 + 0.5 * sin(rimAng - 2.1 + t * 0.60));
     float pointerBias = 0.5 + 0.5 * dot(normalize(N.xy + vec2(0.0001)), normalize(vec2(0.45 + uPointer.x * 0.4, 0.65 - uPointer.y * 0.3)));
 
-    // Deep pitch-dark event horizon interior with ultra-subtle deep-violet velvet falloff
-    float coreDarkness = smoothstep(0.0, 0.52, ndv);
-    vec3 interior = mix(cNearBlack, cVoid, smoothstep(0.06, 0.48, ndv));
-    interior = mix(interior, cDeepViol * 0.24, (1.0 - coreDarkness) * 0.38);
+    vec3 rimCol = mix(cDeepViol, cElecPurp, 0.50 + 0.42 * clamp(lensBias - 0.3, 0.0, 1.0));
+    rimCol = mix(rimCol, cMagenta, waveMag * 0.56);
 
-    // Distinct luminous purple & magenta photon-ring collar framing the dark event horizon
-    vec3 rimCol = mix(cDeepViol, cElecPurp, 0.48 + 0.46 * clamp(lensBias - 0.3, 0.0, 1.0));
-    rimCol = mix(rimCol, cMagenta, waveMag * 0.54);
-    rimCol = mix(rimCol, cAmber, waveAmb * 0.26);
+    col += rimCol * outerRim * 0.58 * lensBias;
+    col += mix(cElecPurp, cMagenta, 0.46 * waveMag + 0.22 * pointerBias) * photonRing * 0.92 * lensBias;
+    col += mix(cMagenta, cLavender, 0.72) * hairline * 1.15 * lensBias;
 
-    vec3 col = interior;
-    col += rimCol * outerRim * 0.78 * lensBias;
-    col += mix(cElecPurp, cMagenta, 0.48 * waveMag + 0.22 * pointerBias) * photonRing * 1.12 * lensBias;
-    col += mix(cMagenta, cLavender, 0.78) * hairline * 1.38 * lensBias;
+    // Restrained elongated curved studio reflection arc along upper sphere curvature (NO central dot)
+    vec3 R = reflect(-V, N);
+    float arcDist = abs(R.y * 0.92 - R.x * 0.30 - 0.78);
+    float stripThin = exp(-arcDist * arcDist * 88.0);
+    float stripSpan = smoothstep(0.02, 0.42, R.z)
+                    * smoothstep(-0.68, -0.08, R.x)
+                    * smoothstep(0.76, 0.16, R.x);
+    float rimWrap = smoothstep(0.12, 0.56, 1.0 - ndv);
+    float curvedHighlight = stripThin * stripSpan * (0.35 + 0.65 * rimWrap);
 
+    col += mix(cLavender, cWhiteSpec, 0.74) * curvedHighlight * 0.46;
+
+    // Keep Electric Purple & Magenta vivid through ACES tone mapping
+    float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    col = mix(vec3(luma), col, 1.14);
     col = huePreserve(col);
     col = clamp(col, 0.0, 1.0);
 
-    // Strictly opaque solid event horizon sphere
+    // Strictly opaque solid spherical event horizon (zero spillover outside silhouette)
     fragColor = vec4(col, 1.0);
   }
 `;
@@ -870,9 +915,15 @@ const LIVING_BH_RING_FRAGMENT_SHADER = /* glsl */ `
     float specTight = pow(max(dot(N, Hkey), 0.0), 76.0);
     float specSide  = pow(max(dot(N, Hside), 0.0), 36.0);
 
+    vec3 cWhiteSpec = vec3(0.970, 0.955, 1.000);
+    float specCrisp = pow(max(dot(N, Hkey), 0.0), 140.0);
+    float specGlint = pow(max(dot(N, Hside), 0.0), 112.0);
+
     col += mix(cMagenta, cLavender, 0.54) * specBroad * (0.12 + 0.24 * softCrest) * outerFade;
     col += cLavender * specTight * (0.16 + 0.20 * innerGlow);
     col += cElecPurp * specSide * 0.22 * outerFade;
+    col += cWhiteSpec * specCrisp * (0.28 + 0.36 * softCrest) * outerFade;
+    col += cWhiteSpec * specGlint * (0.15 + 0.18 * innerGlow) * outerFade;
 
     // Crisp inner rim collar separates the disk clearly from the dark event horizon
     col += mix(cMagenta, cLavender, 0.52) * pow(1.0 - radialFrac, 3.8) * (0.22 + 0.22 * highlight);
@@ -1337,8 +1388,7 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
     }
 
     case 'p01': {
-      // 01 — Semesta: "REALISTIC BLACK HOLE 3D"
-      // Strictly:
+      // 01 — Semesta: Smooth luminous purple-and-black ringed sphere
       // 1. One stationary, pitch-dark solid event horizon sphere with a soft luminous photon-ring Fresnel rim.
       // 2. One sharp, glossy, diagonally tilted annular accretion disk revolving smoothly around one locked axis.
       shaderMaterials.length = 0;
@@ -1355,7 +1405,7 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
       coreMesh.renderOrder = 0;
       group.add(coreMesh);
 
-      // 2. Wide, sleek, sharp tapered lenticular accretion disk (NOT TorusGeometry!)
+      // 2. Wide, sleek, sharp tapered lenticular accretion disk
       // Sphere outer radius = 0.56; Disk inner radius = 0.62; Disk outer radius = 1.56 (span 3.12).
       const diskGeo = createAccretionDiskGeometry(0.62, 1.56, 36, 180);
       geometries.push(diskGeo);
@@ -1389,7 +1439,7 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
       desktopMaxPx = 680;
       desktopScaleBoost = 1.18;
 
-      // Stationary dark event horizon & locked tilted orbital axis
+      // Locked tilted orbital axis with calm 9s breathing tilt handled in Philosophy3DScene
       lockAxis = true;
       baseRot = { x: 0.0, y: 0.0, z: 0.0 };
       spinRate = { x: 0.0, y: 0.0, z: 0.0 };

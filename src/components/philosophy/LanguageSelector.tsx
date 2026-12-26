@@ -4,55 +4,70 @@ interface LanguageSelectorProps {
   language: LanguageCode;
   onChange: (language: LanguageCode) => void;
   label?: string;
+  tabIndex?: number;
 }
 
 export function LanguageSelector({
   language,
   onChange,
   label = 'Select reading language',
+  tabIndex,
 }: LanguageSelectorProps) {
   return (
     <div
       role="group"
       aria-label={label}
-      className="inline-flex items-center gap-3 text-[12px] font-medium tracking-[0.16em]"
+      className="philosophy-type inline-flex items-center gap-2.5 text-[12.5px] font-light leading-none tracking-[0.16em]"
     >
       <button
         type="button"
-        onClick={() => onChange('en')}
+        tabIndex={tabIndex}
+        onClick={(event) => {
+          event.stopPropagation();
+          onChange('en');
+        }}
         aria-pressed={language === 'en'}
-        className={`relative min-h-[36px] px-1 py-1 transition-colors duration-200 ${
-          language === 'en' ? 'text-[#F4F1F8]' : 'text-[#A5A0AD] hover:text-[#F4F1F8]'
+        className={`relative inline-flex min-h-[44px] cursor-pointer items-center bg-transparent px-0.5 transition-colors duration-200 ${
+          language === 'en' ? 'text-[#F4F1F8]' : 'text-[#8C8794] hover:text-[#C7A2F2]'
         }`}
       >
-        <span>EN</span>
-        <span
-          aria-hidden="true"
-          className={`absolute inset-x-0 bottom-1 h-[1px] bg-[#C7A2F2] transition-opacity duration-200 ${
-            language === 'en' ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
+        <span className="relative">
+          EN
+          <span
+            aria-hidden="true"
+            className={`absolute inset-x-0 -bottom-1.5 h-[1px] bg-[#C7A2F2]/90 transition-opacity duration-200 ${
+              language === 'en' ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        </span>
       </button>
 
-      <span aria-hidden="true" className="text-[#A5A0AD]/45">
-        |
-      </span>
+      <span
+        aria-hidden="true"
+        className="h-3 w-px bg-[rgba(180,180,190,0.24)]"
+      />
 
       <button
         type="button"
-        onClick={() => onChange('id')}
+        tabIndex={tabIndex}
+        onClick={(event) => {
+          event.stopPropagation();
+          onChange('id');
+        }}
         aria-pressed={language === 'id'}
-        className={`relative min-h-[36px] px-1 py-1 transition-colors duration-200 ${
-          language === 'id' ? 'text-[#F4F1F8]' : 'text-[#A5A0AD] hover:text-[#F4F1F8]'
+        className={`relative inline-flex min-h-[44px] cursor-pointer items-center bg-transparent px-0.5 transition-colors duration-200 ${
+          language === 'id' ? 'text-[#F4F1F8]' : 'text-[#8C8794] hover:text-[#C7A2F2]'
         }`}
       >
-        <span>ID</span>
-        <span
-          aria-hidden="true"
-          className={`absolute inset-x-0 bottom-1 h-[1px] bg-[#C7A2F2] transition-opacity duration-200 ${
-            language === 'id' ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
+        <span className="relative">
+          ID
+          <span
+            aria-hidden="true"
+            className={`absolute inset-x-0 -bottom-1.5 h-[1px] bg-[#C7A2F2]/90 transition-opacity duration-200 ${
+              language === 'id' ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        </span>
       </button>
     </div>
   );

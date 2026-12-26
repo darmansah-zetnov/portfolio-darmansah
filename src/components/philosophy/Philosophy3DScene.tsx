@@ -15,7 +15,6 @@ interface Philosophy3DSceneProps {
 }
 
 const SCULPTURE_KEYS: SculptureKey[] = [
-  'hero',
   'p01',
   'p02',
   'p03',
@@ -157,10 +156,8 @@ export function Philosophy3DScene({
       return slot;
     };
 
-    // Pre-warm hero object for instant first paint
-    const heroSlot = ensureSlot('hero');
-    heroSlot.opacity = 1;
-    heroSlot.scale = 1.14;
+    // Pre-warm Semesta slot for crisp transition from Contents into Principle 01
+    ensureSlot('p01');
 
     const pointer = { targetX: 0, targetY: 0, x: 0, y: 0 };
     const onPointerMove = (e: PointerEvent) => {
@@ -361,7 +358,14 @@ export function Philosophy3DScene({
         obj.group.scale.setScalar(slot.scale);
 
         if (obj.lockAxis) {
-          obj.group.rotation.set(obj.baseRot.x, obj.baseRot.y, obj.baseRot.z);
+          if (key === 'p01') {
+            // Subtle calm 9s axial breathing tilt (-1.5deg to +1.5deg) for Semesta only
+            const breathTilt =
+              Math.sin((elapsed * Math.PI * 2) / 9) * THREE.MathUtils.degToRad(1.5) * motionFlag;
+            obj.group.rotation.set(obj.baseRot.x, obj.baseRot.y, obj.baseRot.z + breathTilt);
+          } else {
+            obj.group.rotation.set(obj.baseRot.x, obj.baseRot.y, obj.baseRot.z);
+          }
         } else {
           obj.group.rotation.x =
             obj.baseRot.x + elapsed * obj.spinRate.x * motionFlag + pointer.y * 0.16 + scrollTilt * 0.45;

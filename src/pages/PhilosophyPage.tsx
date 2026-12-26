@@ -1,10 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   PHILOSOPHY_CHAPTERS,
   PHILOSOPHY_PRINCIPLES,
-  type LanguageCode,
   type SculptureKey,
 } from '../data/philosophy';
+import { useLanguage } from '../context/LanguageContext';
 import {
   getChapterByPrinciple,
   getPrincipleBySlug,
@@ -12,7 +12,6 @@ import {
   getPrinciplesForChapter,
 } from '../utils/philosophyState';
 import { PhilosophyHero } from '../components/philosophy/PhilosophyHero';
-import { PhilosophyIntroduction } from '../components/philosophy/PhilosophyIntroduction';
 import { PhilosophyContents } from '../components/philosophy/PhilosophyContents';
 import { PhilosophyChapter } from '../components/philosophy/PhilosophyChapter';
 import { ClosingReflection } from '../components/philosophy/ClosingReflection';
@@ -25,10 +24,11 @@ const LazyPhilosophy3DScene = lazy(() =>
 );
 
 export function PhilosophyPage() {
-  const [language, setLanguage] = useState<LanguageCode>('en');
+  const { language } = useLanguage();
   const [activeChapterId, setActiveChapterId] = useState<string>(PHILOSOPHY_CHAPTERS[0].id);
   const [activePrincipleId, setActivePrincipleId] = useState<string>(PHILOSOPHY_PRINCIPLES[0].id);
   const [webglFallback, setWebglFallback] = useState(false);
+  const [isContentsExpanded, setIsContentsExpanded] = useState(false);
 
   const anchorRefs = useRef<Partial<Record<SculptureKey, HTMLDivElement | null>>>({});
   const chapterRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -39,6 +39,10 @@ export function PhilosophyPage() {
 
   const setChapterRef = useCallback((chapterId: string, el: HTMLElement | null) => {
     chapterRefs.current[chapterId] = el;
+  }, []);
+
+  const handleContentsExpandedChange = useCallback((expanded: boolean) => {
+    setIsContentsExpanded(expanded);
   }, []);
 
   const activePrinciple =
@@ -61,32 +65,70 @@ export function PhilosophyPage() {
     }
     const el = document.getElementById(slug);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
     }
   }, []);
 
-  // Honor deep-link URL fragment (e.g. /philosophy#manusia) on initial load
+  // Always start strictly at the top (Hero Section) on initial load, navigation, or refresh
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    const hasPrincipleHash = Boolean(
+      window.location.hash && getPrincipleBySlug(window.location.hash)
+    );
+    if (!hasPrincipleHash) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+  }, []);
+
+  // Honor deep-link URL fragment (e.g. /philosophy#manusia) or reinforce top reset post-paint
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.location.hash) return;
-    const match = getPrincipleBySlug(window.location.hash);
-    if (!match) return;
-    setActivePrincipleId(match.id);
-    setActiveChapterId(match.chapterId);
-    const el = document.getElementById(getPrincipleSlug(match));
-    if (el) {
-      requestAnimationFrame(() => el.scrollIntoView({ behavior: 'auto', block: 'start' }));
+    if (typeof window === 'undefined') return;
+    if (window.location.hash) {
+      const match = getPrincipleBySlug(window.location.hash);
+      if (match) {
+        setActivePrincipleId(match.id);
+        setActiveChapterId(match.chapterId);
+        const el = document.getElementById(getPrincipleSlug(match));
+        if (el) {
+          requestAnimationFrame(() => el.scrollIntoView({ behavior: 'auto', block: 'start' }));
+          return;
+        }
+      }
     }
+    const rafId = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, []);
 
-  // Enable subtle vertical scroll-snap proximity exclusively on /philosophy
+  // Enable touch-only digital-book scroll snapping exclusively on /philosophy
   useEffect(() => {
     document.documentElement.setAttribute('data-book-scroll', 'true');
     return () => {
       document.documentElement.removeAttribute('data-book-scroll');
+      document.documentElement.removeAttribute('data-contents-expanded');
     };
   }, []);
 
-  // Scroll-aware active principle tracking (never hijacks scrolling)
+  // Relax scroll snapping while a Contents accordion is expanded so expanded content is never trapped
+  useEffect(() => {
+    if (isContentsExpanded) {
+      document.documentElement.setAttribute('data-contents-expanded', 'true');
+    } else {
+      document.documentElement.removeAttribute('data-contents-expanded');
+    }
+  }, [isContentsExpanded]);
+
+  // Scroll-aware active principle tracking (never opens accordions or hijacks scrolling)
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
     const nodes = Array.from(document.querySelectorAll<HTMLElement>('article[data-principle-id]'));
@@ -127,16 +169,15 @@ export function PhilosophyPage() {
         />
       </Suspense>
 
-      <div className="relative z-10">
-        <PhilosophyHero registerAnchor={registerAnchor} webglFallback={webglFallback} />
-
-        <PhilosophyIntroduction language={language} onChangeLanguage={setLanguage} />
+      <div className="relative">
+        <PhilosophyHero language={language} />
 
         <PhilosophyContents
           activeChapterId={activeChapterId}
           activePrincipleId={activePrincipleId}
           language={language}
           onJumpToPrinciple={handleNavigatePrinciple}
+          onExpandedChange={handleContentsExpandedChange}
         />
 
         {PHILOSOPHY_CHAPTERS.map((chapter) => (
@@ -146,7 +187,6 @@ export function PhilosophyPage() {
             principles={getPrinciplesForChapter(chapter.id)}
             language={language}
             activePrincipleId={activePrincipleId}
-            onChangeLanguage={setLanguage}
             onNavigatePrinciple={handleNavigatePrinciple}
             onSelectPrinciple={handleSelectPrinciple}
             registerAnchor={registerAnchor}
@@ -155,7 +195,7 @@ export function PhilosophyPage() {
           />
         ))}
 
-        <ClosingReflection language={language} onChangeLanguage={setLanguage} />
+        <ClosingReflection language={language} />
       </div>
     </div>
   );

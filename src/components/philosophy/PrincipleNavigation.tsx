@@ -1,51 +1,59 @@
-import type { LanguageCode } from '../../data/philosophy';
-import { MANUSCRIPT_PENDING_COPY } from '../../data/philosophy';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react';
 import { getAdjacentPrinciple } from '../../utils/philosophyState';
 
 interface PrincipleNavigationProps {
   currentPrincipleId: string;
-  language: LanguageCode;
   onNavigate: (principleId: string) => void;
 }
 
 export function PrincipleNavigation({
   currentPrincipleId,
-  language,
   onNavigate,
 }: PrincipleNavigationProps) {
   const prev = getAdjacentPrinciple(currentPrincipleId, -1);
   const next = getAdjacentPrinciple(currentPrincipleId, 1);
-  const labels = MANUSCRIPT_PENDING_COPY[language];
 
   return (
     <nav
-      aria-label="Adjacent principles"
-      className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/[0.08] pt-5 text-[11px] font-medium tracking-[0.16em]"
+      aria-label="Principle pagination"
+      className="flex w-full items-center justify-between text-[12.5px] font-light tracking-[0.08em] tabular-nums sm:text-[13.5px]"
     >
       <button
         type="button"
         onClick={() => onNavigate(prev.id)}
-        className="min-h-[38px] text-[#A5A0AD] transition-colors duration-200 hover:text-[#C7A2F2]"
+        aria-label={`Previous principle ${prev.number}`}
+        className="group inline-flex min-h-[44px] cursor-pointer items-center gap-2 pr-3 text-[#A5A0AD] transition-colors duration-200 hover:text-[#DFC4FF] active:text-[#D8B8FF] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[#D8B8FF]"
       >
-        <span>{labels.previousLabel}</span>
-        <span className="philosophy-numeral ml-2 text-[12px] tracking-[0.04em] text-[#F4F1F8]/80">
-          {prev.number}
-        </span>
+        <ArrowUp
+          className="h-3.5 w-3.5 text-[#C7A2F2]/80 transition-[transform,color] duration-200 group-hover:-translate-y-0.5 group-hover:text-[#DFC4FF] sm:h-4 sm:w-4 lg:hidden"
+          strokeWidth={1.4}
+          aria-hidden="true"
+        />
+        <ArrowLeft
+          className="hidden h-4 w-4 text-[#C7A2F2]/80 transition-[transform,color] duration-200 group-hover:-translate-x-0.5 group-hover:text-[#DFC4FF] lg:inline-block"
+          strokeWidth={1.4}
+          aria-hidden="true"
+        />
+        <span>{prev.number}</span>
       </button>
-
-      <span aria-hidden="true" className="text-[#A5A0AD]/35">
-        |
-      </span>
 
       <button
         type="button"
         onClick={() => onNavigate(next.id)}
-        className="min-h-[38px] text-[#A5A0AD] transition-colors duration-200 hover:text-[#C7A2F2]"
+        aria-label={`Next principle ${next.number}`}
+        className="group inline-flex min-h-[44px] cursor-pointer items-center gap-2 pl-3 text-[#A5A0AD] transition-colors duration-200 hover:text-[#DFC4FF] active:text-[#D8B8FF] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[#D8B8FF]"
       >
-        <span>{labels.nextLabel}</span>
-        <span className="philosophy-numeral ml-2 text-[12px] tracking-[0.04em] text-[#F4F1F8]/80">
-          {next.number}
-        </span>
+        <span>{next.number}</span>
+        <ArrowDown
+          className="h-3.5 w-3.5 text-[#C7A2F2]/80 transition-[transform,color] duration-200 group-hover:translate-y-0.5 group-hover:text-[#DFC4FF] sm:h-4 sm:w-4 lg:hidden"
+          strokeWidth={1.4}
+          aria-hidden="true"
+        />
+        <ArrowRight
+          className="hidden h-4 w-4 text-[#C7A2F2]/80 transition-[transform,color] duration-200 group-hover:translate-x-0.5 group-hover:text-[#DFC4FF] lg:inline-block"
+          strokeWidth={1.4}
+          aria-hidden="true"
+        />
       </button>
     </nav>
   );
