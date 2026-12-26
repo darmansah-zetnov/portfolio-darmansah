@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   PHILOSOPHY_HERO,
   PHILOSOPHY_PREFACE,
@@ -7,6 +7,7 @@ import {
 import { SectionHeaderRow } from './SectionHeaderRow';
 import {
   ElectricObsidianCanvas,
+  type HeroChoreographyState,
   type OrbDragState,
 } from './hero/ElectricObsidianCanvas';
 
@@ -14,15 +15,12 @@ interface PhilosophyHeroProps {
   language: LanguageCode;
 }
 
-interface StageStyle {
-  opacity: number;
-  translateY: number;
-  blurPx: number;
-  visible: boolean;
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
 }
 
 function clamp01(value: number): number {
-  return Math.max(0, Math.min(1, value));
+  return clamp(value, 0, 1);
 }
 
 function smootherstep(edge0: number, edge1: number, x: number): number {
@@ -30,147 +28,281 @@ function smootherstep(edge0: number, edge1: number, x: number): number {
   return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+// Stage 02 ONLY: continuous left-to-right masked wipe with moving edge blur + gentle rise
+const STAGE2_EDGE_BLUR_PX = 4.2;
+const STAGE2_EDGE_WIDTH_PCT = 16;
+const STAGE2_LINE_LIFT_PX = 10;
+const STAGE2_LINE_STEP_RATIO = 0.78; // next line softly begins as current line reaches ~78%
+
+// Stages 03 & 04: smooth scroll-synchronized word-by-word blur-to-focus wave
+const STAGE3_WORD_BLUR_MAX_PX = 6.5;
+const STAGE3_WORD_BASE_OPACITY = 0.24;
+const STAGE3_WORD_OVERLAP = 5.5; // ~5–6 adjacent words blend continuously across the focus front
+
+const MAX_ORB_ROT = Math.PI / 2; // ±90 degrees on both X and Y axes
+const HALF_FOV_TAN = Math.tan((18 * Math.PI) / 180);
+
 /**
- * Computes mutually separated opacity, optical blur-to-focus, and subtle vertical
- * displacement from ONE shared normalized scroll-progress value so the 3D sculpture
- * and typography move as a single deterministic, reversible sequence.
+ * Splits a rendered paragraph into exact visual lines using Range.getClientRects(),
+ * preserving native responsive wrapping without any forced <br> tags.
  */
-function computeStageStyle(
+function measureRenderedLines(el: HTMLElement | null, text: string): string[] {
+  if (!el || typeof document === 'undefined') return [text];
+  const node = el.firstChild;
+  if (!node || node.nodeType !== Node.TEXT_NODE) return [text];
+
+  const range = document.createRange();
+  const wordMatches = Array.from(text.matchAll(/\S+/g));
+  if (wordMatches.length === 0) return [text];
+
+  const style = window.getComputedStyle(el);
+  const lineH = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.24 || 28;
+  const lines: string[] = [];
+  let currentWords: string[] = [];
+  let currentTop = -Infinity;
+
+  for (const match of wordMatches) {
+    const word = match[0];
+    const start = match.index ?? 0;
+    const end = start + word.length;
+    range.setStart(node, start);
+    range.setEnd(node, end);
+    const rects = range.getClientRects();
+    const top = rects.length > 0 ? rects[0].top : currentTop;
+
+    if (currentWords.length === 0) {
+      currentTop = top;
+      currentWords.push(word);
+    } else if (Math.abs(top - currentTop) > lineH * 0.45) {
+      lines.push(currentWords.join(' '));
+      currentTop = top;
+      currentWords = [word];
+    } else {
+      currentWords.push(word);
+    }
+  }
+
+  if (currentWords.length > 0) {
+    lines.push(currentWords.join(' '));
+  }
+
+  return lines.length > 0 ? lines : [text];
+}
+
+/**
+ * Exact projected bounding-box height fraction (0..1 of viewport height) of the
+ * Obsidian Möbius Ribbon at scale = 1.0, matching ElectricObsidianCanvas.
+ */
+function getRibbonHeightFrac(width: number, height: number): number {
+  const aspect = Math.max(width / Math.max(height, 1), 0.35);
+  const fitHeightZ = 2.55 / (HALF_FOV_TAN * 0.58);
+  const fitWidthZ = 2.55 / (HALF_FOV_TAN * aspect * 0.84);
+  const camDist = Math.max(fitHeightZ, fitWidthZ, 12.2);
+  return 8.95 / camDist;
+}
+
+/**
+ * Consistent prominent sculpture scale per breakpoint so the ONE persistent
+ * 3D object never collapses into a small decorative element while moving.
+ */
+function getDockScale(width: number, height: number): number {
+  const aspect = width / Math.max(height, 1);
+  if (aspect < 0.72) {
+    // Smartphone portrait: keep bold & large (~37–39% viewport height)
+    return aspect < 0.58 && height < 720 ? 0.72 : 0.82;
+  }
+  if (aspect < 1.15) {
+    // Tablet
+    return 0.68;
+  }
+  // Desktop / Laptop
+  return 0.66;
+}
+
+/**
+ * Continuous Umbra-style left-to-right reveal per dynamically measured line.
+ * - Ahead of boundary: 100% hidden (zero ghost text, zero blurred paragraph).
+ * - At boundary: restrained moving blur (4.2px) in a narrow soft bandpass mask.
+ * - Behind boundary: 100% razor-sharp revealed text.
+ * - Subtle bottom-to-top emergence (+10px -> 0) with gentle organic sway.
+ */
+function applyStage2LineWipe(
+  wraps: Array<HTMLSpanElement | null>,
+  sharps: Array<HTMLSpanElement | null>,
+  edges: Array<HTMLSpanElement | null>,
   progress: number,
-  enterStart: number,
-  enterEnd: number,
-  exitStart: number,
-  exitEnd: number,
-  isFirst = false,
-  isLast = false
-): StageStyle {
-  const fadeIn = isFirst ? 1 : smootherstep(enterStart, enterEnd, progress);
-  const fadeOut = isLast ? 1 : 1 - smootherstep(exitStart, exitEnd, progress);
-  const opacity = fadeIn * fadeOut;
+  reducedMotion: boolean
+) {
+  const count = wraps.length;
+  if (count === 0) return;
 
-  // Blur resolves smoothly slightly ahead of full opacity so text reads crisply right away
-  const enterFocus = isFirst ? 1 : smootherstep(0, 0.85, fadeIn);
-  const exitSoftness = isLast ? 0 : 1 - fadeOut;
-  const enterBlur = isFirst ? 0 : (1 - enterFocus) * 6;
-  const exitBlur = isLast ? 0 : exitSoftness * 4.5;
-  const blurPx = enterBlur + exitBlur;
+  const slotDur = 1 / (1 + (count - 1) * STAGE2_LINE_STEP_RATIO);
+  const slotStep = slotDur * STAGE2_LINE_STEP_RATIO;
 
-  const enterLift = isFirst ? 0 : (1 - fadeIn) * 20;
-  const exitLift = isLast ? 0 : -exitSoftness * 14;
+  for (let i = 0; i < count; i += 1) {
+    const wrap = wraps[i];
+    const sharp = sharps[i];
+    const edge = edges[i];
+    if (!wrap || !sharp || !edge) continue;
 
-  return {
-    opacity,
-    translateY: enterLift + exitLift,
-    blurPx,
-    visible: opacity > 0.008,
-  };
+    if (reducedMotion) {
+      wrap.style.transform = 'none';
+      wrap.style.willChange = 'auto';
+      sharp.style.opacity = '1';
+      sharp.style.webkitMaskImage = 'none';
+      sharp.style.maskImage = 'none';
+      edge.style.opacity = '0';
+      edge.style.webkitMaskImage = 'none';
+      edge.style.maskImage = 'none';
+      continue;
+    }
+
+    const raw = clamp01((progress - i * slotStep) / slotDur);
+
+    if (raw <= 0.002) {
+      // Strictly hidden ahead of reveal — zero ghost text or blur
+      wrap.style.transform = `translate3d(0, ${STAGE2_LINE_LIFT_PX}px, 0)`;
+      wrap.style.willChange = 'auto';
+      sharp.style.opacity = '0';
+      sharp.style.webkitMaskImage = 'none';
+      sharp.style.maskImage = 'none';
+      edge.style.opacity = '0';
+      edge.style.webkitMaskImage = 'none';
+      edge.style.maskImage = 'none';
+      continue;
+    }
+
+    if (raw >= 0.998) {
+      // Permanently locked razor sharp once passed
+      wrap.style.transform = 'none';
+      wrap.style.willChange = 'auto';
+      sharp.style.opacity = '1';
+      sharp.style.webkitMaskImage = 'none';
+      sharp.style.maskImage = 'none';
+      edge.style.opacity = '0';
+      edge.style.webkitMaskImage = 'none';
+      edge.style.maskImage = 'none';
+      continue;
+    }
+
+    // Subtle bottom-to-top emergence with gentle organic easing sway (zero bounce)
+    const riseT = smootherstep(0, 0.72, raw);
+    const sway = -Math.sin(raw * Math.PI) * 1.4;
+    const liftY = (1 - riseT) * STAGE2_LINE_LIFT_PX + sway;
+    wrap.style.transform = `translate3d(0, ${liftY.toFixed(2)}px, 0)`;
+    wrap.style.willChange = 'transform';
+
+    // Traveling horizontal boundary sweeping cleanly left -> right
+    const sharpEnd = lerp(-STAGE2_EDGE_WIDTH_PCT, 108, raw);
+    const edgeEnd = sharpEnd + STAGE2_EDGE_WIDTH_PCT;
+
+    const sharpMask = `linear-gradient(90deg, #000000 0%, #000000 ${sharpEnd.toFixed(1)}%, transparent ${edgeEnd.toFixed(1)}%)`;
+    sharp.style.opacity = '1';
+    sharp.style.webkitMaskImage = sharpMask;
+    sharp.style.maskImage = sharpMask;
+
+    // Narrow soft blur strictly along the moving leading edge
+    const b0 = sharpEnd - 6;
+    const b1 = sharpEnd + 4;
+    const b2 = edgeEnd - 2;
+    const b3 = edgeEnd + 9;
+    const edgeFade = Math.sin(raw * Math.PI);
+    const edgeMask = `linear-gradient(90deg, transparent ${b0.toFixed(1)}%, #000000 ${b1.toFixed(1)}%, #000000 ${b2.toFixed(1)}%, transparent ${b3.toFixed(1)}%)`;
+    edge.style.opacity = (0.95 * edgeFade + 0.05).toFixed(3);
+    edge.style.webkitMaskImage = edgeMask;
+    edge.style.maskImage = edgeMask;
+  }
 }
 
-const WORD_BLUR_MAX_PX = 4.5;
-const WORD_BASE_OPACITY = 0.14;
-const WORD_REDUCED_BASE_OPACITY = 0.2;
-
 /**
- * Splits text strictly on whitespace so every word animates independently while
- * preserving exact approved punctuation, spacing (e.g. `activities :`), copy-paste,
- * and natural browser line wrapping.
+ * Scroll-synchronized word-by-word blur-to-focus wave for Stage 03 lower narrative.
+ * Overlapping smoothstep envelopes connect adjacent words into one continuous cinematic focus front.
  */
-function splitWords(text: string): string[] {
-  return text.trim().split(/\s+/);
-}
-
-/**
- * Applies a continuous, reversible left-to-right optical focus wave across the
- * word spans of a single narrative stage.
- * - Words behind the reading head are crisp (`blur: 0px`, `opacity: 1`).
- * - Words at the reading head smoothly melt into focus across a soft window.
- * - Words ahead stay faintly visible and softly blurred (`blur: 4.5px`, `opacity: 0.14`).
- */
-function applyWordWaveToDom(
+function applyStage3WordReveal(
   words: Array<HTMLSpanElement | null>,
   progress: number,
-  revealStart: number,
-  revealEnd: number,
   reducedMotion: boolean
 ) {
   const count = words.length;
   if (count === 0) return;
 
-  const span = Math.max(revealEnd - revealStart, 0.0001);
-  // Fractional overlap so ~4-5 adjacent words sit in the focus gradient at once
-  const wordWindow = Math.max(0.11, Math.min(0.24, 3.6 / count));
-  const globalT = (progress - revealStart) / span;
-  const maxStart = 1 - wordWindow;
-  const baseOpacity = reducedMotion ? WORD_REDUCED_BASE_OPACITY : WORD_BASE_OPACITY;
+  const slotDur = 1 / (1 + (count - 1) / STAGE3_WORD_OVERLAP);
+  const slotStep = slotDur / STAGE3_WORD_OVERLAP;
 
   for (let i = 0; i < count; i += 1) {
     const el = words[i];
     if (!el) continue;
 
-    const wStart = count === 1 ? 0 : (i / (count - 1)) * maxStart;
-    const raw = clamp01((globalT - wStart) / wordWindow);
-    const eased = smootherstep(0, 1, raw);
-
-    const opacity = baseOpacity + (1 - baseOpacity) * eased;
-    el.style.opacity = opacity.toFixed(3);
-
     if (reducedMotion) {
+      el.style.opacity = '1';
       if (el.style.filter !== 'none') el.style.filter = 'none';
-    } else {
-      const blurPx = (1 - eased) * WORD_BLUR_MAX_PX;
-      const nextFilter = blurPx > 0.06 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
-      if (el.style.filter !== nextFilter) el.style.filter = nextFilter;
+      el.style.willChange = 'auto';
+      continue;
     }
+
+    const t = smootherstep(0, 1, clamp01((progress - i * slotStep) / slotDur));
+    if (t <= 0.002) {
+      el.style.opacity = STAGE3_WORD_BASE_OPACITY.toFixed(3);
+      el.style.filter = `blur(${STAGE3_WORD_BLUR_MAX_PX}px)`;
+      el.style.willChange = 'auto';
+      continue;
+    }
+
+    if (t >= 0.998) {
+      el.style.opacity = '1';
+      if (el.style.filter !== 'none') el.style.filter = 'none';
+      el.style.willChange = 'auto';
+      continue;
+    }
+
+    const opacity = STAGE3_WORD_BASE_OPACITY + (1 - STAGE3_WORD_BASE_OPACITY) * t;
+    const blurPx = (1 - t) * STAGE3_WORD_BLUR_MAX_PX;
+    el.style.opacity = opacity.toFixed(3);
+    el.style.filter = `blur(${blurPx.toFixed(2)}px)`;
+    el.style.willChange = 'opacity, filter';
   }
 }
-
-function applyStageToDom(
-  el: HTMLElement | null,
-  stage: StageStyle,
-  isActiveForReduced: boolean,
-  reducedMotion: boolean
-) {
-  if (!el) return;
-
-  if (reducedMotion) {
-    el.style.opacity = isActiveForReduced ? '1' : '0';
-    el.style.visibility = isActiveForReduced ? 'visible' : 'hidden';
-    el.style.transform = 'none';
-    el.style.filter = 'none';
-    el.style.pointerEvents = isActiveForReduced ? 'auto' : 'none';
-    return;
-  }
-
-  el.style.opacity = stage.opacity.toFixed(4);
-  el.style.visibility = stage.visible ? 'visible' : 'hidden';
-  el.style.transform =
-    Math.abs(stage.translateY) > 0.05
-      ? `translate3d(0, ${stage.translateY.toFixed(2)}px, 0)`
-      : 'translate3d(0, 0, 0)';
-  el.style.filter = stage.blurPx > 0.06 ? `blur(${stage.blurPx.toFixed(2)}px)` : 'none';
-  el.style.pointerEvents = stage.opacity > 0.35 ? 'auto' : 'none';
-}
-
-const MAX_ORB_ROT = Math.PI / 2; // ±90 degrees on both X and Y axes
 
 export function PhilosophyHero({ language }: PhilosophyHeroProps) {
-  const trackRef = useRef<HTMLElement | null>(null);
-  const progressRef = useRef(0);
-  const orbTravelVhRef = useRef(0);
-  const isOrbHiddenRef = useRef(false);
-  const isVisibleRef = useRef(true);
+  const heroSectionRef = useRef<HTMLElement | null>(null);
+  const heroPinTrackRef = useRef<HTMLDivElement | null>(null);
+  const heroHeaderRef = useRef<HTMLElement | null>(null);
+  const headlineLeadRef = useRef<HTMLSpanElement | null>(null);
+  const headlineEmphasisRef = useRef<HTMLSpanElement | null>(null);
+  const stage2PinTrackRef = useRef<HTMLDivElement | null>(null);
+  const stage2TextRef = useRef<HTMLParagraphElement | null>(null);
+  const stage2LineWrapRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const stage2LineSharpRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const stage2LineEdgeRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const stage3TextRef = useRef<HTMLParagraphElement | null>(null);
+  const stage3WordRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const stage4TextRef = useRef<HTMLParagraphElement | null>(null);
+  const stage4WordRefs = useRef<Array<HTMLSpanElement | null>>([]);
+
   const orbContainerRef = useRef<HTMLDivElement | null>(null);
   const orbHandleRef = useRef<HTMLDivElement | null>(null);
-  const heroTitleRef = useRef<HTMLDivElement | null>(null);
-  const stage1Ref = useRef<HTMLDivElement | null>(null);
-  const stage2Ref = useRef<HTMLDivElement | null>(null);
-  const stage3Ref = useRef<HTMLDivElement | null>(null);
-  const stage1WordsRef = useRef<Array<HTMLSpanElement | null>>([]);
-  const stage2WordsRef = useRef<Array<HTMLSpanElement | null>>([]);
-  const stage3WordsRef = useRef<Array<HTMLSpanElement | null>>([]);
+  const isOrbHiddenRef = useRef(false);
+  const isVisibleRef = useRef(true);
   const reducedMotionRef = useRef(false);
+  const usingFallbackRef = useRef(false);
   const lastStageIdxRef = useRef(0);
-  const usingFallbackSyncRef = useRef(false);
+  const s2WordSmoothRef = useRef(0);
+  const s2LastTimeRef = useRef(0);
+
+  // Single shared continuous choreography target read by ElectricObsidianCanvas every frame
+  const choreoRef = useRef<HeroChoreographyState>({
+    offsetYVh: 0,
+    offsetXVw: 0,
+    scale: 1,
+    brightness: 1,
+    camAzDeltaDeg: 0,
+    camElDeltaDeg: 0,
+    scrollTurn: 0,
+  });
 
   const orbDragRef = useRef<OrbDragState>({
     rotX: 0,
@@ -196,92 +328,344 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
 
   const [activeStageIndex, setActiveStageIndex] = useState(0);
   const paragraphs = PHILOSOPHY_PREFACE.paragraphs[language];
-  const stageWords = useMemo(
-    () => [
-      splitWords(paragraphs[0]),
-      splitWords(paragraphs[1]),
-      splitWords(paragraphs[2]),
-    ],
-    [paragraphs]
-  );
+  const [stage2Lines, setStage2Lines] = useState<string[]>(() => [paragraphs[0]]);
+  const stage3Words = useMemo(() => paragraphs[1].split(' '), [paragraphs]);
+  const stage4Words = useMemo(() => paragraphs[2].split(' '), [paragraphs]);
 
-  // Single deterministic synchronization callback driven by ElectricObsidianCanvas's smoothedProgress
-  const syncTypographyToProgress = useCallback((p: number) => {
-    const stageIdx = p < 0.15 ? 0 : p < 0.43 ? 1 : p < 0.73 ? 2 : 3;
+  /**
+   * Deterministic scroll-linked choreography driven directly by the real DOM document positions
+   * of Stage 02, Stage 03, and Stage 04:
+   *  - Stage 01 (Main Headline): natural document flow at the very start — rendered ONCE,
+   *    completely outside the scroll animation timeline, scrolls away cleanly as you descend.
+   *  - Stage 02: sculpture stays prominently ABOVE the text while words sharpen progressively;
+   *    only once all words are sharp (s2Top <= 0.50) does it glide downward past Stage 02.
+   *  - Stage 03: same persistent sculpture arrives in the vertical space directly between
+   *    completed Stage 02 and incoming Stage 03, holds above Stage 03 while it subtly focuses in,
+   *    then glides downward past Stage 03.
+   *  - Stage 04: same persistent sculpture rests cleanly above the final narrative as it subtly
+   *    focuses in; Contents then slides naturally over the hero with zero duplicated headline or CTA.
+   */
+  const syncFromScroll = useCallback(() => {
+    const hero = heroSectionRef.current;
+    const p2 = stage2TextRef.current;
+    const p3 = stage3TextRef.current;
+    const p4 = stage4TextRef.current;
+    if (!hero || !p2 || !p3 || !p4) return;
+
+    const vw = Math.max(window.innerWidth, 320);
+    const vh = Math.max(window.innerHeight, 480);
+    const aspect = vw / vh;
+    const isNarrow = aspect < 0.72;
     const reduced = reducedMotionRef.current;
 
-    // Non-overlapping scroll windows keeping The Preface strictly below the fold on initial entry (p = 0):
-    // Title: 0.00 -> 0.14 | silence: 0.14 -> 0.16
-    // Stage 01 ("Work shows what..."): 0.16 -> 0.42 | silence: 0.42 -> 0.44
-    // Stage 02 ("In daily life..."): 0.44 -> 0.72 | silence: 0.72 -> 0.74
-    // Stage 03 ("These are personal reflections..."): 0.74 -> 1.00
-    const titleStage = computeStageStyle(p, 0, 0.01, 0.06, 0.14, true, false);
-    const s1 = computeStageStyle(p, 0.16, 0.22, 0.36, 0.42, false, false);
-    const s2 = computeStageStyle(p, 0.44, 0.49, 0.66, 0.72, false, false);
-    const s3 = computeStageStyle(p, 0.74, 0.79, 1.0, 1.0, false, true);
+    const s2Rect = p2.getBoundingClientRect();
+    const s3Rect = p3.getBoundingClientRect();
+    const s4Rect = p4.getBoundingClientRect();
+    const heroRect = hero.getBoundingClientRect();
 
-    applyStageToDom(heroTitleRef.current, titleStage, stageIdx === 0, reduced);
-    applyStageToDom(stage1Ref.current, s1, stageIdx === 1, reduced);
-    applyStageToDom(stage2Ref.current, s2, stageIdx === 2, reduced);
-    applyStageToDom(stage3Ref.current, s3, stageIdx === 3, reduced);
+    // Normalized top/bottom edges (0 = top of viewport, 1 = bottom of viewport)
+    const s2T = s2Rect.top / vh;
+    const s3T = s3Rect.top / vh;
+    const s4T = s4Rect.top / vh;
 
-    // Per-word sequential blur-to-sharp reveal (strictly tied to the exact same progress value)
-    if (s1.visible || reduced) {
-      applyWordWaveToDom(stage1WordsRef.current, p, 0.16, 0.34, reduced);
-    }
-    if (s2.visible || reduced) {
-      applyWordWaveToDom(stage2WordsRef.current, p, 0.44, 0.64, reduced);
-    }
-    if (s3.visible || reduced) {
-      applyWordWaveToDom(stage3WordsRef.current, p, 0.74, 0.93, reduced);
+    // ── Pinned headline exit choreography (deterministic, reversible, independent lines) ──
+    const pinTrackEl = heroPinTrackRef.current;
+    const headerEl = heroHeaderRef.current;
+    const leadEl = headlineLeadRef.current;
+    const emphEl = headlineEmphasisRef.current;
+    let hProg = 0;
+    if (pinTrackEl && headerEl && leadEl && emphEl) {
+      const pinRect = pinTrackEl.getBoundingClientRect();
+      const pinRange = Math.max(pinRect.height - vh, 1);
+      hProg = clamp01(-pinRect.top / pinRange);
+
+      if (reduced) {
+        const simpleOpacity = clamp01(1 - hProg * 1.15);
+        leadEl.style.opacity = simpleOpacity.toFixed(3);
+        leadEl.style.filter = 'none';
+        leadEl.style.transform = 'none';
+        leadEl.style.willChange = 'auto';
+        emphEl.style.opacity = simpleOpacity.toFixed(3);
+        emphEl.style.filter = 'none';
+        emphEl.style.transform = 'none';
+        emphEl.style.willChange = 'auto';
+      } else {
+        // Synchronized editorial separation: same timing, easing, opacity fade, and blur intensity
+        const exitT = smootherstep(0.1, 0.8, hProg);
+        const exitOpacity = (1 - exitT).toFixed(3);
+        const exitBlur = exitT * 9.5;
+        const exitFilter = exitBlur > 0.08 ? `blur(${exitBlur.toFixed(2)}px)` : 'none';
+        const exitWillChange = hProg > 0.08 && hProg < 0.84 ? 'transform, opacity, filter' : 'auto';
+        const driftX = exitT * (isNarrow ? 48 : 84);
+        const driftY = exitT * (isNarrow ? 38 : 64);
+
+        // Line 1 — "The mind behind": gentle diagonal drift toward upper-left
+        leadEl.style.opacity = exitOpacity;
+        leadEl.style.filter = exitFilter;
+        leadEl.style.transform = `translate3d(-${driftX.toFixed(1)}px, -${driftY.toFixed(1)}px, 0)`;
+        leadEl.style.willChange = exitWillChange;
+
+        // Line 2 — "the Work": mirrored diagonal drift toward lower-right
+        emphEl.style.opacity = exitOpacity;
+        emphEl.style.filter = exitFilter;
+        emphEl.style.transform = `translate3d(${driftX.toFixed(1)}px, ${driftY.toFixed(1)}px, 0)`;
+        emphEl.style.willChange = exitWillChange;
+      }
+
+      headerEl.style.visibility = hProg >= 0.998 ? 'hidden' : 'visible';
     }
 
-    // Fallback orb parallax sync when WebGL context is unavailable (0vh -> +88vh, no shrink/fade)
-    if (usingFallbackSyncRef.current && orbContainerRef.current) {
-      const travelVh = Math.max(0, Math.min(88, orbTravelVhRef.current));
-      orbContainerRef.current.style.transform = `translate3d(0, ${travelVh.toFixed(2)}vh, 0)`;
-      orbContainerRef.current.style.opacity = '1';
-      orbContainerRef.current.style.visibility = isOrbHiddenRef.current ? 'hidden' : 'visible';
+    // ── Stage 02 pinned reading timeline (hidden -> continuous L->R wipe with edge blur -> hold -> resume) ──
+    const s2PinEl = stage2PinTrackRef.current;
+    const s2PinRect = s2PinEl ? s2PinEl.getBoundingClientRect() : s2Rect;
+    const s2PinRange = Math.max(s2PinRect.height - vh, 1);
+    const s2PinTopFrac = s2PinRect.top / vh;
+    const s2Pin = clamp01(-s2PinRect.top / s2PinRange);
+    const s2RevealingDone = s2Pin >= 0.74;
+
+    if (s2PinRect.top > 0 || s2Pin < 0.04) {
+      // Strictly invisible before the 3D object finishes docking and reveal activates
+      s2WordSmoothRef.current = 0;
+      s2LastTimeRef.current = performance.now();
+      applyStage2LineWipe(
+        stage2LineWrapRefs.current,
+        stage2LineSharpRefs.current,
+        stage2LineEdgeRefs.current,
+        0,
+        reduced
+      );
+    } else if (reduced) {
+      s2WordSmoothRef.current = 1;
+      applyStage2LineWipe(
+        stage2LineWrapRefs.current,
+        stage2LineSharpRefs.current,
+        stage2LineEdgeRefs.current,
+        1,
+        true
+      );
+    } else {
+      // Smooth continuous scroll-linked L->R progression (s2Pin: 0.04 -> 0.74)
+      const targetProg = clamp01((s2Pin - 0.04) / 0.7);
+      const now = performance.now();
+      const dt = s2LastTimeRef.current > 0 ? Math.min((now - s2LastTimeRef.current) / 1000, 0.05) : 0.016;
+      s2LastTimeRef.current = now;
+      const diff = targetProg - s2WordSmoothRef.current;
+      if (Math.abs(diff) < 0.0006) {
+        s2WordSmoothRef.current = targetProg;
+      } else {
+        s2WordSmoothRef.current += diff * (1 - Math.exp(-14 * dt));
+      }
+      applyStage2LineWipe(
+        stage2LineWrapRefs.current,
+        stage2LineSharpRefs.current,
+        stage2LineEdgeRefs.current,
+        s2WordSmoothRef.current,
+        false
+      );
     }
 
-    if (stageIdx !== lastStageIdxRef.current) {
-      lastStageIdxRef.current = stageIdx;
-      setActiveStageIndex(stageIdx);
+    // Stage 03: scroll-synchronized word-by-word blur-to-focus reveal (s3T: 0.86 -> 0.24)
+    const s3RevealProg = clamp01((0.86 - s3T) / 0.62);
+    applyStage3WordReveal(stage3WordRefs.current, s3RevealProg, reduced);
+
+    // Stage 04: replicate exact Stage 03 scroll-synchronized word-by-word blur-to-focus reveal (s4T: 0.86 -> 0.24)
+    const s4RevealProg = clamp01((0.86 - s4T) / 0.62);
+    applyStage3WordReveal(stage4WordRefs.current, s4RevealProg, reduced);
+
+    // ── Prominent persistent sculpture framing ──
+    const dockScale = getDockScale(vw, vh);
+    const halfH = getRibbonHeightFrac(vw, vh) * dockScale * 0.5;
+    const gap = 0.045; // generous breathing room between sculpture and slightly higher Stage 02
+    // Stage 02 moved slightly upward (pt-[56svh] sm:pt-[57svh])
+    const stage2TopAnchor = isNarrow ? 0.56 : 0.57;
+    const dockCenterFrac = clamp(stage2TopAnchor - gap - halfH, 0.29, 0.36);
+    const s2ExitCenterFrac = 0.4; // C1 handoff height entering the continuous downward journey
+    const finalEndCenterFrac = 0.66; // continuous downward completion through Stage 04
+    const driftX = isNarrow ? 0 : aspect < 1.15 ? 8 : 11;
+
+    // Single continuous monotonic scroll progress from s2Pin === 1.0 through Stage 04 reveal end
+    // (constant scroll span — never resets, stalls, or reverses between Stage 03 and Stage 04)
+    const s3StartY = s2PinRect.bottom - vh;
+    const s4DoneY = s4Rect.top - 0.22 * vh;
+    const postS2Span = Math.max(s4DoneY - s3StartY, vh * 1.4);
+    const postS2Prog = clamp01(-s3StartY / postS2Span);
+
+    // Smooth readability dimming based on live vertical overlap with Stage 03 / Stage 04 text
+    const dimForRect = (rect: DOMRect, centerY: number) => {
+      const dist = Math.max(rect.top - centerY, centerY - rect.bottom, 0);
+      const pad = vh * 0.16;
+      return smootherstep(pad, 0, dist);
+    };
+
+    // Convert viewport Y fraction (0..1) into % offset relative to viewport center (0.5)
+    const toOffsetYPct = (centerFrac: number) => (centerFrac - 0.5) * 100;
+
+    let centerFrac = 0.5;
+    let offsetXVw = 0;
+    let scale = 1;
+    let brightness = 1;
+    let camAzDeltaDeg = 0;
+    let camElDeltaDeg = 0;
+    let scrollTurn = 0;
+    let activeIdx = 0;
+
+    // Continuous choreography linked directly to real DOM positions (fully reversible!)
+    if (hProg < 0.84) {
+      // Hold exact approved opening hero sculpture pose while headline remains visible/exiting
+      centerFrac = 0.5;
+      scale = 1;
+      camAzDeltaDeg = 0;
+      camElDeltaDeg = 0;
+      scrollTurn = 0;
+      activeIdx = 0;
+    } else if (hProg < 1) {
+      // ONLY after BOTH headline lines have completely disappeared: gentle upward (~5%) & slight scale (~90%) transition
+      const t = smootherstep(0.84, 1, hProg);
+      centerFrac = lerp(0.5, 0.45, t);
+      scale = lerp(1, 0.9, t);
+      camAzDeltaDeg = lerp(0, -4, t);
+      camElDeltaDeg = lerp(0, 2, t);
+      scrollTurn = lerp(0, 0.05, t);
+      activeIdx = 0;
+    } else if (s2PinRect.top > 0) {
+      // Phase 1 — Approach: sculpture glides smoothly from post-exit pose (0.45, 0.90)
+      // to its designated Stage 02 resting position while Stage 02 stays hidden
+      const t = smootherstep(1, 0, s2PinTopFrac);
+      centerFrac = lerp(0.45, dockCenterFrac, t);
+      scale = lerp(0.9, dockScale, t);
+      camAzDeltaDeg = lerp(-4, -10, t);
+      camElDeltaDeg = lerp(2, 5, t);
+      scrollTurn = lerp(0.05, 0.14, t);
+      activeIdx = t > 0.65 ? 1 : 0;
+    } else if (s2Pin < 0.8) {
+      // Phases 2, 3 & 4 — Strict Pause: object holds completely steady at its resting position
+      // until every word of Stage 02 is 100% sharp and readable (s2Pin = 0.74 + hold beat to 0.80)
+      centerFrac = dockCenterFrac;
+      scale = dockScale;
+      camAzDeltaDeg = -10;
+      camElDeltaDeg = 5;
+      scrollTurn = 0.14;
+      activeIdx = 1;
+    } else if (s2Pin < 1) {
+      // Phase 5 — Smooth accelerating launch out of Stage 02 hold (positive velocity at s2Pin === 1.0
+      // so the sculpture glides straight into the continuous Stage 03 -> Stage 04 path with zero stall)
+      const u = clamp01((s2Pin - 0.8) / 0.2);
+      const t = u * u;
+      centerFrac = lerp(dockCenterFrac, s2ExitCenterFrac, t);
+      offsetXVw = 0;
+      scale = dockScale;
+      const activeCenterY = centerFrac * vh;
+      brightness = lerp(1, isNarrow ? 0.38 : 0.48, dimForRect(s3Rect, activeCenterY));
+      camAzDeltaDeg = lerp(-10, -18, t);
+      camElDeltaDeg = lerp(5, 7.5, t);
+      scrollTurn = lerp(0.14, 0.32, t);
+      activeIdx = s2RevealingDone ? 1 : 0;
+    } else {
+      // ONE uninterrupted continuous downward journey across Stage 03, the inter-section gap,
+      // and Stage 04 — zero boundary resets, zero stalls, zero direction reversals
+      centerFrac = lerp(s2ExitCenterFrac, finalEndCenterFrac, postS2Prog);
+      offsetXVw = driftX * Math.sin(postS2Prog * Math.PI);
+      scale = dockScale;
+      const activeCenterY = centerFrac * vh;
+      const textOverlap = Math.max(
+        dimForRect(s3Rect, activeCenterY),
+        dimForRect(s4Rect, activeCenterY)
+      );
+      brightness = lerp(1, isNarrow ? 0.38 : 0.48, textOverlap);
+      camAzDeltaDeg = lerp(-18, -38, postS2Prog);
+      camElDeltaDeg = lerp(7.5, 10, postS2Prog);
+      scrollTurn = lerp(0.32, 0.9, postS2Prog);
+      activeIdx = s4T < 0.72 ? 3 : 2;
+    }
+
+    if (activeIdx !== lastStageIdxRef.current) {
+      lastStageIdxRef.current = activeIdx;
+      setActiveStageIndex(activeIdx);
+    }
+
+    const offsetYVh = toOffsetYPct(centerFrac);
+    const choreo = choreoRef.current;
+    choreo.offsetYVh = offsetYVh;
+    choreo.offsetXVw = offsetXVw;
+    choreo.scale = scale;
+    choreo.brightness = brightness;
+    choreo.camAzDeltaDeg = camAzDeltaDeg;
+    choreo.camElDeltaDeg = camElDeltaDeg;
+    choreo.scrollTurn = scrollTurn;
+
+    // Occlusion guard: hide sculpture once solid #000000 Contents covers the viewport top
+    const contentsEl = document.getElementById('contents');
+    const contentsTop = contentsEl ? contentsEl.getBoundingClientRect().top : heroRect.bottom;
+    const orbHidden = contentsTop <= 0 || heroRect.bottom <= -40;
+    isOrbHiddenRef.current = orbHidden;
+    isVisibleRef.current = !orbHidden && heroRect.top < vh;
+
+    if (orbContainerRef.current) {
+      orbContainerRef.current.style.visibility = orbHidden ? 'hidden' : 'visible';
+      if (usingFallbackRef.current) {
+        orbContainerRef.current.style.transform = `translate3d(${offsetXVw.toFixed(2)}vw, ${offsetYVh.toFixed(2)}%, 0) scale(${scale.toFixed(3)})`;
+      }
+    }
+    if (orbHandleRef.current) {
+      orbHandleRef.current.style.pointerEvents = orbHidden ? 'none' : 'auto';
     }
   }, []);
 
-  // Re-sync word spans immediately when switching EN <-> ID
+  // Measure real responsive wrapped lines for Stage 02 (no forced <br> line breaks)
+  useLayoutEffect(() => {
+    const measureEl = stage2TextRef.current;
+    if (!measureEl) return;
+
+    const updateLines = () => {
+      const next = measureRenderedLines(measureEl, paragraphs[0]);
+      setStage2Lines((prev) =>
+        prev.length === next.length && prev.every((line, i) => line === next[i]) ? prev : next
+      );
+    };
+
+    updateLines();
+    const ro = new ResizeObserver(updateLines);
+    ro.observe(measureEl);
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(updateLines);
+    }
+    return () => ro.disconnect();
+  }, [paragraphs]);
+
+  // Re-sync Stage 02 line mask refs & Stage 03/04 word refs whenever lines or language update
   useEffect(() => {
-    stage1WordsRef.current.length = stageWords[0].length;
-    stage2WordsRef.current.length = stageWords[1].length;
-    stage3WordsRef.current.length = stageWords[2].length;
-    syncTypographyToProgress(progressRef.current);
-  }, [language, stageWords, syncTypographyToProgress]);
+    stage2LineWrapRefs.current.length = stage2Lines.length;
+    stage2LineSharpRefs.current.length = stage2Lines.length;
+    stage2LineEdgeRefs.current.length = stage2Lines.length;
+    stage3WordRefs.current.length = stage3Words.length;
+    stage4WordRefs.current.length = stage4Words.length;
+    syncFromScroll();
+  }, [stage2Lines, stage3Words, stage4Words, syncFromScroll]);
 
   const handleCanvasFallback = useCallback(() => {
-    usingFallbackSyncRef.current = true;
-    syncTypographyToProgress(progressRef.current);
-  }, [syncTypographyToProgress]);
+    usingFallbackRef.current = true;
+    syncFromScroll();
+  }, [syncFromScroll]);
 
   // Respect OS reduced-motion setting
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     reducedMotionRef.current = mq.matches;
-    syncTypographyToProgress(progressRef.current);
+    syncFromScroll();
 
     const onChange = (e: MediaQueryListEvent) => {
       reducedMotionRef.current = e.matches;
-      syncTypographyToProgress(progressRef.current);
+      syncFromScroll();
     };
     mq.addEventListener?.('change', onChange);
     return () => mq.removeEventListener?.('change', onChange);
-  }, [syncTypographyToProgress]);
+  }, [syncFromScroll]);
 
-  // Track hero visibility to pause WebGL loop when scrolled past AND relax touch snapping inside hero
+  // Relax touch scroll snapping across the continuous hero storytelling sequence
   useEffect(() => {
-    const track = trackRef.current;
-    if (!track) return;
+    const hero = heroSectionRef.current;
+    if (!hero) return;
 
     const setHeroActive = (active: boolean) => {
       if (active) {
@@ -293,13 +677,11 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
 
     const observer = new IntersectionObserver(
       (entries) => {
-        const isIntersecting = entries.some((entry) => entry.isIntersecting);
-        setHeroActive(isIntersecting);
+        setHeroActive(entries.some((entry) => entry.isIntersecting));
       },
-      { threshold: 0.02 }
+      { threshold: 0.01 }
     );
-
-    observer.observe(track);
+    observer.observe(hero);
     setHeroActive(true);
 
     return () => {
@@ -308,79 +690,30 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
     };
   }, []);
 
-  // Continuous, deterministic, reversible scroll progress mapped 0 -> 1 across the hero track
+  // Keep choreography synchronized with scroll & resize
   useEffect(() => {
     let rafId = 0;
-
-    const updateProgress = () => {
-      rafId = 0;
-      const track = trackRef.current;
-      if (!track) return;
-
-      const rect = track.getBoundingClientRect();
-      const trackTop = rect.top + window.scrollY;
-      const scrollable = Math.max(track.offsetHeight - window.innerHeight, 1);
-      const scrolled = Math.max(0, -rect.top);
-      const nextProgress = clamp01(scrolled / scrollable);
-      progressRef.current = nextProgress;
-
-      // Extended orb scroll range: 0px -> Contents.offsetTop + 300px (0vh -> 58vh Preface end -> 88vh full occlusion)
-      const contentsEl = document.getElementById('contents');
-      const contentsRect = contentsEl?.getBoundingClientRect();
-      const contentsTop = contentsRect
-        ? contentsRect.top + window.scrollY
-        : trackTop + track.offsetHeight;
-      const extendedEnd = Math.max(contentsTop + 300 - trackTop, scrollable + 300);
-
-      const targetTravelVh =
-        scrolled <= scrollable
-          ? (scrolled / scrollable) * 58
-          : 58 + clamp01((scrolled - scrollable) / Math.max(extendedEnd - scrollable, 1)) * 30;
-      orbTravelVhRef.current = targetTravelVh;
-
-      // Hide strictly once Contents covers the viewport top (or scrolled past extended range)
-      // so zero pixels of the fixed orb ever appear over Principles 01–10.
-      const occludedByContents = contentsRect ? contentsRect.top <= 0 : false;
-      const orbHidden = occludedByContents || rect.bottom <= -320;
-      isOrbHiddenRef.current = orbHidden;
-
-      // Keep WebGL running smoothly through Contents entry, pausing only when fully occluded
-      const inView = !orbHidden && rect.top < window.innerHeight;
-      isVisibleRef.current = inView;
-
-      // Apply visibility eagerly on scroll so rapid scroll-backs reveal the orb with zero lag
-      if (orbContainerRef.current) {
-        orbContainerRef.current.style.visibility = orbHidden ? 'hidden' : 'visible';
-      }
-      if (orbHandleRef.current) {
-        orbHandleRef.current.style.pointerEvents = orbHidden ? 'none' : 'auto';
-      }
-
-      // If WebGL fell back to static SVG, sync typography and orb directly from scroll progress
-      if (usingFallbackSyncRef.current) {
-        syncTypographyToProgress(nextProgress);
-      }
-    };
-
     const onScrollOrResize = () => {
       if (rafId) return;
-      rafId = window.requestAnimationFrame(updateProgress);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        syncFromScroll();
+      });
     };
 
-    updateProgress();
-    syncTypographyToProgress(progressRef.current);
+    syncFromScroll();
     window.addEventListener('scroll', onScrollOrResize, { passive: true });
     window.addEventListener('resize', onScrollOrResize, { passive: true });
-
+    window.addEventListener('orientationchange', onScrollOrResize, { passive: true });
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', onScrollOrResize);
       window.removeEventListener('resize', onScrollOrResize);
+      window.removeEventListener('orientationchange', onScrollOrResize);
     };
-  }, [syncTypographyToProgress]);
+  }, [syncFromScroll]);
 
-  // Direct ±90° X/Y rotation exclusively when dragging inside the circular orb hit-handle
-  // (touching anywhere outside the orb preserves 100% native vertical page scrolling).
+  // Direct ±90° X/Y drag rotation exclusively inside the sculpture hit-handle
   const handleOrbPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     const g = gestureRef.current;
     g.active = true;
@@ -411,14 +744,8 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
     const dRotY = dx * sensitivity;
     const dRotX = dy * sensitivity;
 
-    orbDragRef.current.rotY = Math.max(
-      -MAX_ORB_ROT,
-      Math.min(MAX_ORB_ROT, orbDragRef.current.rotY + dRotY)
-    );
-    orbDragRef.current.rotX = Math.max(
-      -MAX_ORB_ROT,
-      Math.min(MAX_ORB_ROT, orbDragRef.current.rotX + dRotX)
-    );
+    orbDragRef.current.rotY = clamp(orbDragRef.current.rotY + dRotY, -MAX_ORB_ROT, MAX_ORB_ROT);
+    orbDragRef.current.rotX = clamp(orbDragRef.current.rotX + dRotX, -MAX_ORB_ROT, MAX_ORB_ROT);
     orbDragRef.current.velY = dRotY / dt;
     orbDragRef.current.velX = dRotX / dt;
 
@@ -441,31 +768,29 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
 
   return (
     <section
-      ref={trackRef}
+      ref={heroSectionRef}
       id="philosophy-hero"
       aria-label="The Philosophy — Electric Obsidian"
       data-hero-stage={activeStageIndex + 1}
-      className="hero-scroll-track relative z-[1] min-h-[100svh] border-b border-white/[0.08] bg-[#000000]"
+      className="relative z-[1] border-b border-white/[0.08] bg-[#000000]"
     >
-      {/* Fixed dead-center 3D Architectural Obsidian Prism layer (z-[1]) descending 0vh -> 88vh behind Contents (z-30) */}
-      <div className="pointer-events-none fixed inset-0 z-[1] flex items-center justify-center">
+      {/* ONE persistent 3D WebGL scene traveling smoothly down through the real editorial document */}
+      <div className="pointer-events-none fixed inset-0 z-[1] flex items-center justify-center overflow-hidden">
         <div
           ref={orbContainerRef}
           className="relative flex h-full w-full items-center justify-center will-change-transform"
         >
           <ElectricObsidianCanvas
-            progressRef={progressRef}
-            orbTravelVhRef={orbTravelVhRef}
+            choreoRef={choreoRef}
             isOrbHiddenRef={isOrbHiddenRef}
             orbDragRef={orbDragRef}
             orbContainerRef={orbContainerRef}
             orbHandleRef={orbHandleRef}
             isVisibleRef={isVisibleRef}
-            onProgressFrame={syncTypographyToProgress}
+            onFrame={syncFromScroll}
             onFallback={handleCanvasFallback}
           />
 
-          {/* Direct-drag hit zone centered strictly on the prism (vertical scroll stays native outside it) */}
           <div
             ref={orbHandleRef}
             onPointerDown={handleOrbPointerDown}
@@ -473,122 +798,159 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
             onPointerUp={handleOrbPointerUp}
             onPointerCancel={handleOrbPointerUp}
             role="presentation"
-            className="pointer-events-auto absolute h-[48svh] max-h-[480px] w-[70vw] max-w-[380px] cursor-grab rounded-[36%] [touch-action:none] active:cursor-grabbing"
+            className="pointer-events-auto absolute h-[38%] max-h-[380px] w-[66vw] max-w-[340px] cursor-grab rounded-[36%] [touch-action:none] active:cursor-grabbing"
           />
         </div>
       </div>
 
-      {/* Single sticky full-viewport stage spanning Hero through Preface end (transparent so centered z-[1] prism commands the frame) */}
-      <div className="hero-sticky-stage pointer-events-none sticky top-0 z-20 flex w-full flex-col overflow-hidden bg-transparent select-none">
-        {/* Top eyebrow row preserving global navbar horizontal alignment */}
-        <div className="pointer-events-none relative z-20 shrink-0">
-          <SectionHeaderRow>
-            <p className="text-[11px] font-medium uppercase tracking-[0.24em] text-[#C7A2F2] sm:text-[12px]">
-              {PHILOSOPHY_HERO.eyebrow}
-            </p>
-          </SectionHeaderRow>
-        </div>
-
-        {/* Opening Hero Title Frame — lower-left luxury lockup (bottom: 11svh, left: 24px, z-20) lightly overlapping the bottom tip of the centered prism */}
-        <div
-          ref={heroTitleRef}
-          aria-hidden={activeStageIndex !== 0}
-          className="pointer-events-none absolute inset-x-0 bottom-[11svh] z-20 px-6 will-change-[transform,opacity,filter] sm:px-10 md:px-12 lg:px-14 xl:px-16"
+      {/* 1. STAGE 01 — PINNED HEADLINE EXIT (left-aligned editorial lockup: "The mind behind" / inset "the Work") */}
+      <div ref={heroPinTrackRef} className="relative h-[195svh]">
+        <header
+          ref={heroHeaderRef}
+          data-stage-band="1"
+          className="pointer-events-none sticky top-0 z-20 flex h-[100svh] flex-col justify-between overflow-x-clip"
         >
-          <div className="mx-auto w-full max-w-[1380px]">
-            <h1 className="w-full max-w-full text-left drop-shadow-[0_8px_32px_rgba(0,0,0,0.92)]">
-              <span className="philosophy-hero-lead block whitespace-nowrap text-[clamp(3.4rem,13.5vw,6.2rem)]">
+          <div className="shrink-0" aria-hidden="true">
+            <SectionHeaderRow>
+              <span />
+            </SectionHeaderRow>
+          </div>
+
+          <div className="mx-auto w-full max-w-[1380px] px-6 pb-[11svh] sm:px-10 sm:pb-[10svh] md:px-12 lg:px-14 lg:pb-[9svh] xl:px-16">
+            <h1 className="flex w-full flex-col items-start drop-shadow-[0_8px_32px_rgba(0,0,0,0.92)]">
+              <span
+                ref={headlineLeadRef}
+                className="philosophy-hero-lead block self-start whitespace-nowrap text-left text-[clamp(2.65rem,11.7vw,8.75rem)]"
+              >
                 {PHILOSOPHY_HERO.headlineLead}
               </span>
-              <span className="philosophy-hero-emphasis block whitespace-nowrap text-[clamp(2.2rem,8.5vw,3.8rem)]">
+              <span
+                ref={headlineEmphasisRef}
+                className="philosophy-hero-emphasis mt-[0.02em] block self-start whitespace-nowrap pl-[0.15em] text-left text-[clamp(2.2rem,9.5vw,6.9rem)]"
+              >
                 {PHILOSOPHY_HERO.headlineEmphasis}
               </span>
             </h1>
           </div>
-        </div>
+        </header>
+      </div>
 
-        {/* Preface editorial region (Stages 01–03) — strictly above the z-[1] prism at z-20, revealed cleanly on scroll down */}
-        <div className="pointer-events-none relative z-20 mx-auto flex min-h-0 w-full max-w-[1380px] flex-1 flex-col justify-end px-6 pb-[calc(11svh+env(safe-area-inset-bottom,0px))] min-[400px]:px-7 sm:px-10 sm:pb-[12svh] md:px-12 lg:px-14 lg:pb-[14svh] xl:px-16">
-          <div className="relative w-full drop-shadow-[0_4px_24px_rgba(0,0,0,0.92)]">
-            {/* Stage 01 — Opening Preface Statement ("Work shows what...") revealed cleanly on scroll down */}
-            <div
-              ref={stage1Ref}
-              aria-hidden={activeStageIndex !== 1}
-              style={{ opacity: 0, visibility: 'hidden' }}
-              className="absolute inset-x-0 bottom-0 w-full will-change-[transform,opacity,filter]"
-            >
-              <p className="w-full max-w-full text-left text-[clamp(1.22rem,5.2vw,1.62rem)] font-light leading-[1.24] tracking-[-0.02em] text-[#EDEAF4] sm:max-w-[560px] sm:text-[clamp(1.55rem,3.3vw,2.05rem)] sm:leading-[1.2] md:max-w-[610px] lg:max-w-[760px] lg:text-[clamp(1.6rem,min(2.45vw,3.9vh),2.45rem)] lg:leading-[1.18] xl:max-w-[860px]">
-                {stageWords[0].map((word, idx) => (
-                  <Fragment key={`${language}-s1-${idx}`}>
+      {/* 2. STAGE 02 — PINNED FIRST NARRATIVE (continuous L->R feathered reveal with moving edge blur) */}
+      <div
+        ref={stage2PinTrackRef}
+        data-stage-band="2"
+        className="relative h-[225svh]"
+      >
+        <div className="pointer-events-none sticky top-0 z-20 flex h-[100svh] w-full flex-col justify-start pt-[56svh] sm:pt-[57svh]">
+          <div className="mx-auto w-full max-w-[1380px] px-6 sm:px-10 md:px-12 lg:px-14 xl:px-16">
+            <div className="relative w-full max-w-full sm:max-w-[560px] md:max-w-[640px] lg:max-w-[740px] xl:max-w-[820px]">
+              {/* Invisible layout & accessible paragraph matching exact native wrapping */}
+              <p
+                ref={stage2TextRef}
+                className="w-full text-left text-[clamp(1.22rem,5.2vw,1.62rem)] font-light leading-[1.24] tracking-[-0.02em] text-transparent select-none sm:text-[clamp(1.55rem,3.3vw,2.05rem)] sm:leading-[1.2] lg:text-[clamp(1.6rem,min(2.45vw,3.9vh),2.45rem)] lg:leading-[1.18]"
+              >
+                {paragraphs[0]}
+              </p>
+
+              {/* Dynamic real-line layers: strictly hidden ahead, soft 4.2px blur at edge, razor sharp behind */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full text-left text-[clamp(1.22rem,5.2vw,1.62rem)] font-light leading-[1.24] tracking-[-0.02em] text-[#EDEAF4] sm:text-[clamp(1.55rem,3.3vw,2.05rem)] sm:leading-[1.2] lg:text-[clamp(1.6rem,min(2.45vw,3.9vh),2.45rem)] lg:leading-[1.18]"
+              >
+                {stage2Lines.map((line, idx) => (
+                  <span
+                    key={`${language}-l2-${idx}`}
+                    ref={(el) => {
+                      stage2LineWrapRefs.current[idx] = el;
+                    }}
+                    className="relative block whitespace-nowrap"
+                    style={{ transform: `translate3d(0, ${STAGE2_LINE_LIFT_PX}px, 0)` }}
+                  >
                     <span
                       ref={(el) => {
-                        stage1WordsRef.current[idx] = el;
+                        stage2LineSharpRefs.current[idx] = el;
                       }}
-                      data-reveal-word="true"
-                      className="inline-block"
-                      style={{ opacity: WORD_BASE_OPACITY, filter: `blur(${WORD_BLUR_MAX_PX}px)` }}
+                      className="block"
+                      style={{ opacity: 0 }}
                     >
-                      {word}
+                      {line}
                     </span>
-                    {idx < stageWords[0].length - 1 ? ' ' : null}
-                  </Fragment>
-                ))}
-              </p>
-            </div>
-
-            {/* Stage 02 — Full-Scale Editorial Statement (same gutter & strict non-overlapping zone) */}
-            <div
-              ref={stage2Ref}
-              aria-hidden={activeStageIndex !== 2}
-              style={{ opacity: 0, visibility: 'hidden' }}
-              className="absolute inset-x-0 bottom-0 w-full will-change-[transform,opacity,filter]"
-            >
-              <p className="w-full max-w-full text-left text-[clamp(1.18rem,4.9vw,1.56rem)] font-light leading-[1.23] tracking-[-0.02em] text-[#EDEAF4] sm:max-w-[600px] sm:text-[clamp(1.5rem,3.1vw,1.95rem)] sm:leading-[1.2] md:max-w-[650px] lg:max-w-[880px] lg:text-[clamp(1.55rem,min(2.35vw,3.8vh),2.35rem)] lg:leading-[1.18] xl:max-w-[960px]">
-                {stageWords[1].map((word, idx) => (
-                  <Fragment key={`${language}-s2-${idx}`}>
                     <span
                       ref={(el) => {
-                        stage2WordsRef.current[idx] = el;
+                        stage2LineEdgeRefs.current[idx] = el;
                       }}
-                      data-reveal-word="true"
-                      className="inline-block"
-                      style={{ opacity: WORD_BASE_OPACITY, filter: `blur(${WORD_BLUR_MAX_PX}px)` }}
-                    >
-                      {word}
-                    </span>
-                    {idx < stageWords[1].length - 1 ? ' ' : null}
-                  </Fragment>
-                ))}
-              </p>
-            </div>
-
-            {/* Stage 03 — Final Reflection */}
-            <div
-              ref={stage3Ref}
-              aria-hidden={activeStageIndex !== 3}
-              style={{ opacity: 0, visibility: 'hidden' }}
-              className="absolute inset-x-0 bottom-0 w-full will-change-[transform,opacity,filter]"
-            >
-              <p className="w-full max-w-full text-left text-[clamp(1.22rem,5.2vw,1.62rem)] font-light leading-[1.24] tracking-[-0.02em] text-[#EDEAF4] sm:max-w-[560px] sm:text-[clamp(1.55rem,3.3vw,2.05rem)] sm:leading-[1.2] md:max-w-[610px] lg:max-w-[780px] lg:text-[clamp(1.6rem,min(2.45vw,3.9vh),2.45rem)] lg:leading-[1.18] xl:max-w-[860px]">
-                {stageWords[2].map((word, idx) => (
-                  <Fragment key={`${language}-s3-${idx}`}>
-                    <span
-                      ref={(el) => {
-                        stage3WordsRef.current[idx] = el;
+                      className="pointer-events-none absolute inset-0 block"
+                      style={{
+                        opacity: 0,
+                        filter: `blur(${STAGE2_EDGE_BLUR_PX}px)`,
                       }}
-                      data-reveal-word="true"
-                      className="inline-block"
-                      style={{ opacity: WORD_BASE_OPACITY, filter: `blur(${WORD_BLUR_MAX_PX}px)` }}
                     >
-                      {word}
+                      {line}
                     </span>
-                    {idx < stageWords[2].length - 1 ? ' ' : null}
-                  </Fragment>
+                  </span>
                 ))}
-              </p>
+              </div>
             </div>
           </div>
         </div>
+      </div>
+
+      {/* 3. STAGE 03 — SECOND NARRATIVE (scroll-synchronized word-by-word blur-to-focus as 3D object passes through) */}
+      <div
+        data-stage-band="3"
+        className="pointer-events-none relative z-20 mx-auto w-full max-w-[1380px] px-6 pt-[22svh] pb-[48svh] sm:px-10 sm:pt-[24svh] sm:pb-[52svh] md:px-12 lg:px-14 xl:px-16"
+      >
+        <p
+          ref={stage3TextRef}
+          className="w-full max-w-full text-left text-[clamp(1.18rem,4.9vw,1.56rem)] font-light leading-[1.23] tracking-[-0.02em] text-[#EDEAF4] sm:max-w-[600px] sm:text-[clamp(1.5rem,3.1vw,1.95rem)] sm:leading-[1.2] md:max-w-[660px] lg:max-w-[780px] lg:text-[clamp(1.55rem,min(2.35vw,3.8vh),2.35rem)] lg:leading-[1.18] xl:max-w-[840px]"
+        >
+          {stage3Words.map((word, idx) => (
+            <span key={`${language}-s3w-${idx}`}>
+              <span
+                ref={(el) => {
+                  stage3WordRefs.current[idx] = el;
+                }}
+                className="inline-block"
+                style={{
+                  opacity: STAGE3_WORD_BASE_OPACITY,
+                  filter: `blur(${STAGE3_WORD_BLUR_MAX_PX}px)`,
+                }}
+              >
+                {word}
+              </span>
+              {idx < stage3Words.length - 1 ? ' ' : null}
+            </span>
+          ))}
+        </p>
+      </div>
+
+      {/* 4. STAGE 04 — FINAL NARRATIVE (same scroll-synchronized word-by-word blur-to-focus as 3D object passes through) */}
+      <div
+        data-stage-band="4"
+        className="pointer-events-none relative z-20 mx-auto w-full max-w-[1380px] px-6 pb-[22svh] sm:px-10 sm:pb-[24svh] md:px-12 lg:px-14 xl:px-16"
+      >
+        <p
+          ref={stage4TextRef}
+          className="w-full max-w-full text-left text-[clamp(1.22rem,5.2vw,1.62rem)] font-light leading-[1.24] tracking-[-0.02em] text-[#EDEAF4] sm:max-w-[560px] sm:text-[clamp(1.55rem,3.3vw,2.05rem)] sm:leading-[1.2] md:max-w-[640px] lg:max-w-[740px] lg:text-[clamp(1.6rem,min(2.45vw,3.9vh),2.45rem)] lg:leading-[1.18] xl:max-w-[820px]"
+        >
+          {stage4Words.map((word, idx) => (
+            <span key={`${language}-s4w-${idx}`}>
+              <span
+                ref={(el) => {
+                  stage4WordRefs.current[idx] = el;
+                }}
+                className="inline-block"
+                style={{
+                  opacity: STAGE3_WORD_BASE_OPACITY,
+                  filter: `blur(${STAGE3_WORD_BLUR_MAX_PX}px)`,
+                }}
+              >
+                {word}
+              </span>
+              {idx < stage4Words.length - 1 ? ' ' : null}
+            </span>
+          ))}
+        </p>
       </div>
     </section>
   );

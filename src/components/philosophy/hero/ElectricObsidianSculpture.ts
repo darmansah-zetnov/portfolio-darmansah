@@ -30,21 +30,23 @@ function createStudioMobiusEnv(renderer: THREE.WebGLRenderer): THREE.Texture {
     intensity: number;
   }> = [
     // Broad front-left cool-white softbox sweeping across the glossy half-twist curve
-    { pos: [-4.4, 5.4, 5.6], size: [4.2, 8.6], color: '#F5F5F7', intensity: 4.4 },
-    // Crisp high silver ribbon tracing the bevelled twisted edge
-    { pos: [2.2, 4.8, 6.2], size: [1.1, 9.5], color: '#FFFFFF', intensity: 5.4 },
+    { pos: [-4.4, 5.4, 5.6], size: [4.2, 8.6], color: '#F5F5F7', intensity: 4.5 },
+    // Elevated silver-white / soft-lavender top-rim strip for the tilted upper arch
+    { pos: [0.0, 7.2, 3.8], size: [7.8, 1.8], color: '#F5F3FF', intensity: 5.8 },
+    // Crisp high silver ribbon carving liquid mirror streaks across the right fold
+    { pos: [2.8, 5.2, 5.4], size: [1.3, 9.5], color: '#FFFFFF', intensity: 5.8 },
     // Wide left electric-violet reflection wall (#9333EA)
-    { pos: [-7.2, 0.8, 1.0], size: [8.0, 12.0], color: '#9333EA', intensity: 5.4 },
-    // Wide right vivid-purple reflection wall (#A855F7)
-    { pos: [7.2, -0.4, 0.8], size: [8.0, 12.0], color: '#A855F7', intensity: 5.0 },
+    { pos: [-7.2, 0.8, 1.4], size: [8.4, 12.0], color: '#9333EA', intensity: 5.6 },
+    // Wide right vivid-purple reflection wall (#A855F7) lighting the left inner bowl
+    { pos: [7.4, -0.8, 2.0], size: [8.6, 12.0], color: '#A855F7', intensity: 5.6 },
     // Behind-left intense violet silhouette rim bank
     { pos: [-5.4, 2.4, -4.8], size: [6.4, 11.5], color: '#9333EA', intensity: 6.8 },
     // Behind-right intense purple silhouette rim bank
     { pos: [5.4, -1.2, -4.8], size: [6.4, 11.5], color: '#A855F7', intensity: 6.4 },
     // Overhead soft lavender arc uniting the upper sweep of the loop
-    { pos: [0.0, 7.6, -0.4], size: [11.0, 5.0], color: '#C084FC', intensity: 4.2 },
+    { pos: [0.0, 7.8, -0.2], size: [11.5, 5.2], color: '#C084FC', intensity: 4.8 },
     // Deep violet lower bounce illuminating the underside and inner curve
-    { pos: [0.0, -6.8, 3.0], size: [10.0, 5.2], color: '#7C3AED', intensity: 3.8 },
+    { pos: [0.0, -6.8, 3.2], size: [10.4, 5.4], color: '#7C3AED', intensity: 4.1 },
     // Direct front subtle indigo fill keeping the central face sculptural & dimensional
     { pos: [-0.6, 0.2, 8.4], size: [6.2, 6.2], color: '#2E1065', intensity: 2.9 },
   ];
@@ -84,11 +86,11 @@ function createStudioMobiusEnv(renderer: THREE.WebGLRenderer): THREE.Texture {
  */
 function buildSculptedMobiusGeometry(): THREE.BufferGeometry {
   const majorRadius = 1.65;
-  const halfWidth = 0.65;
-  const halfThickness = 0.04; // Sleek ~0.08 total ribbon thickness
+  const halfWidth = 0.78; // +20% wider sculptural band matching 07:48 reference
+  const halfThickness = 0.05; // +25% fuller cross-sectional thickness (~0.10 total)
   const uSegments = 160;
   const vSegments = 36; // Must be even so half-twist seam aligns exact vertex-to-vertex
-  const superPower = 4.2; // Refined architectural faces with crisp rounded thin edges
+  const superPower = 3.4; // Fuller rounded bevel rims catching crisp silver-purple specular highlights
   const exponent = 2.0 / superPower;
 
   // Precompute symmetric rounded-bevel cross-section (a = across width, b = across thickness)
@@ -235,8 +237,9 @@ export function buildObsidianMobiusRibbon(
 
   const ribbonMesh = new THREE.Mesh(geometry, material);
   ribbonMesh.name = 'obsidian-mobius-ribbon';
-  // Upright front-facing 3/4 poise showcasing the wide open loop & front-lower half-twist
-  ribbonMesh.rotation.set(-0.35, 0.25, -0.45);
+  // Tilted 33° backward oval perspective matching the 07:48 reference screenshot,
+  // with the pinched Möbius fold cleanly framed on the right side (3 o'clock)
+  ribbonMesh.rotation.set(-0.58, 0.28, -0.35);
   ribbonMesh.scale.setScalar(1.15);
   group.add(ribbonMesh);
 

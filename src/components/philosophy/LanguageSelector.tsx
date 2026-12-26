@@ -17,7 +17,7 @@ export function LanguageSelector({
     <div
       role="group"
       aria-label={label}
-      className="philosophy-type inline-flex items-center gap-2.5 text-[12.5px] font-light leading-none tracking-[0.16em]"
+      className="philosophy-type inline-flex items-center gap-2 text-[16px] font-light leading-none tracking-[-0.065em] sm:text-[17px]"
     >
       <button
         type="button"
@@ -27,7 +27,7 @@ export function LanguageSelector({
           onChange('en');
         }}
         aria-pressed={language === 'en'}
-        className={`relative inline-flex min-h-[44px] cursor-pointer items-center bg-transparent px-0.5 transition-colors duration-200 ${
+        className={`relative inline-flex min-h-[44px] cursor-pointer items-center bg-transparent transition-colors duration-200 ${
           language === 'en' ? 'text-[#F4F1F8]' : 'text-[#8C8794] hover:text-[#C7A2F2]'
         }`}
       >
@@ -44,7 +44,7 @@ export function LanguageSelector({
 
       <span
         aria-hidden="true"
-        className="h-3 w-px bg-[rgba(180,180,190,0.24)]"
+        className="h-3.5 w-px bg-[rgba(180,180,190,0.32)]"
       />
 
       <button
@@ -55,7 +55,7 @@ export function LanguageSelector({
           onChange('id');
         }}
         aria-pressed={language === 'id'}
-        className={`relative inline-flex min-h-[44px] cursor-pointer items-center bg-transparent px-0.5 transition-colors duration-200 ${
+        className={`relative inline-flex min-h-[44px] cursor-pointer items-center bg-transparent transition-colors duration-200 ${
           language === 'id' ? 'text-[#F4F1F8]' : 'text-[#8C8794] hover:text-[#C7A2F2]'
         }`}
       >

@@ -68,7 +68,7 @@ export function PhilosophyContents({
       id="contents"
       aria-labelledby="contents-heading"
       data-contents-expanded={expandedChapterId !== null ? 'true' : 'false'}
-      className="relative z-30 mt-0 flex min-h-[100svh] snap-start scroll-mt-0 flex-col overflow-hidden border-b border-white/[0.08] bg-[#000000] pt-16"
+      className="relative z-30 mt-0 flex min-h-[100svh] scroll-mt-0 flex-col overflow-x-clip border-b border-white/[0.08] bg-[#000000] pt-16"
     >
       <SectionHeaderRow topPadding="pt-0">
         <h2
@@ -79,7 +79,7 @@ export function PhilosophyContents({
         </h2>
       </SectionHeaderRow>
 
-      <div className="philosophy-container flex flex-1 items-center pb-14 pt-6 sm:pb-20 sm:pt-8 lg:pb-24 lg:pt-10">
+      <div className="philosophy-container pb-14 pt-[clamp(2rem,8svh,5.5rem)] sm:pb-20 sm:pt-[clamp(2.5rem,9svh,6rem)] lg:pb-24 lg:pt-[clamp(3rem,11svh,7rem)]">
         <div className="grid w-full gap-8 lg:grid-cols-12 lg:gap-12">
           <div className="lg:col-span-4">
             <p className="max-w-[32ch] text-[14px] font-normal leading-[1.7] text-[#A5A0AD]">

@@ -53,9 +53,9 @@ export interface PrincipleEntry {
 }
 
 export const PHILOSOPHY_HERO = {
-  eyebrow: 'THE PHILOSOPHY',
-  headlineLead: 'The Mind',
-  headlineEmphasis: 'Behind the Work',
+  eyebrow: 'Philosophy',
+  headlineLead: 'The mind behind',
+  headlineEmphasis: 'the Work',
   tagline:
     'An evolving personal perspective on the world, life, people, and the principles that guide how I think, make decisions, solve problems, and contribute.',
   supportingLabel: 'TEN PRINCIPLES',
