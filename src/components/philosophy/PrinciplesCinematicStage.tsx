@@ -456,6 +456,7 @@ export const PrinciplesCinematicStage = forwardRef<
   const lastProgressRef = useRef(0);
   const lastActiveIndexRef = useRef(-1);
   const isSequenceActiveRef = useRef(false);
+  const isProgrammaticJumpRef = useRef(false);
 
   const segments = useMemo(
     () => buildPrincipleTimelineSegments(principles, language),
@@ -512,10 +513,25 @@ export const PrinciplesCinematicStage = forwardRef<
         }
       }
 
-      if (activeIndex !== lastActiveIndexRef.current && isSequenceActive) {
-        lastActiveIndexRef.current = activeIndex;
-        const active = segs[activeIndex].principle;
-        onActivePrincipleChange(active.id, active.chapterId);
+      const prevActiveIndex = lastActiveIndexRef.current;
+      if (
+        !isProgrammaticJumpRef.current &&
+        activeIndex !== prevActiveIndex &&
+        isSequenceActive
+      ) {
+        const boundary =
+          prevActiveIndex >= 0 && prevActiveIndex < count
+            ? activeIndex > prevActiveIndex
+              ? segs[prevActiveIndex].end
+              : segs[prevActiveIndex].start
+            : null;
+        const pastHysteresis =
+          boundary === null || Math.abs(progress - boundary) > 0.004;
+        if (pastHysteresis) {
+          lastActiveIndexRef.current = activeIndex;
+          const active = segs[activeIndex].principle;
+          onActivePrincipleChange(active.id, active.chapterId);
+        }
       }
 
       const firstSeg = segs[0];
@@ -849,6 +865,16 @@ export const PrinciplesCinematicStage = forwardRef<
     return () => cancelAnimationFrame(raf);
   }, [language, reducedMotion, remeasureAllLines]);
 
+  // Clean up any in-flight principle jump scroll animation
+  const jumpScrollCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      jumpScrollCleanupRef.current?.();
+      jumpScrollCleanupRef.current = null;
+    };
+  }, []);
+
   // Expose exact timeline jump target for Contents accordion & URL hash deep links
   useImperativeHandle(
     ref,
@@ -857,6 +883,9 @@ export const PrinciplesCinematicStage = forwardRef<
         const target = principles.find((p) => p.id === principleId);
         if (!target) return false;
         const slug = getPrincipleSlug(target);
+
+        jumpScrollCleanupRef.current?.();
+        jumpScrollCleanupRef.current = null;
 
         if (reducedMotion || !scrollTriggerRef.current) {
           const el = document.getElementById(slug);
@@ -867,21 +896,138 @@ export const PrinciplesCinematicStage = forwardRef<
           return false;
         }
 
-        const seg = segmentsRef.current.find((s) => s.principle.id === principleId);
+        const segIndex = segmentsRef.current.findIndex((s) => s.principle.id === principleId);
+        const seg = segIndex >= 0 ? segmentsRef.current[segIndex] : undefined;
         if (!seg) return false;
-        ScrollTrigger.refresh();
-        const st = scrollTriggerRef.current;
-        const total = Math.max(st.end - st.start, 1);
-        const destY = Math.round(st.start + seg.readProgress * total);
-        window.scrollTo({
-          top: destY,
-          left: 0,
-          behavior: instant ? 'instant' : 'smooth',
-        });
+
+        // Lock active indicator directly to destination during programmatic jump so it never flickers
+        isProgrammaticJumpRef.current = true;
+        lastActiveIndexRef.current = segIndex;
+        onActivePrincipleChange(seg.principle.id, seg.principle.chapterId);
+
+        const stBefore = scrollTriggerRef.current;
+        const trackEl = trackRef.current;
+        const measuredTop = trackEl
+          ? Math.round(trackEl.getBoundingClientRect().top + window.scrollY)
+          : stBefore.start;
+        const needsRefresh = Math.abs(measuredTop - stBefore.start) > 2;
+
+        let cancelled = false;
+        let rafId = 0;
+
+        const abortOnUserInput = () => {
+          cancelled = true;
+          cleanup();
+        };
+
+        const abortOnKey = (event: KeyboardEvent) => {
+          if (
+            event.key === 'ArrowUp' ||
+            event.key === 'ArrowDown' ||
+            event.key === 'PageUp' ||
+            event.key === 'PageDown' ||
+            event.key === 'Home' ||
+            event.key === 'End' ||
+            event.key === ' '
+          ) {
+            abortOnUserInput();
+          }
+        };
+
+        const cleanup = () => {
+          if (rafId) {
+            window.cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+          window.removeEventListener('wheel', abortOnUserInput);
+          window.removeEventListener('touchstart', abortOnUserInput);
+          window.removeEventListener('keydown', abortOnKey);
+          isProgrammaticJumpRef.current = false;
+          if (jumpScrollCleanupRef.current === cancel) {
+            jumpScrollCleanupRef.current = null;
+          }
+        };
+
+        const cancel = () => {
+          cancelled = true;
+          cleanup();
+        };
+
+        jumpScrollCleanupRef.current = cancel;
+
+        const executeJump = () => {
+          if (cancelled) return;
+          const st = scrollTriggerRef.current;
+          if (!st) {
+            cleanup();
+            return;
+          }
+          const total = Math.max(st.end - st.start, 1);
+          const rawDestY = Math.round(st.start + seg.readProgress * total);
+          const destY = Math.max(st.start, Math.min(st.end, rawDestY));
+
+          if (instant) {
+            window.scrollTo({ top: destY, left: 0, behavior: 'instant' });
+            ScrollTrigger.update();
+            isSequenceActiveRef.current = true;
+            lastProgressRef.current = seg.readProgress;
+            applyTimelineProgress(seg.readProgress, true);
+            cleanup();
+            return;
+          }
+
+          const startY = window.scrollY;
+          const delta = destY - startY;
+          if (Math.abs(delta) < 2) {
+            window.scrollTo({ top: destY, left: 0, behavior: 'instant' });
+            ScrollTrigger.update();
+            cleanup();
+            return;
+          }
+
+          // Natural C2-continuous smootherstep glide (zero launch jerk, zero landing bump,
+          // strictly monotonic with no bounce/overshoot) scaled proportionally across 1.3s–1.8s.
+          const absDelta = Math.abs(delta);
+          const durationMs =
+            absDelta < 800
+              ? Math.max(550, (absDelta / 800) * 1300)
+              : Math.min(1800, Math.max(1300, 1240 + ((absDelta - 800) / 15200) * 560));
+          const startTime = performance.now();
+
+          window.addEventListener('wheel', abortOnUserInput, { passive: true });
+          window.addEventListener('touchstart', abortOnUserInput, { passive: true });
+          window.addEventListener('keydown', abortOnKey);
+
+          const tick = (now: number) => {
+            if (cancelled) return;
+            const t = clamp01((now - startTime) / durationMs);
+            const eased = smootherstep(0, 1, t);
+            const nextY = t >= 1 ? destY : startY + delta * eased;
+            window.scrollTo({ top: nextY, left: 0, behavior: 'instant' });
+
+            if (t >= 1) {
+              ScrollTrigger.update();
+              cleanup();
+              return;
+            }
+            rafId = window.requestAnimationFrame(tick);
+          };
+
+          rafId = window.requestAnimationFrame(tick);
+        };
+
+        if (needsRefresh) {
+          ScrollTrigger.refresh();
+          // Run one frame after refresh so GSAP's internal scrollBehavior restoration finishes first.
+          rafId = window.requestAnimationFrame(executeJump);
+        } else {
+          executeJump();
+        }
+
         return true;
       },
     }),
-    [principles, reducedMotion]
+    [principles, reducedMotion, applyTimelineProgress, onActivePrincipleChange]
   );
 
   // Accessible reduced-motion fallback: normal stacked vertical layout with full readability,

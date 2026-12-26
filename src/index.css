@@ -156,10 +156,12 @@
     text-justify: inter-word;
     word-spacing: normal;
     word-break: normal;
+    overflow-wrap: normal;
     letter-spacing: inherit;
     text-wrap: normal;
-    -webkit-hyphens: auto;
-    hyphens: auto;
+    -webkit-hyphens: none;
+    -ms-hyphens: none;
+    hyphens: none;
   }
 
   /* Applied per non-final measured line inside the masked L->R reflection reveal */

@@ -34,16 +34,16 @@ export function getAdjacentPrinciple(currentId: string, direction: 1 | -1): Prin
 }
 
 const PRINCIPLE_SLUGS: Record<string, string> = {
-  'p-01': 'semesta',
-  'p-02': 'kehidupan',
-  'p-03': 'kefanaan',
-  'p-04': 'harapan',
-  'p-05': 'keteguhan',
-  'p-06': 'manusia',
-  'p-07': 'tanggung-jawab',
-  'p-08': 'kebijaksanaan',
-  'p-09': 'pemecahan-masalah',
-  'p-10': 'warisan',
+  'p-01': 'principle-semesta',
+  'p-02': 'principle-kehidupan',
+  'p-03': 'principle-kefanaan',
+  'p-04': 'principle-harapan',
+  'p-05': 'principle-keteguhan',
+  'p-06': 'principle-manusia',
+  'p-07': 'principle-tanggung-jawab',
+  'p-08': 'principle-kebijaksanaan',
+  'p-09': 'principle-pemecahan-masalah',
+  'p-10': 'principle-warisan',
 };
 
 export function getPrincipleSlug(principle: PrincipleEntry): string {
@@ -52,7 +52,11 @@ export function getPrincipleSlug(principle: PrincipleEntry): string {
 
 export function getPrincipleBySlug(slug: string): PrincipleEntry | undefined {
   const normalized = slug.replace(/^#/, '').trim().toLowerCase();
-  return PHILOSOPHY_PRINCIPLES.find((p) => getPrincipleSlug(p) === normalized);
+  return PHILOSOPHY_PRINCIPLES.find((p) => {
+    const canonical = getPrincipleSlug(p);
+    const legacy = canonical.replace(/^principle-/, '');
+    return normalized === canonical || normalized === legacy;
+  });
 }
 
 export function formatPrincipleParts(principle: PrincipleEntry): { roman: string; number: string } {

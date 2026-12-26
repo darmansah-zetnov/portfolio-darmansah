@@ -4,6 +4,8 @@ import { getRouteMeta, normalizePathname } from './seo';
 import {
   getAdjacentPrinciple,
   getChapterByPrinciple,
+  getPrincipleBySlug,
+  getPrincipleSlug,
   getPrinciplesForChapter,
   getReadingProgressRatio,
 } from './philosophyState';
@@ -150,4 +152,30 @@ test('computeAnchorOpacity peaks at center and smoothly zeroes outside fade radi
   assert.equal(computeAnchorOpacity(1600, 900), 0);
   const mid = computeAnchorOpacity(150, 900);
   assert.ok(mid > 0 && mid < 1);
+});
+
+test('all ten principle anchor IDs match stable principle-* identifiers and resolve hashes', () => {
+  const expectedIds = [
+    'principle-semesta',
+    'principle-kehidupan',
+    'principle-kefanaan',
+    'principle-harapan',
+    'principle-keteguhan',
+    'principle-manusia',
+    'principle-tanggung-jawab',
+    'principle-kebijaksanaan',
+    'principle-pemecahan-masalah',
+    'principle-warisan',
+  ];
+
+  const actualIds = PHILOSOPHY_PRINCIPLES.map((p) => getPrincipleSlug(p));
+  assert.deepEqual(actualIds, expectedIds);
+  assert.equal(new Set(actualIds).size, 10);
+
+  PHILOSOPHY_PRINCIPLES.forEach((principle, idx) => {
+    const canonical = expectedIds[idx];
+    const legacy = canonical.replace(/^principle-/, '');
+    assert.equal(getPrincipleBySlug(`#${canonical}`)?.id, principle.id);
+    assert.equal(getPrincipleBySlug(legacy)?.id, principle.id);
+  });
 });

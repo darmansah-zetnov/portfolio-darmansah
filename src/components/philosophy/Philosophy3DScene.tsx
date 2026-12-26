@@ -53,6 +53,10 @@ interface SceneSlotState {
   scale: number;
   posX: number;
   posY: number;
+  posZ: number;
+  ringPitch: number;
+  ringRoll: number;
+  planetYaw: number;
   positioned: boolean;
 }
 
@@ -113,7 +117,7 @@ export function Philosophy3DScene({
     const initialSize = getViewportSize();
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.04;
+    renderer.toneMappingExposure = 1.12;
     renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(initialSize.w, initialSize.h, false);
@@ -125,29 +129,49 @@ export function Philosophy3DScene({
 
     const rootScene = new THREE.Scene();
 
-    // Invisible dark-studio reflection environment (keeps visible background strictly #000000)
+    // High-contrast dark-studio PMREM environment tuned for Luxury Metallic Purple Chrome
     const studioEnvMap = createDarkStudioEnvironment(renderer);
     rootScene.environment = studioEnvMap;
 
-    // Studio-inspired chiaroscuro lighting rig for dark dichroic obsidian-iridescent sculptures
-    const hemiLight = new THREE.HemisphereLight('#421e96', '#060110', 0.18);
+    // Cinematic studio lighting rig aligned with the hero Obsidian Möbius Ribbon:
+    // rich electric-purple & vivid-purple rims paired with crisp silver-chrome edge key highlights.
+    const hemiLight = new THREE.HemisphereLight('#3b187c', '#05020c', 0.14);
     rootScene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight('#efe6ff', 1.55);
-    keyLight.position.set(4.5, 5.2, 4.8);
-    rootScene.add(keyLight);
+    const coolEdgeKey = new THREE.DirectionalLight('#F5F3FF', 3.6);
+    coolEdgeKey.position.set(-1.6, 6.2, 4.6);
+    rootScene.add(coolEdgeKey);
 
-    const sideLight = new THREE.DirectionalLight('#c832f5', 1.65);
-    sideLight.position.set(-5.2, 0.8, 2.6);
-    rootScene.add(sideLight);
+    const rimLeft = new THREE.DirectionalLight('#9333EA', 4.2);
+    rimLeft.position.set(-4.2, 1.8, -2.2);
+    rootScene.add(rimLeft);
 
-    const rimLight = new THREE.DirectionalLight('#b98aff', 2.65);
-    rimLight.position.set(-1.4, 3.8, -5.4);
-    rootScene.add(rimLight);
+    const rimRight = new THREE.DirectionalLight('#A855F7', 3.9);
+    rimRight.position.set(4.2, -1.2, -2.4);
+    rootScene.add(rimRight);
 
-    const bounceLight = new THREE.DirectionalLight('#ff8b38', 0.92);
-    bounceLight.position.set(3.4, -4.4, 2.2);
-    rootScene.add(bounceLight);
+    const violetGrazing = new THREE.DirectionalLight('#9333EA', 1.85);
+    violetGrazing.position.set(2.8, 0.8, 4.2);
+    rootScene.add(violetGrazing);
+
+    const silverLowerRim = new THREE.DirectionalLight('#E9D5FF', 1.15);
+    silverLowerRim.position.set(2.6, -3.4, -3.8);
+    rootScene.add(silverLowerRim);
+
+    // Pre-allocated color pairs for smooth zero-GC blending toward Semesta's Virtual Reflection Studio
+    const _hemiColBase = new THREE.Color('#3b187c');
+    const _hemiColSemesta = new THREE.Color('#4C1D95');
+    const _keyColBase = new THREE.Color('#F5F3FF');
+    const _keyColSemesta = new THREE.Color('#E2E8F0');
+    const _rimLColBase = new THREE.Color('#9333EA');
+    const _rimLColSemesta = new THREE.Color('#5B21B6');
+    const _rimRColBase = new THREE.Color('#A855F7');
+    const _rimRColSemesta = new THREE.Color('#7C3AED');
+    const _grazingColBase = new THREE.Color('#9333EA');
+    const _grazingColSemesta = new THREE.Color('#94A3B8');
+    const _lowColBase = new THREE.Color('#E9D5FF');
+    const _lowColSemesta = new THREE.Color('#94A3B8');
+    let semestaLightMix = 1;
 
     // Camera distance calibrated for confident sculptural presence with zero clipping
     const fov = 34;
@@ -161,15 +185,19 @@ export function Philosophy3DScene({
     const ensureSlot = (key: SculptureKey): SceneSlotState => {
       let slot = slots.get(key);
       if (!slot) {
-        const obj = buildPrincipleObject(key);
+        const obj = buildPrincipleObject(key, renderer);
         obj.group.visible = false;
         rootScene.add(obj.group);
         slot = {
           obj,
           opacity: 0,
-          scale: 0.9,
+          scale: 0.6,
           posX: 0,
           posY: 0,
+          posZ: -1.75,
+          ringPitch: 0,
+          ringRoll: 0,
+          planetYaw: 0,
           positioned: false,
         };
         slots.set(key, slot);
@@ -182,12 +210,172 @@ export function Philosophy3DScene({
     let lastPrewarmedIndex = 0;
 
     const pointer = { targetX: 0, targetY: 0, x: 0, y: 0 };
+
+    // Non-blocking interactive hover/drag & touch-drag state exclusively for 01 Semesta.
+    // All listeners use { passive: true } and NEVER call preventDefault() so native vertical
+    // scrolling and text selection remain 100% smooth and unblocked on every device.
+    const semestaHit = { active: false, cx: 0, cy: 0, radius: 140 };
+    const semestaInteract = {
+      dragging: false,
+      pointerId: -1,
+      isTouch: false,
+      startX: 0,
+      startY: 0,
+      lastX: 0,
+      lastY: 0,
+      targetRotX: 0,
+      targetRotY: 0,
+      rotX: 0,
+      rotY: 0,
+      velX: 0,
+      velY: 0,
+      lastMoveTime: 0,
+      verticalScrollLocked: false,
+    };
+    const MAX_INTERACT_ANGLE = THREE.MathUtils.degToRad(68);
+
+    const isInsideSemestaHit = (clientX: number, clientY: number): boolean => {
+      if (!semestaHit.active) return false;
+      const dx = clientX - semestaHit.cx;
+      const dy = clientY - semestaHit.cy;
+      return dx * dx + dy * dy <= semestaHit.radius * semestaHit.radius;
+    };
+
+    const getStageClientCoords = (clientX: number, clientY: number) => {
+      const r = container.getBoundingClientRect();
+      return { x: clientX - r.left, y: clientY - r.top };
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (prefersReducedMotion || e.pointerType !== 'mouse' || e.button !== 0) return;
+      if (e.target instanceof Element && e.target.closest('a, button, input, select, textarea')) return;
+      const pt = getStageClientCoords(e.clientX, e.clientY);
+      if (!isInsideSemestaHit(pt.x, pt.y)) return;
+      semestaInteract.dragging = true;
+      semestaInteract.isTouch = false;
+      semestaInteract.pointerId = e.pointerId;
+      semestaInteract.startX = e.clientX;
+      semestaInteract.startY = e.clientY;
+      semestaInteract.lastX = e.clientX;
+      semestaInteract.lastY = e.clientY;
+      semestaInteract.velX = 0;
+      semestaInteract.velY = 0;
+      semestaInteract.lastMoveTime = performance.now();
+      semestaInteract.verticalScrollLocked = false;
+    };
+
     const onPointerMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
       pointer.targetX = (e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
       pointer.targetY = (e.clientY / Math.max(window.innerHeight, 1)) * 2 - 1;
+
+      if (semestaInteract.dragging && !semestaInteract.isTouch && e.pointerId === semestaInteract.pointerId) {
+        const now = performance.now();
+        const dtMs = Math.max(now - semestaInteract.lastMoveTime, 8);
+        const dx = e.clientX - semestaInteract.lastX;
+        const dy = e.clientY - semestaInteract.lastY;
+        semestaInteract.lastX = e.clientX;
+        semestaInteract.lastY = e.clientY;
+        semestaInteract.lastMoveTime = now;
+
+        const dYaw = dx * 0.0082;
+        const dPitch = dy * 0.0068;
+        semestaInteract.targetRotY = THREE.MathUtils.clamp(
+          semestaInteract.targetRotY + dYaw,
+          -MAX_INTERACT_ANGLE,
+          MAX_INTERACT_ANGLE
+        );
+        semestaInteract.targetRotX = THREE.MathUtils.clamp(
+          semestaInteract.targetRotX + dPitch,
+          -MAX_INTERACT_ANGLE,
+          MAX_INTERACT_ANGLE
+        );
+        semestaInteract.velY = THREE.MathUtils.clamp((dYaw / dtMs) * 1000, -3.2, 3.2);
+        semestaInteract.velX = THREE.MathUtils.clamp((dPitch / dtMs) * 1000, -2.6, 2.6);
+      }
     };
+
+    const endPointerDrag = () => {
+      if (!semestaInteract.isTouch) {
+        semestaInteract.dragging = false;
+        semestaInteract.pointerId = -1;
+      }
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (prefersReducedMotion || e.touches.length !== 1) return;
+      if (e.target instanceof Element && e.target.closest('a, button, input, select, textarea')) return;
+      const t = e.touches[0];
+      const pt = getStageClientCoords(t.clientX, t.clientY);
+      if (!isInsideSemestaHit(pt.x, pt.y)) return;
+      semestaInteract.dragging = true;
+      semestaInteract.isTouch = true;
+      semestaInteract.startX = t.clientX;
+      semestaInteract.startY = t.clientY;
+      semestaInteract.lastX = t.clientX;
+      semestaInteract.lastY = t.clientY;
+      semestaInteract.velX = 0;
+      semestaInteract.velY = 0;
+      semestaInteract.lastMoveTime = performance.now();
+      semestaInteract.verticalScrollLocked = false;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!semestaInteract.dragging || !semestaInteract.isTouch || e.touches.length !== 1) return;
+      if (semestaInteract.verticalScrollLocked) return;
+
+      const t = e.touches[0];
+      const totalDx = Math.abs(t.clientX - semestaInteract.startX);
+      const totalDy = Math.abs(t.clientY - semestaInteract.startY);
+
+      // Yield immediately to native vertical scrolling so mobile swipe-down never lags or locks
+      if (totalDy > 10 && totalDy > totalDx * 1.15) {
+        semestaInteract.verticalScrollLocked = true;
+        semestaInteract.dragging = false;
+        semestaInteract.isTouch = false;
+        return;
+      }
+
+      const now = performance.now();
+      const dtMs = Math.max(now - semestaInteract.lastMoveTime, 8);
+      const dx = t.clientX - semestaInteract.lastX;
+      const dy = t.clientY - semestaInteract.lastY;
+      semestaInteract.lastX = t.clientX;
+      semestaInteract.lastY = t.clientY;
+      semestaInteract.lastMoveTime = now;
+
+      const dYaw = dx * 0.0092;
+      const dPitch = dy * 0.0046;
+      semestaInteract.targetRotY = THREE.MathUtils.clamp(
+        semestaInteract.targetRotY + dYaw,
+        -MAX_INTERACT_ANGLE,
+        MAX_INTERACT_ANGLE
+      );
+      semestaInteract.targetRotX = THREE.MathUtils.clamp(
+        semestaInteract.targetRotX + dPitch,
+        -MAX_INTERACT_ANGLE,
+        MAX_INTERACT_ANGLE
+      );
+      semestaInteract.velY = THREE.MathUtils.clamp((dYaw / dtMs) * 1000, -2.8, 2.8);
+      semestaInteract.velX = THREE.MathUtils.clamp((dPitch / dtMs) * 1000, -1.8, 1.8);
+    };
+
+    const endTouchDrag = () => {
+      if (semestaInteract.isTouch) {
+        semestaInteract.dragging = false;
+        semestaInteract.isTouch = false;
+        semestaInteract.verticalScrollLocked = false;
+      }
+    };
+
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerup', endPointerDrag, { passive: true });
+    window.addEventListener('pointercancel', endPointerDrag, { passive: true });
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', endTouchDrag, { passive: true });
+    window.addEventListener('touchcancel', endTouchDrag, { passive: true });
 
     const onResize = () => {
       const { w, h } = getViewportSize();
@@ -266,6 +454,15 @@ export function Philosophy3DScene({
 
       // Strictly hide and clear the entire 3D canvas whenever outside the Ten Principles sequence
       if (hasTimelineGate && !useTimeline) {
+        semestaHit.active = false;
+        semestaInteract.dragging = false;
+        semestaInteract.isTouch = false;
+        semestaInteract.velX = 0;
+        semestaInteract.velY = 0;
+        semestaInteract.targetRotX = 0;
+        semestaInteract.targetRotY = 0;
+        semestaInteract.rotX = 0;
+        semestaInteract.rotY = 0;
         if (wasStageVisible) {
           slots.forEach((slot) => {
             slot.opacity = 0;
@@ -329,8 +526,61 @@ export function Philosophy3DScene({
         }
       }
 
-      // Gently breathe studio key light angle with pointer for live curved reflections
-      keyLight.position.set(4.5 + pointer.x * 2.2, 5.2 - pointer.y * 1.4, 4.8);
+      // Smoothly dial ambient/front lights down exclusively while 01 Semesta is active
+      // so dark liquid-chrome shadows merge sharply into pure #000000 (zero pink wash).
+      const targetSemestaMix = useTimeline && tlState ? (tlState.activeIndex === 0 ? 1 : 0) : activeKeyRef.current === 'p01' ? 1 : 0;
+      semestaLightMix = THREE.MathUtils.damp(semestaLightMix, targetSemestaMix, 5.2, dt);
+
+      // Update damped interactive inertia & graceful spring-back for 01 Semesta
+      if (!semestaHit.active || prefersReducedMotion) {
+        semestaInteract.dragging = false;
+        semestaInteract.isTouch = false;
+        semestaInteract.velX = 0;
+        semestaInteract.velY = 0;
+        semestaInteract.targetRotX = THREE.MathUtils.damp(semestaInteract.targetRotX, 0, 2.4, dt);
+        semestaInteract.targetRotY = THREE.MathUtils.damp(semestaInteract.targetRotY, 0, 2.4, dt);
+      } else if (!semestaInteract.dragging) {
+        semestaInteract.targetRotX = THREE.MathUtils.clamp(
+          semestaInteract.targetRotX + semestaInteract.velX * dt,
+          -MAX_INTERACT_ANGLE,
+          MAX_INTERACT_ANGLE
+        );
+        semestaInteract.targetRotY = THREE.MathUtils.clamp(
+          semestaInteract.targetRotY + semestaInteract.velY * dt,
+          -MAX_INTERACT_ANGLE,
+          MAX_INTERACT_ANGLE
+        );
+        const velDecay = Math.exp(-4.8 * dt);
+        semestaInteract.velX *= velDecay;
+        semestaInteract.velY *= velDecay;
+        // Soft spring return toward neutral poise when released
+        semestaInteract.targetRotX = THREE.MathUtils.damp(semestaInteract.targetRotX, 0, 1.15, dt);
+        semestaInteract.targetRotY = THREE.MathUtils.damp(semestaInteract.targetRotY, 0, 1.15, dt);
+      }
+      const interactDamp = isSoftwareGl ? 7.5 : semestaInteract.dragging ? 8.2 : 4.2;
+      semestaInteract.rotX = THREE.MathUtils.damp(semestaInteract.rotX, semestaInteract.targetRotX, interactDamp, dt);
+      semestaInteract.rotY = THREE.MathUtils.damp(semestaInteract.rotY, semestaInteract.targetRotY, interactDamp, dt);
+      semestaHit.active = false;
+
+      hemiLight.color.lerpColors(_hemiColBase, _hemiColSemesta, semestaLightMix);
+      hemiLight.intensity = THREE.MathUtils.lerp(0.14, 0.28, semestaLightMix);
+      coolEdgeKey.color.lerpColors(_keyColBase, _keyColSemesta, semestaLightMix);
+      coolEdgeKey.intensity = THREE.MathUtils.lerp(3.6, 2.65, semestaLightMix);
+      rimLeft.color.lerpColors(_rimLColBase, _rimLColSemesta, semestaLightMix);
+      rimLeft.intensity = THREE.MathUtils.lerp(4.2, 3.4, semestaLightMix);
+      rimRight.color.lerpColors(_rimRColBase, _rimRColSemesta, semestaLightMix);
+      rimRight.intensity = THREE.MathUtils.lerp(3.9, 2.8, semestaLightMix);
+      violetGrazing.color.lerpColors(_grazingColBase, _grazingColSemesta, semestaLightMix);
+      violetGrazing.intensity = THREE.MathUtils.lerp(1.85, 1.35, semestaLightMix);
+      silverLowerRim.color.lerpColors(_lowColBase, _lowColSemesta, semestaLightMix);
+      silverLowerRim.intensity = THREE.MathUtils.lerp(1.15, 1.05, semestaLightMix);
+
+      // Gently sweep studio silver key & purple rim lights so metallic reflections glide smoothly
+      const idleSweep = prefersReducedMotion ? 0 : Math.sin(elapsed * 0.28) * 0.34;
+      coolEdgeKey.position.set(-1.6 + pointer.x * 1.8, 6.2 - pointer.y * 1.2, 4.6);
+      rimLeft.position.set(-4.2 + idleSweep, 1.8 + idleSweep * 0.32, -2.2);
+      rimRight.position.set(4.2 - idleSweep, -1.2 - idleSweep * 0.28, -2.4);
+      violetGrazing.position.set(2.8 - pointer.x * 0.8 + idleSweep * 0.55, 0.8, 4.2);
 
       for (let i = 0; i < SCULPTURE_KEYS.length; i++) {
         const key = SCULPTURE_KEYS[i];
@@ -435,31 +685,31 @@ export function Philosophy3DScene({
             if (vw < 640) {
               targetWidthPx = vw * obj.mobileWidthFraction;
               maxWidthPx = vw - 24;
-              maxHeightPx = Math.min(stageH * 0.96, vh * 0.34);
+              maxHeightPx = Math.min(stageH * 1.22, vh * 0.40);
             } else if (vw < 1024 && vw > vh) {
-              targetWidthPx = stageW * 0.80;
+              targetWidthPx = stageW * 0.86;
               maxWidthPx = vw - 48;
-              maxHeightPx = Math.min(vh * 0.50, stageH * 0.96);
+              maxHeightPx = Math.min(vh * 0.64, stageH * 1.12);
             } else if (vw < 1024) {
               targetWidthPx = stageW * (obj.tabletWidthFraction ?? 0.87);
               maxWidthPx = vw - 48;
-              maxHeightPx = Math.min(vh * 0.38, stageH * 0.96);
+              maxHeightPx = Math.min(vh * 0.44, stageH * 1.18);
             } else if (vw < 1280) {
               targetWidthPx = stageW * (obj.tabletWidthFraction ?? 0.87);
-              maxWidthPx = Math.min(stageW * 0.92, vw - 64);
-              maxHeightPx = Math.min(vh * 0.45, stageH * 0.96);
+              maxWidthPx = Math.min(stageW * 0.96, vw - 64);
+              maxHeightPx = Math.min(vh * 0.54, stageH * 1.20);
             } else {
               targetWidthPx = Math.min(
                 stageW * (obj.desktopWidthFraction ?? 0.86),
                 obj.desktopMaxPx ?? 680
               );
-              maxWidthPx = Math.min(stageW * 0.90, obj.desktopMaxPx ?? 680);
-              maxHeightPx = Math.min(vh * 0.48, stageH * 0.96);
+              maxWidthPx = Math.min(stageW * 0.96, obj.desktopMaxPx ?? 680);
+              maxHeightPx = Math.min(vh * 0.62, stageH * 1.24);
             }
 
             const fittedWidthPx = Math.min(targetWidthPx, maxWidthPx, maxHeightPx * silhouetteAspect);
             baseObjectScale = (fittedWidthPx * pxToWorld) / obj.visualSpan;
-            fadeScale = 0.86 + slot.opacity * 0.14;
+            fadeScale = useTimeline ? 1.0 : 0.6 + slot.opacity * 0.4;
           } else {
             const isMobile = vw < 640;
             const targetWidthPx = isMobile
@@ -468,43 +718,75 @@ export function Philosophy3DScene({
             const maxHeightPx = isMobile ? minDimPx * 1.07 : rectH * 1.44;
             const aspectSafePx = Math.min(targetWidthPx, maxHeightPx * (obj.mobileMaxAspect ?? 1.14));
             baseObjectScale = (aspectSafePx * pxToWorld) / obj.visualSpan;
-            fadeScale = 0.86 + slot.opacity * 0.14;
+            fadeScale = useTimeline ? 1.0 : 0.6 + slot.opacity * 0.4;
           }
         } else {
           const desiredDiameterWorld = minDimPx * pxToWorld * 0.86;
-          baseObjectScale = desiredDiameterWorld / 2.24; // normalized around ~2.24 unit object span
-          fadeScale = 0.88 + slot.opacity * 0.26; // settles at ~1.14x confident visual emphasis
+          baseObjectScale = (desiredDiameterWorld / 2.24) * 1.12; // matches settled visual emphasis
+          fadeScale = useTimeline ? 1.0 : 0.6 + slot.opacity * 0.4;
         }
         const targetScale = baseObjectScale * fadeScale * cueScaleMul;
+        const targetZ = cueZOffset !== null ? cueZOffset : (slot.opacity - 1) * 1.75;
 
-        // Initialize position immediately on first reveal so objects never drift across text
+        // Initialize directly at exact visual center on first reveal (zero horizontal slide-in)
         if (!slot.positioned || (slot.opacity < 0.04 && targetOpacity >= 0.02)) {
           slot.posX = targetWorldX;
           slot.posY = targetWorldY;
+          slot.posZ = targetZ;
           slot.scale = targetScale;
           slot.positioned = true;
         } else {
           const posRate = useTimeline ? dampRate * 1.75 : dampRate * 1.4;
           slot.posX = THREE.MathUtils.damp(slot.posX, targetWorldX, posRate, dt);
           slot.posY = THREE.MathUtils.damp(slot.posY, targetWorldY, posRate, dt);
+          slot.posZ = THREE.MathUtils.damp(slot.posZ, targetZ, posRate, dt);
           slot.scale = THREE.MathUtils.damp(slot.scale, targetScale, posRate, dt);
         }
 
         const floatY = obj.lockAxis
           ? 0
-          : Math.sin(elapsed * 0.78 + i * 0.85) * obj.floatAmp * motionFlag * baseObjectScale;
+          : Math.sin(elapsed * 0.72 + i * 0.85) * obj.floatAmp * motionFlag * baseObjectScale;
         const scrollTilt = useTimeline ? 0 : ((centerY / vh) - 0.5) * 0.42;
-        const targetZ = cueZOffset !== null ? cueZOffset : (slot.opacity - 1) * 1.1;
 
-        obj.group.position.set(slot.posX, slot.posY + floatY, targetZ);
+        obj.group.position.set(slot.posX, slot.posY + floatY, slot.posZ);
         obj.group.scale.setScalar(slot.scale);
 
         if (obj.lockAxis) {
           if (key === 'p01') {
-            // Subtle calm 9s axial breathing tilt (-1.5deg to +1.5deg) for Semesta only
+            // Expose screen-space bounding sphere for safe non-blocking hit testing
+            semestaHit.active = slot.opacity > 0.18;
+            semestaHit.cx = centerX;
+            semestaHit.cy = centerY;
+            semestaHit.radius = Math.max(Math.min(stageW, stageH) * 0.56, 110);
+
+            // Gyroscopic cluster remains centered with calm 9s breathing poise (-1.2deg to +1.2deg)
             const breathTilt =
-              Math.sin((elapsed * Math.PI * 2) / 9) * THREE.MathUtils.degToRad(1.5) * motionFlag;
+              Math.sin((elapsed * Math.PI * 2) / 9) * THREE.MathUtils.degToRad(1.2) * motionFlag;
             obj.group.rotation.set(obj.baseRot.x, obj.baseRot.y, obj.baseRot.z + breathTilt);
+
+            // Subtle ambient axial spin on the tiny central core sphere
+            if (obj.planetSpinNode) {
+              obj.planetSpinNode.rotation.y = elapsed * 0.1 * motionFlag;
+            }
+
+            // Smooth scroll-linked viewpoint shift + weighted cursor hover & touch/mouse drag tilt
+            if (obj.scrollTiltNode && obj.scrollTiltBase) {
+              const hoverPitch = pointer.y * 0.16 * motionFlag;
+              const hoverYaw = pointer.x * 0.22 * motionFlag;
+              const targetPitch =
+                THREE.MathUtils.clamp(cueRotX, -0.14, 0.14) + hoverPitch + semestaInteract.rotX;
+              const targetYaw =
+                THREE.MathUtils.clamp(cueRotY, -0.36, 0.36) + hoverYaw + semestaInteract.rotY;
+              const targetRoll = THREE.MathUtils.clamp(cueRotZ, -0.09, 0.09);
+              slot.ringPitch = THREE.MathUtils.damp(slot.ringPitch, targetPitch, dampRate * 1.1, dt);
+              slot.planetYaw = THREE.MathUtils.damp(slot.planetYaw, targetYaw, dampRate * 1.1, dt);
+              slot.ringRoll = THREE.MathUtils.damp(slot.ringRoll, targetRoll, dampRate * 1.1, dt);
+              obj.scrollTiltNode.rotation.set(
+                obj.scrollTiltBase.x + slot.ringPitch,
+                obj.scrollTiltBase.y + slot.planetYaw,
+                obj.scrollTiltBase.z + slot.ringRoll
+              );
+            }
           } else {
             obj.group.rotation.set(obj.baseRot.x, obj.baseRot.y, obj.baseRot.z);
           }
@@ -540,11 +822,22 @@ export function Philosophy3DScene({
           u.uPointer.value.set(pointer.x, pointer.y);
         }
 
-        // Update MeshPhysicalMaterial opacity (preserve strictly opaque materials untouched)
+        // Update MeshPhysicalMaterial opacity cleanly (opaque when settled for crisp depth sorting)
         for (let pm = 0; pm < obj.physicalMaterials.length; pm++) {
           const pMat = obj.physicalMaterials[pm];
-          if (pMat.transparent) {
-            pMat.opacity = slot.opacity;
+          const baseAlpha = (pMat.userData.baseAlpha as number | undefined) ?? 1;
+          const alwaysTransparent = Boolean(pMat.userData.alwaysTransparent);
+          const baseEmissiveIntensity =
+            (pMat.userData.baseEmissiveIntensity as number | undefined) ?? 0;
+          const needsTransparency = alwaysTransparent || slot.opacity < 0.995;
+          if (pMat.transparent !== needsTransparency) {
+            pMat.transparent = needsTransparency;
+          }
+          pMat.opacity = needsTransparency
+            ? THREE.MathUtils.clamp(slot.opacity * baseAlpha, 0, 1)
+            : 1;
+          if (baseEmissiveIntensity > 0) {
+            pMat.emissiveIntensity = baseEmissiveIntensity * slot.opacity;
           }
         }
         for (let pu = 0; pu < obj.physicalUniforms.length; pu++) {
@@ -579,7 +872,14 @@ export function Philosophy3DScene({
       disposed = true;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
+      window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', endPointerDrag);
+      window.removeEventListener('pointercancel', endPointerDrag);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', endTouchDrag);
+      window.removeEventListener('touchcancel', endTouchDrag);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
       ro?.disconnect();

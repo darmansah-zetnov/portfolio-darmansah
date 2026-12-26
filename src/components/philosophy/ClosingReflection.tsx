@@ -9,6 +9,9 @@ import {
 } from './hero/ElectricObsidianCanvas';
 
 gsap.registerPlugin(ScrollTrigger);
+if (typeof window !== 'undefined') {
+  ScrollTrigger.config({ ignoreMobileResize: true });
+}
 
 interface ClosingReflectionProps {
   language: LanguageCode;
@@ -31,20 +34,24 @@ function smootherstep(edge0: number, edge1: number, x: number): number {
   return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
+/** C1-continuous monotonic ease with zero velocity at both endpoints and zero overshoot. */
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+}
+
 const MAX_ORB_ROT = Math.PI / 2; // ±90 degrees on both X and Y axes
 
 // Continuous optical L->R focus-sweep constants per measured visual line
 const LINE_STEP_RATIO = 0.56;
 const EDGE_WIDTH_PCT = 18;
-const P1_MUTED_OPACITY = 0.34;
-const P1_MUTED_BLUR_PX = 4.2;
-const P1_EDGE_BLUR_PX = 3.2;
-const P1_LIFT_PX = 6.5;
+const MUTED_OPACITY = 0.34;
+const MUTED_BLUR_PX = 4.2;
+const EDGE_BLUR_PX = 3.2;
+const LIFT_PX = 6.5;
 
-const P2_MUTED_OPACITY = 0.3;
-const P2_MUTED_BLUR_PX = 3.6;
-const P2_EDGE_BLUR_PX = 2.8;
-const P2_LIFT_PX = 0; // Secondary paragraph stays strictly stationary
+const UNIFIED_TYPOGRAPHY_CLASS =
+  'philosophy-italic closing-editorial-text w-full max-w-[56ch] text-[clamp(1.125rem,0.22vw+1.06rem,1.25rem)] font-light leading-[1.52] tracking-[-0.018em] text-[#F4F1F8] sm:leading-[1.58]';
 
 interface ZoneMetrics {
   baseScale: number;
@@ -74,25 +81,78 @@ function estimateRibbonHeightPct(vw: number, vh: number, scale: number): number 
   return (48.8 * (fitHeightZ / dist)) * scale;
 }
 
-function getClosingScrollDistance(): number {
+function getClosingScrollDistance(colShiftPx = 0): number {
   if (typeof window === 'undefined') return 1900;
   const vh = Math.max(window.innerHeight, 520);
   const vw = Math.max(window.innerWidth, 320);
+  const extraContentScroll = Math.round(colShiftPx * 1.15);
   if (vw < 640) {
-    return Math.round(clamp(vh * 2.05, 1250, 1950));
+    return Math.round(clamp(vh * 2.05, 1250, 1950)) + extraContentScroll;
   }
   if (vw < 1024) {
-    return Math.round(clamp(vh * 2.35, 1700, 2400));
+    return Math.round(clamp(vh * 2.35, 1700, 2400)) + extraContentScroll;
   }
-  return Math.round(clamp(vh * 2.5, 1800, 2500));
+  return Math.round(clamp(vh * 2.5, 1800, 2500)) + extraContentScroll;
+}
+
+interface ClosingLayout {
+  stageH: number;
+  textBlockH: number;
+  colShiftPx: number;
+  colStartY: number;
+  colEndY: number;
+  finalEndY: number;
+  runwayPx: number;
+}
+
+/**
+ * Single source of truth computing content-aware closing composition geometry
+ * for both EN and ID so the complete text, full-size 3D object, and editorial
+ * breathing runway before the footer fit naturally without clipping or shrinking.
+ */
+function computeClosingLayout(vw: number, stageH: number, textBlockH: number): ClosingLayout {
+  const m = getZoneMetrics(vw);
+  const topPad = clamp(stageH * 0.072, 42, 76);
+  const textToObjectGap = clamp(stageH * 0.052, 34, 62);
+  const objectToBottomPad = clamp(stageH * 0.092, 64, 96);
+
+  // Full intended 3D object height — never artificially shrunk
+  const ribbonHeightPx = (estimateRibbonHeightPct(vw, stageH, m.baseScale) / 100) * stageH;
+
+  const neededCompositionH =
+    topPad + textBlockH + textToObjectGap + ribbonHeightPx + objectToBottomPad;
+
+  const colShiftPx = Math.max(0, neededCompositionH - stageH);
+  const colStartY = topPad;
+  const colEndY = colStartY - colShiftPx;
+
+  const finalTextBottomY = colEndY + textBlockH;
+  const minCenterY = finalTextBottomY + textToObjectGap + ribbonHeightPx * 0.5;
+  const openBottomY = stageH - objectToBottomPad;
+  const laneCenterY = (finalTextBottomY + textToObjectGap * 0.5 + openBottomY) * 0.5;
+  const finalCenterY = colShiftPx > 0 ? minCenterY : Math.max(minCenterY, laneCenterY);
+  const finalEndY = ((finalCenterY - stageH * 0.5) / stageH) * 100;
+
+  // Dedicated OLED-black editorial breathing runway below the pinned stage before the footer
+  const baseRunwayPx = clamp(stageH * 0.34, 240, 380);
+  const runwayPx = Math.round(baseRunwayPx + clamp(colShiftPx * 0.18, 0, 64));
+
+  return {
+    stageH,
+    textBlockH,
+    colShiftPx,
+    colStartY,
+    colEndY,
+    finalEndY,
+    runwayPx,
+  };
 }
 
 interface LayoutMetrics {
   stageH: number;
-  p1H: number;
-  gapH: number;
-  p2H: number;
-  totalH: number;
+  textBlockH: number;
+  colShiftPx: number;
+  runwayPx: number;
 }
 
 interface ParagraphLineRefs {
@@ -289,10 +349,11 @@ function applyParagraphOpticalWipe(
 }
 
 export function ClosingReflection({ language }: ClosingReflectionProps) {
-  const paragraphs = useMemo(() => PHILOSOPHY_CLOSING.paragraphs[language], [language]);
-  const [linesByPara, setLinesByPara] = useState<string[][]>(() =>
-    paragraphs.map((text) => [text])
+  const combinedText = useMemo(
+    () => PHILOSOPHY_CLOSING.paragraphs[language].join(' '),
+    [language]
   );
+  const [lines, setLines] = useState<string[]>(() => [combinedText]);
   const [reducedMotion, setReducedMotion] = useState<boolean>(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -302,21 +363,22 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const copyColumnRef = useRef<HTMLDivElement | null>(null);
-  const p1SlotRef = useRef<HTMLDivElement | null>(null);
+  const textBlockRef = useRef<HTMLDivElement | null>(null);
   const gapSpacerRef = useRef<HTMLDivElement | null>(null);
-  const p2SlotRef = useRef<HTMLDivElement | null>(null);
+  const footerRunwayRef = useRef<HTMLDivElement | null>(null);
   const visualWrapRef = useRef<HTMLDivElement | null>(null);
   const orbContainerRef = useRef<HTMLDivElement | null>(null);
   const orbHandleRef = useRef<HTMLDivElement | null>(null);
-  const paraRefs = useRef<ParagraphLineRefs[]>([emptyParagraphRefs(), emptyParagraphRefs()]);
+  const paraRef = useRef<ParagraphLineRefs>(emptyParagraphRefs());
   const layoutMetricsRef = useRef<LayoutMetrics>({
     stageH: 800,
-    p1H: 160,
-    gapH: 480,
-    p2H: 160,
-    totalH: 800,
+    textBlockH: 280,
+    colShiftPx: 0,
+    runwayPx: 272,
   });
   const lastProgressRef = useRef(0);
+  const triggerRef = useRef<ScrollTrigger | null>(null);
+  const lastStageSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
   const isOrbHiddenRef = useRef(true);
   const isVisibleRef = useRef(false);
   const reducedMotionRef = useRef(reducedMotion);
@@ -364,53 +426,48 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
 
   const remeasureLayout = useCallback(() => {
     const stageEl = stageRef.current;
-    const p1El = p1SlotRef.current;
-    const gapEl = gapSpacerRef.current;
-    const p2El = p2SlotRef.current;
-    if (!stageEl || !p1El || !gapEl || !p2El) return;
+    const textBlockEl = textBlockRef.current;
+    if (!stageEl || !textBlockEl) return;
 
+    const vw = typeof window !== 'undefined' ? Math.max(window.innerWidth, 320) : 1280;
     const stageH = Math.max(stageEl.getBoundingClientRect().height, 420);
-    const p1H = Math.max(p1El.getBoundingClientRect().height, 80);
-    const gapH = Math.max(gapEl.getBoundingClientRect().height, 240);
-    const p2H = Math.max(p2El.getBoundingClientRect().height, 80);
+    const textBlockH = Math.max(textBlockEl.getBoundingClientRect().height, 140);
+    const layout = computeClosingLayout(vw, stageH, textBlockH);
+
     layoutMetricsRef.current = {
-      stageH,
-      p1H,
-      gapH,
-      p2H,
-      totalH: p1H + gapH + p2H,
+      stageH: layout.stageH,
+      textBlockH: layout.textBlockH,
+      colShiftPx: layout.colShiftPx,
+      runwayPx: layout.runwayPx,
     };
+
+    if (footerRunwayRef.current) {
+      footerRunwayRef.current.style.height = `${layout.runwayPx}px`;
+    }
   }, []);
 
   const remeasureLines = useCallback(() => {
-    setLinesByPara((prev) => {
-      let changed = false;
-      const next = paragraphs.map((text, idx) => {
-        const el = paraRefs.current[idx]?.measure ?? null;
-        const measured = measureRenderedLines(el, text);
-        if (!prev[idx] || !linesEqual(prev[idx], measured)) {
-          changed = true;
-        }
-        return measured;
-      });
-      return changed ? next : prev;
-    });
-  }, [paragraphs]);
+    const measured = measureRenderedLines(paraRef.current.measure, combinedText);
+    setLines((prev) => (linesEqual(prev, measured) ? prev : measured));
+  }, [combinedText]);
 
-  // Restored 4-stage synchronized pinned choreography with deliberate inter-paragraph 3D resting space:
-  // 0.00 -> 0.28: 3D object emerges smoothly from behind the upper boundary downward toward the gap.
-  // 0.16 -> 0.44: Paragraph 1 reveals L->R optical blur-to-focus (with 6.5px lift) as the object clears it.
-  // 0.44 -> 0.62: Temporary resting hold — complete 3D object poised cleanly BETWEEN Paragraph 1 and Paragraph 2.
-  // 0.62 -> 0.94: Paragraph 2 reveals L->R blur-to-focus (stationary) while the column glides smoothly up and
-  //               the 3D object resumes a synchronized downward drift strictly inside the inter-paragraph gap.
+  // Synchronized pinned choreography preserving the approved 3D emergence, hold, and downward exit
+  // with ONE single continuous closing paragraph and one uninterrupted optical reveal:
+  // 0.00 -> 0.28: 3D object emerges smoothly from behind the upper boundary downward toward its lane.
+  // 0.14 -> 0.94: Continuous L->R optical blur-to-focus reveal across the entire unified paragraph.
+  // 0.44 -> 0.62: Temporary resting hold — complete 3D object poised cleanly inside its reserved visual lane.
+  // 0.62 -> 0.98: 3D object resumes its synchronized downward trajectory strictly below the paragraph.
   // 0.94 -> 1.00: Final balanced settle; scrolling upward reverses every phase naturally.
   const applyTimelineProgress = useCallback((rawProgress: number) => {
-    const p = clamp01(rawProgress);
+    // Strictly clamped, monotonic progress with clean endpoint locks to prevent overshoot or snap-back
+    let p = clamp01(rawProgress);
+    if (p <= 0.001) p = 0;
+    else if (p >= 0.999) p = 1;
     lastProgressRef.current = p;
 
     const vw = typeof window !== 'undefined' ? Math.max(window.innerWidth, 320) : 1280;
     const m = getZoneMetrics(vw);
-    const { stageH, p1H, gapH, totalH } = layoutMetricsRef.current;
+    const { stageH, textBlockH } = layoutMetricsRef.current;
     const choreo = choreoRef.current;
     const wrap = visualWrapRef.current;
     const copyCol = copyColumnRef.current;
@@ -435,72 +492,75 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
         wrap.style.willChange = 'auto';
       }
       applyParagraphOpticalWipe(
-        paraRefs.current[0],
+        paraRef.current,
         1,
-        P1_MUTED_OPACITY,
-        P1_MUTED_BLUR_PX,
-        P1_EDGE_BLUR_PX,
-        0,
-        true
-      );
-      applyParagraphOpticalWipe(
-        paraRefs.current[1],
-        1,
-        P2_MUTED_OPACITY,
-        P2_MUTED_BLUR_PX,
-        P2_EDGE_BLUR_PX,
+        MUTED_OPACITY,
+        MUTED_BLUR_PX,
+        EDGE_BLUR_PX,
         0,
         true
       );
       return;
     }
 
-    // Compute exact live Y positions so Paragraph 1 frames cleanly at the top during Stages 01–03
-    // and Paragraph 2 settles comfortably above the safe bottom area during Stage 04.
-    const topPad = clamp(stageH * 0.072, 40, 74);
-    const bottomPad = clamp(stageH * 0.085, 48, 82);
-    const colStartY = topPad;
-    const colEndY = Math.min(colStartY, stageH - totalH - bottomPad);
-
-    // Column glides smoothly upward only during Stage 04 while Paragraph 2 reveals
-    const shiftT = smootherstep(0.62, 0.94, p);
-    const colY = lerp(colStartY, colEndY, shiftT);
+    // Keep the unified editorial reflection cleanly framed in the upper zone.
+    // Content-aware vertical layout preserving the full intended 3D object size (never shrunk)
+    const layout = computeClosingLayout(vw, stageH, textBlockH);
+    const shiftT = smoothstep(0.52, 0.94, p);
+    const colY =
+      shiftT <= 0.001
+        ? layout.colStartY
+        : shiftT >= 0.999
+          ? layout.colEndY
+          : lerp(layout.colStartY, layout.colEndY, shiftT);
 
     if (copyCol) {
       copyCol.style.transform = `translate3d(0, ${colY.toFixed(2)}px, 0)`;
-      copyCol.style.willChange = shiftT > 0.001 && shiftT < 0.999 ? 'transform' : 'auto';
+      copyCol.style.willChange =
+        layout.colShiftPx > 0 && shiftT > 0.001 && shiftT < 0.999 ? 'transform' : 'auto';
     }
 
-    // Live vertical center of the inter-paragraph gap expressed as % of stage height from center
-    const gapMidY = colY + p1H + gapH * 0.5;
-    const gapCenterPct = ((gapMidY - stageH * 0.5) / stageH) * 100;
+    // Single continuous typography reveal progress [0..1] (unchanged timing & curve)
+    const textProg = clamp01((p - 0.14) / 0.80);
 
-    // Safe drift bounds strictly inside the inter-paragraph gap (never touches Paragraph 1 or 2)
-    const ribbonHeightPct = estimateRibbonHeightPct(vw, stageH, m.baseScale);
-    const gapPct = (gapH / stageH) * 100;
-    const maxSafeDriftPct = Math.max(0, (gapPct - ribbonHeightPct) * 0.5 - 1.2);
-
-    // Stage 01 -> 02: Continuous downward emergence from upper boundary into the inter-paragraph gap
-    const enterT = smootherstep(0.0, 0.44, p);
-    const restStartY = gapCenterPct - maxSafeDriftPct * 0.32;
+    // Preserved starting position, downward trajectory, and unobstructed final resting position
     const emergeStartY = -92;
+    const finalEndY = layout.finalEndY;
 
-    // Stage 03: Natural subtle settle at dead-center of the inter-paragraph resting space
-    const holdDriftT = smootherstep(0.44, 0.62, p);
-    // Stage 04: Synchronized downward trajectory continuation inside the open resting space
-    const resumeDownT = smootherstep(0.62, 0.98, p);
-    const inGapDriftPct = lerp(-maxSafeDriftPct * 0.32, 0, holdDriftT) + resumeDownT * (maxSafeDriftPct * 0.44);
+    // Monotonic C1-continuous vertical journey across [0.00..1.00] with zero velocity at every stop:
+    // - Pre-reveal (p 0.00->0.14): smooth emergence (0% -> 10%), decelerating cleanly to 0 velocity
+    // - Phase 1 (p 0.14->0.492, textProg 0.00->0.44): gradual descent (10% -> 46%), stops softly at 0 velocity
+    // - Hold (p 0.492->0.620, textProg 0.44->0.60): strictly stationary at 46% (no drift, no rebound)
+    // - Phase 2 (p 0.620->1.000): one continuous deceleration curve (46% -> 100%), stopping smoothly at 0 velocity
+    let travelU: number;
+    if (p <= 0) {
+      travelU = 0;
+    } else if (p < 0.14) {
+      travelU = smoothstep(0.0, 0.14, p) * 0.1;
+    } else if (p < 0.492) {
+      travelU = 0.1 + smootherstep(0.14, 0.492, p) * 0.36;
+    } else if (p <= 0.62) {
+      travelU = 0.46;
+    } else if (p < 1) {
+      travelU = 0.46 + smoothstep(0.62, 1.0, p) * 0.54;
+    } else {
+      travelU = 1;
+    }
 
-    const targetYVh =
-      p < 0.44 ? lerp(emergeStartY, restStartY, enterT) : gapCenterPct + inGapDriftPct;
+    const targetYVh = lerp(emergeStartY, finalEndY, travelU);
+
+    // Preserve approved rotation progression smoothly with zero overshoot
+    const enterT = smoothstep(0.0, 0.492, p);
+    const holdDriftT = smoothstep(0.492, 0.62, p);
+    const resumeDownT = smoothstep(0.62, 1.0, p);
 
     choreo.offsetYVh = targetYVh;
     choreo.offsetXVw = m.rightOffsetXVw; // Approved right-shifted horizontal alignment preserved
-    choreo.scale = lerp(m.baseScale * 0.86, m.baseScale, enterT);
+    choreo.scale = lerp(m.baseScale * 0.86, m.baseScale, smoothstep(0.0, 0.92, travelU));
 
-    // Soften brightness & optical focus briefly during upper-boundary emergence past P1,
-    // locking at crisp full brightness (1.0) inside the resting space between both paragraphs.
-    const clarityT = smootherstep(0.18, 0.42, p);
+    // Stay softly dimmed & diffused while gliding behind readable text,
+    // locking at crisp full brightness (1.0) as the object enters the open lane below the paragraph.
+    const clarityT = smoothstep(0.58, 0.9, p);
     choreo.brightness = lerp(0.7, 1.0, clarityT);
     choreo.camAzDeltaDeg = lerp(-16, 0, enterT) + holdDriftT * 4 + resumeDownT * 6;
     choreo.camElDeltaDeg = lerp(8, 0, enterT) - resumeDownT * 3;
@@ -528,27 +588,14 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
       }
     }
 
-    // Stage 02: First paragraph L->R optical blur-to-focus reveal (with subtle 6.5px lift)
-    const p1Prog = clamp01((p - 0.14) / 0.30);
+    // Single continuous L->R optical blur-to-focus reveal across the entire merged paragraph (unchanged)
     applyParagraphOpticalWipe(
-      paraRefs.current[0],
-      p1Prog,
-      P1_MUTED_OPACITY,
-      P1_MUTED_BLUR_PX,
-      P1_EDGE_BLUR_PX,
-      P1_LIFT_PX,
-      false
-    );
-
-    // Stage 04: Second paragraph L->R optical blur-to-focus reveal (strictly stationary)
-    const p2Prog = clamp01((p - 0.60) / 0.34);
-    applyParagraphOpticalWipe(
-      paraRefs.current[1],
-      p2Prog,
-      P2_MUTED_OPACITY,
-      P2_MUTED_BLUR_PX,
-      P2_EDGE_BLUR_PX,
-      P2_LIFT_PX,
+      paraRef.current,
+      textProg,
+      MUTED_OPACITY,
+      MUTED_BLUR_PX,
+      EDGE_BLUR_PX,
+      LIFT_PX,
       false
     );
   }, []);
@@ -561,7 +608,7 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
   useLayoutEffect(() => {
     remeasureLayout();
     applyTimelineProgress(lastProgressRef.current);
-  }, [linesByPara, remeasureLayout, applyTimelineProgress]);
+  }, [lines, remeasureLayout, applyTimelineProgress]);
 
   // Respect OS reduced-motion setting
   useEffect(() => {
@@ -593,9 +640,11 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
     return () => observer.disconnect();
   }, []);
 
-  // Restored pinned full-viewport GSAP ScrollTrigger — smooth, scrub-linked, fully reversible
+  // Pinned full-viewport GSAP ScrollTrigger — 1:1 monotonic scrub eliminates delayed catch-up,
+  // overshoot, and backward snapping; 3D canvas applies restrained critically damped smoothing.
   useLayoutEffect(() => {
     if (reducedMotion) {
+      triggerRef.current = null;
       remeasureLayout();
       applyTimelineProgress(1);
       return;
@@ -607,13 +656,12 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
 
     const ctx = gsap.context(() => {
       const trigger = ScrollTrigger.create({
-        trigger: sectionEl,
+        trigger: stageEl,
         pin: stageEl,
         pinSpacing: true,
         start: 'top top',
-        end: () => `+=${getClosingScrollDistance()}`,
-        scrub: 0.75,
-        invalidateOnRefresh: true,
+        end: () => `+=${getClosingScrollDistance(layoutMetricsRef.current.colShiftPx)}`,
+        scrub: true,
         onRefresh: (self) => {
           remeasureLayout();
           applyTimelineProgress(self.progress);
@@ -625,60 +673,84 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
         onUpdate: (self) => applyTimelineProgress(self.progress),
       });
 
+      triggerRef.current = trigger;
       remeasureLayout();
       applyTimelineProgress(trigger.progress);
     }, sectionRef);
 
     return () => {
+      triggerRef.current = null;
       ctx.revert();
     };
   }, [reducedMotion, remeasureLayout, applyTimelineProgress]);
 
-  // Keep measured line breaks, inter-paragraph resting coordinates, and ScrollTrigger synced on resize
+  // Keep measured line breaks, layout geometry, and ScrollTrigger synced on genuine size changes only
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const stageEl = stageRef.current;
     if (!stageEl) return;
 
+    const initialRect = stageEl.getBoundingClientRect();
+    lastStageSizeRef.current = {
+      w: Math.round(initialRect.width),
+      h: Math.round(initialRect.height),
+    };
+
     let rafId = 0;
-    const schedule = () => {
+    const syncLayout = (force = false) => {
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
+        const rect = stageEl.getBoundingClientRect();
+        const w = Math.round(rect.width);
+        const h = Math.round(rect.height);
+        const prev = lastStageSizeRef.current;
+        if (!force && Math.abs(w - prev.w) < 2 && Math.abs(h - prev.h) < 2) {
+          return;
+        }
+        lastStageSizeRef.current = { w, h };
+
         remeasureLines();
         remeasureLayout();
         if (!reducedMotionRef.current) {
           ScrollTrigger.refresh();
+          const liveProgress = triggerRef.current?.progress ?? lastProgressRef.current;
+          applyTimelineProgress(liveProgress);
+        } else {
+          applyTimelineProgress(1);
         }
-        applyTimelineProgress(lastProgressRef.current);
       });
     };
 
-    const ro = new ResizeObserver(schedule);
+    const ro = new ResizeObserver(() => syncLayout(false));
     ro.observe(stageEl);
 
     let active = true;
     document.fonts?.ready.then(() => {
-      if (active) schedule();
+      if (active) syncLayout(true);
     });
 
-    window.addEventListener('orientationchange', schedule);
+    const onOrientationChange = () => syncLayout(true);
+    window.addEventListener('orientationchange', onOrientationChange);
     return () => {
       active = false;
       cancelAnimationFrame(rafId);
       ro.disconnect();
-      window.removeEventListener('orientationchange', schedule);
+      window.removeEventListener('orientationchange', onOrientationChange);
     };
   }, [remeasureLines, remeasureLayout, applyTimelineProgress]);
 
-  // Refresh after EN | ID language switch (line count may change)
+  // Refresh after EN | ID language switch (line count and height may change)
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
       remeasureLines();
       remeasureLayout();
       if (!reducedMotionRef.current) {
         ScrollTrigger.refresh();
+        const liveProgress = triggerRef.current?.progress ?? lastProgressRef.current;
+        applyTimelineProgress(liveProgress);
+      } else {
+        applyTimelineProgress(1);
       }
-      applyTimelineProgress(lastProgressRef.current);
     });
     return () => cancelAnimationFrame(raf);
   }, [language, remeasureLines, remeasureLayout, applyTimelineProgress]);
@@ -788,43 +860,35 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
     }
   }, []);
 
-  const renderParagraph = (index: 0 | 1) => {
-    const text = paragraphs[index];
-    const isLead = index === 0;
-    const lines = linesByPara[index] ?? [text];
-    const refsEntry = paraRefs.current[index];
-    if (refsEntry) {
-      refsEntry.lineCount = lines.length;
-      refsEntry.wraps.length = lines.length;
-      refsEntry.muteds.length = lines.length;
-      refsEntry.edges.length = lines.length;
-      refsEntry.sharps.length = lines.length;
-    }
-    const typographyClass = isLead
-      ? 'philosophy-italic closing-editorial-text max-w-[56ch] text-[clamp(1.125rem,0.22vw+1.06rem,1.25rem)] font-light leading-[1.52] tracking-[-0.018em] text-[#F4F1F8] sm:leading-[1.58]'
-      : 'philosophy-italic closing-editorial-text max-w-[58ch] text-[clamp(1rem,0.22vw+0.935rem,1.125rem)] font-light leading-[1.54] tracking-[-0.018em] text-[#C8C5CE] sm:leading-[1.62]';
+  const renderUnifiedParagraph = () => {
+    const refsEntry = paraRef.current;
+    refsEntry.lineCount = lines.length;
+    refsEntry.wraps.length = lines.length;
+    refsEntry.muteds.length = lines.length;
+    refsEntry.edges.length = lines.length;
+    refsEntry.sharps.length = lines.length;
 
     return (
       <div className="pointer-events-auto relative">
         <p lang={language} className="sr-only">
-          {text}
+          {combinedText}
         </p>
 
         <p
           ref={(el) => {
-            paraRefs.current[index].measure = el;
+            paraRef.current.measure = el;
           }}
           lang={language}
           aria-hidden="true"
-          className={`pointer-events-none invisible absolute left-0 top-0 m-0 w-full select-none ${typographyClass}`}
+          className={`pointer-events-none invisible absolute left-0 top-0 m-0 w-full select-none ${UNIFIED_TYPOGRAPHY_CLASS}`}
         >
-          {text}
+          {combinedText}
         </p>
 
         <div
           lang={language}
           aria-hidden="true"
-          className={`m-0 ${typographyClass}`}
+          className={`m-0 ${UNIFIED_TYPOGRAPHY_CLASS}`}
         >
           {lines.map((line, lineIdx) => {
             const isJustifiedLine =
@@ -833,23 +897,19 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
 
             return (
               <span
-                key={`closing-${language}-${index}-l-${lineIdx}`}
+                key={`closing-${language}-l-${lineIdx}`}
                 ref={(el) => {
-                  paraRefs.current[index].wraps[lineIdx] = el;
+                  paraRef.current.wraps[lineIdx] = el;
                 }}
                 className="relative block"
               >
                 <span
                   ref={(el) => {
-                    paraRefs.current[index].muteds[lineIdx] = el;
+                    paraRef.current.muteds[lineIdx] = el;
                   }}
                   style={{
-                    opacity: reducedMotion
-                      ? 0
-                      : isLead
-                        ? P1_MUTED_OPACITY
-                        : P2_MUTED_OPACITY,
-                    filter: `blur(${isLead ? P1_MUTED_BLUR_PX : P2_MUTED_BLUR_PX}px)`,
+                    opacity: reducedMotion ? 0 : MUTED_OPACITY,
+                    filter: `blur(${MUTED_BLUR_PX}px)`,
                   }}
                   className={`block ${alignClass}`}
                 >
@@ -858,11 +918,11 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
 
                 <span
                   ref={(el) => {
-                    paraRefs.current[index].edges[lineIdx] = el;
+                    paraRef.current.edges[lineIdx] = el;
                   }}
                   style={{
                     opacity: 0,
-                    filter: `blur(${isLead ? P1_EDGE_BLUR_PX : P2_EDGE_BLUR_PX}px)`,
+                    filter: `blur(${EDGE_BLUR_PX}px)`,
                   }}
                   className={`pointer-events-none absolute inset-0 block select-none ${alignClass}`}
                 >
@@ -871,7 +931,7 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
 
                 <span
                   ref={(el) => {
-                    paraRefs.current[index].sharps[lineIdx] = el;
+                    paraRef.current.sharps[lineIdx] = el;
                   }}
                   style={{ opacity: reducedMotion ? 1 : 0 }}
                   className={`pointer-events-none absolute inset-0 block ${alignClass}`}
@@ -886,24 +946,26 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
     );
   };
 
-  // Reduced-motion calm static composition with the 3D ribbon centered in the inter-paragraph space
+  // Reduced-motion calm static composition with one continuous paragraph above the reserved 3D visual lane
   if (reducedMotion) {
     return (
       <section
         ref={sectionRef}
         id="closing"
         aria-label="Closing Reflection"
-        className="relative z-20 flex scroll-mt-0 flex-col bg-[#000000] pb-[max(clamp(4rem,10svh,7rem),calc(3rem+env(safe-area-inset-bottom,0px)))] pt-[clamp(4rem,10svh,7rem)]"
+        className="relative z-20 flex scroll-mt-0 flex-col bg-[#000000] pb-[max(clamp(7rem,18svh,14rem),calc(6rem+env(safe-area-inset-bottom,0px)))] pt-[clamp(4rem,10svh,7rem)]"
       >
         <div ref={stageRef} className="relative flex flex-col">
-          <div ref={p1SlotRef} className="philosophy-container relative z-20">
-            <div className="mx-auto w-full max-w-[60ch] text-left">{renderParagraph(0)}</div>
+          <div className="philosophy-container relative z-20">
+            <div ref={textBlockRef} className="mx-auto w-full max-w-[60ch] text-left">
+              {renderUnifiedParagraph()}
+            </div>
           </div>
 
           <div
             ref={gapSpacerRef}
             aria-hidden="true"
-            className="relative h-[clamp(21.5rem,44svh,26rem)] w-full overflow-hidden sm:h-[clamp(26rem,58svh,38rem)] lg:h-[clamp(26rem,60svh,42rem)]"
+            className="relative mt-[clamp(2.5rem,5svh,4rem)] h-[clamp(24rem,50svh,30rem)] w-full overflow-hidden sm:h-[clamp(28rem,56svh,36rem)] lg:h-[clamp(30rem,58svh,40rem)]"
           >
             <div ref={visualWrapRef} className="relative h-full w-full opacity-100">
               <div
@@ -932,10 +994,6 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
                 />
               </div>
             </div>
-          </div>
-
-          <div ref={p2SlotRef} className="philosophy-container relative z-20">
-            <div className="mx-auto w-full max-w-[60ch] text-left">{renderParagraph(1)}</div>
           </div>
         </div>
       </section>
@@ -994,25 +1052,24 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
         <div className="pointer-events-none absolute inset-x-0 top-0 z-[15] h-[10svh] bg-gradient-to-b from-[#000000] via-[#000000]/65 to-transparent" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[15] h-[8svh] bg-gradient-to-t from-[#000000] via-[#000000]/55 to-transparent" />
 
-        {/* Editorial typography column — pointer-events-none across the open resting gap so direct 3D touch/drag stays unobstructed */}
+        {/* One continuous closing paragraph — pointer-events-none below keeps 3D touch/drag unobstructed */}
         <div
           ref={copyColumnRef}
           className="philosophy-container pointer-events-none absolute inset-x-0 top-0 z-20 will-change-transform"
         >
-          <div className="mx-auto flex w-full max-w-[60ch] flex-col text-left">
-            <div ref={p1SlotRef}>{renderParagraph(0)}</div>
-
-            {/* Deliberate, proportionate vertical resting space sized for the complete 3D object */}
-            <div
-              ref={gapSpacerRef}
-              aria-hidden="true"
-              className="pointer-events-none h-[clamp(21.5rem,44svh,26rem)] w-full sm:h-[clamp(26rem,58svh,38rem)] lg:h-[clamp(26rem,60svh,42rem)]"
-            />
-
-            <div ref={p2SlotRef}>{renderParagraph(1)}</div>
+          <div ref={textBlockRef} className="mx-auto w-full max-w-[60ch] text-left">
+            {renderUnifiedParagraph()}
           </div>
         </div>
       </div>
+
+      {/* Dedicated content-aware OLED-black editorial runway before the footer */}
+      <div
+        ref={footerRunwayRef}
+        aria-hidden="true"
+        className="pointer-events-none w-full bg-[#000000]"
+        style={{ height: 'clamp(15rem, 34svh, 23.75rem)' }}
+      />
     </section>
   );
 }

@@ -154,124 +154,77 @@ export function computePrincipleSculptureCue(
 
   // Strictly delay Principle 01's 3D visual until after:
   // 01 reveal -> Semesta reveal -> Subtitle reveal -> Typography Hold (localT 0.00 -> 0.34).
-  const enterStart = isFirst ? 0.34 : -0.055;
-  const enterEnd = isFirst ? 0.48 : 0.19;
-  const exitStart = isLast ? 0.63 : 0.86;
-  const exitEnd = isLast ? 0.78 : 1.05;
+  // Principles 02–10 share a symmetric centered cross-dissolve overlap (-0.14..0.18 / 0.82..1.14)
+  // so both forward and reverse scrolling cross smoothly at ~0.38 / 0.38 with zero black flash.
+  const enterStart = isFirst ? 0.34 : -0.14;
+  const enterEnd = isFirst ? 0.52 : 0.18;
+  const exitStart = isLast ? 0.63 : 0.82;
+  const exitEnd = isLast ? 0.78 : 1.14;
 
   const enterAlpha = isFirst && localT <= enterStart ? 0 : smootherstep(enterStart, enterEnd, localT);
   // For Principle 10, container-level blur + opacity drives the unified optical dissolve so
-  // both shader and physical materials fade cohesively with zero double-fade curve distortion.
+  // opacity stays synchronized cleanly while depth scale still recedes gracefully.
   const exitAlpha = isLast ? 0 : smootherstep(exitStart, exitEnd, localT);
+  const exitDepthAlpha = smootherstep(exitStart, exitEnd, localT);
   const opacity = clamp01(enterAlpha * (1 - exitAlpha));
 
-  // Continuous choreography envelopes:
-  // moveT: glides from dominant intro pose into spacious Phase B reading pose
+  // Monotonic Center-Depth Emergence presence: 0 -> 1 on reveal, 1 -> 0 on exit (zero overshoot).
+  const depthPresence = clamp01(enterAlpha * (1 - exitDepthAlpha));
+
+  // Subtle calm progress curve strictly for ambient scroll-linked tilt during reading
   const moveT = isFirst
-    ? easeInOutCubic(clamp01((localT - 0.46) / 0.22))
+    ? easeInOutCubic(clamp01((localT - 0.40) / 0.48))
     : isLast
-      ? easeInOutCubic(clamp01((localT - 0.09) / 0.18))
-      : easeInOutCubic(clamp01((localT - 0.16) / 0.28));
-  // exitT: subtle poised drift outward during Phase C handoff (Stage 02 recession on Warisan: 0.63->0.78)
-  const exitDriftT = isLast
-    ? easeInOutCubic(clamp01((localT - 0.63) / 0.15))
-    : easeInOutCubic(clamp01((localT - 0.84) / 0.2));
-  // arrivalT: gentle settle during 3D entrance
-  const arrivalT = easeOutCubic(clamp01((localT - enterStart) / (enterEnd - enterStart)));
+      ? easeInOutCubic(clamp01((localT - 0.08) / 0.32))
+      : easeInOutCubic(clamp01((localT - 0.14) / 0.56));
 
   let centerXFrac: number;
   let centerYFrac: number;
-  let scaleMul: number;
+  let settledScale: number;
   let stageWidthFrac: number;
   let stageHeightFrac: number;
 
   if (profile.isDesktop) {
-    // Alternating desktop editorial composition matching each principle's approved alignment
-    const sideSign = isTextLeft ? 1 : -1;
-    const baseSideX = isSemesta ? (isTextLeft ? 0.7 : 0.3) : isTextLeft ? 0.72 : 0.28;
-    const enterX = baseSideX + sideSign * 0.07;
-    const readX = baseSideX + sideSign * 0.02;
-    const exitX = isLast ? readX - sideSign * 0.018 : baseSideX - sideSign * 0.06;
-
-    centerXFrac = lerp(enterX, baseSideX, arrivalT);
-    centerXFrac = lerp(centerXFrac, readX, moveT);
-    centerXFrac = lerp(centerXFrac, exitX, exitDriftT);
-
-    const enterY = 0.56;
-    const focusY = isSemesta ? 0.49 : 0.5;
-    const readY = isSemesta ? 0.47 : 0.48;
-    const exitY = isLast ? readY - 0.028 : 0.41;
-
-    centerYFrac = lerp(enterY, focusY, arrivalT);
-    centerYFrac = lerp(centerYFrac, readY, moveT);
-    centerYFrac = lerp(centerYFrac, exitY, exitDriftT);
-
-    stageWidthFrac = isSemesta ? 0.5 : 0.42;
+    // Fixed visual-column center (zero horizontal slide-in, zero vertical drift)
+    centerXFrac = isSemesta ? (isTextLeft ? 0.72 : 0.28) : isTextLeft ? 0.72 : 0.28;
+    centerYFrac = isSemesta ? 0.48 : 0.49;
+    stageWidthFrac = isSemesta ? 0.44 : 0.42;
     stageHeightFrac = isSemesta ? 0.5 : 0.52;
-
-    scaleMul = lerp(0.86, 1.06, arrivalT);
-    scaleMul = lerp(scaleMul, isSemesta ? 0.96 : 0.98, moveT);
-    scaleMul = lerp(scaleMul, isLast ? 0.9 : 0.84, exitDriftT);
+    settledScale = isSemesta ? 0.96 : 1.0;
   } else if (profile.isLandscapePhone) {
-    // Short landscape phone: clean 2-column side-by-side split
-    const sideSign = isTextLeft ? 1 : -1;
-    const baseX = isTextLeft ? 0.74 : 0.26;
-    const readX = baseX + sideSign * 0.02;
-    centerXFrac = lerp(baseX + sideSign * 0.05, baseX, arrivalT);
-    centerXFrac = lerp(centerXFrac, readX, moveT);
-    centerXFrac = lerp(centerXFrac, isLast ? readX - sideSign * 0.015 : baseX - sideSign * 0.04, exitDriftT);
-
-    centerYFrac = lerp(0.55, 0.49, arrivalT);
-    centerYFrac = lerp(centerYFrac, 0.47, moveT);
-    centerYFrac = lerp(centerYFrac, isLast ? 0.445 : 0.4, exitDriftT);
-
+    centerXFrac = isTextLeft ? 0.74 : 0.26;
+    centerYFrac = 0.48;
     stageWidthFrac = 0.42;
     stageHeightFrac = 0.62;
-
-    scaleMul = lerp(0.88, 1.0, arrivalT);
-    scaleMul = lerp(scaleMul, 0.92, moveT);
-    scaleMul = lerp(scaleMul, isLast ? 0.85 : 0.82, exitDriftT);
+    settledScale = 0.92;
   } else if (profile.isTabletPortrait) {
-    // Tablet portrait: generous vertical composition where sculpture glides above the full reflection
     centerXFrac = 0.5;
-    const introY = 0.56;
-    const readY = isSemesta ? 0.36 : 0.37;
-    centerYFrac = lerp(introY + 0.05, introY, arrivalT);
-    centerYFrac = lerp(centerYFrac, readY, moveT);
-    centerYFrac = lerp(centerYFrac, readY - (isLast ? 0.032 : 0.07), exitDriftT);
-
-    stageWidthFrac = isSemesta ? 0.78 : 0.54;
+    centerYFrac = isSemesta ? 0.365 : 0.37;
+    stageWidthFrac = isSemesta ? 0.56 : 0.54;
     stageHeightFrac = isSemesta ? 0.36 : 0.38;
-
-    scaleMul = lerp(0.88, 1.06, arrivalT);
-    scaleMul = lerp(scaleMul, isSemesta ? 0.84 : 0.82, moveT);
-    scaleMul = lerp(scaleMul, isLast ? 0.75 : 0.74, exitDriftT);
+    settledScale = isSemesta ? 0.88 : 0.86;
   } else {
-    // Smartphone portrait: dominant focal entrance that gracefully lifts & scales down
-    // so the complete Reflection below stays spacious and 100% unobstructed
+    // Smartphone portrait: fixed centered visual slot above the full Reflection paragraph
     centerXFrac = 0.5;
-    const introY = 0.54;
-    const readY = isSemesta ? 0.325 : 0.335;
-    centerYFrac = lerp(introY + 0.06, introY, arrivalT);
-    centerYFrac = lerp(centerYFrac, readY, moveT);
-    centerYFrac = lerp(centerYFrac, readY - (isLast ? 0.03 : 0.06), exitDriftT);
-
-    stageWidthFrac = isSemesta ? 0.9 : 0.68;
+    centerYFrac = isSemesta ? 0.335 : 0.335;
+    stageWidthFrac = isSemesta ? 0.68 : 0.68;
     stageHeightFrac = isSemesta ? 0.3 : 0.32;
-
-    scaleMul = lerp(0.86, 1.04, arrivalT);
-    scaleMul = lerp(scaleMul, isSemesta ? 0.78 : 0.74, moveT);
-    scaleMul = lerp(scaleMul, isLast ? 0.68 : 0.68, exitDriftT);
+    settledScale = isSemesta ? 0.84 : 0.82;
   }
 
-  // Sculptural scroll-driven rotation offsets (Philosophy3DScene preserves lockAxis on p01)
-  const dir = index % 2 === 0 ? 1 : -1;
-  const rotOffsetX = lerp(-0.18, 0.06, moveT) + exitDriftT * (isLast ? -0.06 : -0.14);
-  const rotOffsetY = lerp(-0.42 * dir, 0.38 * dir, clamp01(localT)) + exitDriftT * (isLast ? 0.14 : 0.32) * dir;
-  const rotOffsetZ = lerp(-0.08 * dir, 0.06 * dir, moveT);
+  // Exact Center-Depth Emergence scale: 0.60x -> 1.00x -> 0.60x (zero overshoot)
+  const scaleMul = settledScale * lerp(0.6, 1.0, depthPresence);
 
-  // Subtle depth breathing along Z for genuine cinematic parallax
-  const zOffset = lerp(-1.15, 0.12, arrivalT) + moveT * -0.22 + exitDriftT * (isLast ? -0.65 : -1.15);
+  // Subtle scroll-linked rotation & gyroscopic viewpoint shift offsets
+  const dir = index % 2 === 0 ? 1 : -1;
+  const rotOffsetX = isSemesta ? lerp(-0.12, 0.12, moveT) : lerp(-0.1, 0.08, moveT);
+  const rotOffsetY = isSemesta
+    ? lerp(-0.32, 0.32, moveT)
+    : lerp(-0.28 * dir, 0.28 * dir, clamp01(localT));
+  const rotOffsetZ = isSemesta ? lerp(-0.075, 0.075, moveT) : lerp(-0.07 * dir, 0.07 * dir, moveT);
+
+  // Smooth Z-axis depth emergence synchronized directly with opacity and scale
+  const zOffset = lerp(-1.75, 0.0, depthPresence);
 
   return {
     opacity,

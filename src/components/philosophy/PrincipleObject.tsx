@@ -289,6 +289,11 @@ export interface BuiltPrincipleObject {
   desktopScaleBoost?: number;
   /** Keep group orientation strictly locked to baseRot (no float, wobble, or scroll tilt) */
   lockAxis?: boolean;
+  /** Optional inner planet sphere pivot (Semesta) for smooth axial rotation with scroll */
+  planetSpinNode?: THREE.Object3D;
+  /** Optional inner pivot (e.g. Semesta planetary ring) that receives subtle scroll-driven tilt */
+  scrollTiltNode?: THREE.Object3D;
+  scrollTiltBase?: { x: number; y: number; z: number };
   subGroups?: { node: THREE.Object3D; rateX: number; rateY: number; rateZ: number }[];
 }
 
@@ -299,65 +304,235 @@ export interface BuiltPrincipleObject {
  * and subtle warm-rose reflection while keeping the visible OLED background pure #000000.
  */
 export function createDarkStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+
+  // Exact dark-studio lighting world mirrored from the hero Obsidian Möbius Ribbon
+  // so all ten principle sculptures share the same cohesive luxury metallic studio space
+  // without modifying the hero sculpture file itself.
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x000000);
+  envScene.background = new THREE.Color('#130b26');
+
+  const panels: Array<{
+    pos: [number, number, number];
+    size: [number, number];
+    color: string;
+    intensity: number;
+  }> = [
+    // Broad front-left cool-white softbox sweeping across glossy curves
+    { pos: [-4.4, 5.4, 5.6], size: [4.2, 8.6], color: '#F5F5F7', intensity: 4.5 },
+    // Elevated silver-lavender top-rim strip for crisp crown silhouettes
+    { pos: [0.0, 7.2, 3.8], size: [7.8, 1.8], color: '#E9D5FF', intensity: 5.6 },
+    // Crisp high silver ribbon carving liquid mirror streaks
+    { pos: [2.8, 5.2, 5.4], size: [1.3, 9.5], color: '#FFFFFF', intensity: 5.4 },
+    // Wide left electric-purple reflection wall (#9333EA)
+    { pos: [-7.2, 0.8, 1.4], size: [8.4, 12.0], color: '#9333EA', intensity: 5.8 },
+    // Wide right vivid-purple reflection wall (#A855F7)
+    { pos: [7.4, -0.8, 2.0], size: [8.6, 12.0], color: '#A855F7', intensity: 5.6 },
+    // Behind-left intense electric-purple silhouette rim bank
+    { pos: [-5.4, 2.4, -4.8], size: [6.4, 11.5], color: '#9333EA', intensity: 6.8 },
+    // Behind-right intense purple silhouette rim bank
+    { pos: [5.4, -1.2, -4.8], size: [6.4, 11.5], color: '#A855F7', intensity: 6.4 },
+    // Overhead soft lavender arc uniting upper sweeps
+    { pos: [0.0, 7.8, -0.2], size: [11.5, 5.2], color: '#C084FC', intensity: 4.8 },
+    // Deep purple lower bounce illuminating undersides without washing obsidian shadows
+    { pos: [0.0, -6.8, 3.2], size: [10.4, 5.4], color: '#7C3AED', intensity: 4.2 },
+    // Direct front deep-purple fill keeping solid faces dimensional and rich
+    { pos: [-0.6, 0.2, 8.4], size: [6.2, 6.2], color: '#3B0764', intensity: 3.1 },
+  ];
 
   const disposableGeos: THREE.BufferGeometry[] = [];
   const disposableMats: THREE.Material[] = [];
 
-  const addSoftbox = (
-    colorHex: number,
-    intensity: number,
-    width: number,
-    height: number,
-    pos: [number, number, number],
-    lookAt: [number, number, number] = [0, 0, 0],
-    bend = 0
-  ) => {
-    const geo = new THREE.PlaneGeometry(width, height, bend !== 0 ? 16 : 1, 1);
-    if (bend !== 0) {
-      const p = geo.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < p.count; i++) {
-        const u = p.getX(i) / (width * 0.5);
-        p.setZ(i, -(1 - u * u) * bend);
-      }
-      geo.computeVertexNormals();
-    }
-    const c = new THREE.Color(colorHex).multiplyScalar(intensity);
-    const mat = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(pos[0], pos[1], pos[2]);
-    mesh.lookAt(lookAt[0], lookAt[1], lookAt[2]);
+  for (const p of panels) {
+    const g = new THREE.PlaneGeometry(p.size[0], p.size[1]);
+    const m = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(p.color).multiplyScalar(p.intensity),
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(g, m);
+    mesh.position.set(p.pos[0], p.pos[1], p.pos[2]);
+    mesh.lookAt(0, 0, 0);
     envScene.add(mesh);
-    disposableGeos.push(geo);
-    disposableMats.push(mat);
-  };
+    disposableGeos.push(g);
+    disposableMats.push(m);
+  }
 
-  // Sweeping curved overhead-right key softbox (crisp pearl-white ribbon reflection)
-  addSoftbox(0xfff8ff, 4.4, 13.0, 2.2, [5.4, 6.2, 5.2], [0, 0, 0], 2.1);
-  // Crisp upper cool-lavender razor strip (defines beveled crown ridges cleanly)
-  addSoftbox(0xf4e8ff, 3.4, 10.5, 1.05, [-2.2, 7.2, 5.2], [0, 0, 0], 1.5);
-  // Focused vivid magenta curved left-side ribbon (controlled magenta facet sheen)
-  addSoftbox(0xc13ceb, 3.2, 2.8, 12.0, [-7.2, 1.0, 4.2], [0, 0, 0], 1.5);
-  // Rich electric-purple frontal fill (ensures Electric Purple dominates front solid faces)
-  addSoftbox(0x7027e8, 2.1, 8.8, 3.6, [0.4, -1.6, 7.6], [0, 0, 0], 1.2);
-  // Controlled warm amber-orange lower-right bounce strip (luxury warm-cool contrast on lower facets)
-  addSoftbox(0xff873b, 3.1, 8.8, 2.2, [5.4, -4.4, 4.4], [0, 0, 0], 1.4);
-  // Secondary restrained amber inner-left grazing accent (keeps lower edge separated from #000000)
-  addSoftbox(0xff873b, 1.9, 6.0, 1.5, [-4.8, -4.4, 2.6], [0, 0, 0], 1.0);
-  // Crisp violet-lavender rear-top rim strip (unmistakable solid silhouette against pure #000000)
-  addSoftbox(0xbe92ff, 4.0, 13.0, 2.0, [0.4, 4.4, -7.8], [0, 0, 0], 1.6);
-  // Subtle electric magenta-purple right-rear grazing ribbon
-  addSoftbox(0xa434f0, 2.8, 2.2, 10.5, [8.0, 0.2, -2.6], [0, 0, 0], 1.1);
-  // Lower deep-violet cradle strip so bottom facets stay rich Deep Violet (#3510A8) rather than black
-  addSoftbox(0x4a16c8, 1.8, 9.0, 4.5, [0.0, -7.2, 1.8], [0, 0, 0], 1.0);
-
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  pmrem.compileEquirectangularShader();
-  const envTex = pmrem.fromScene(envScene, 0.028).texture;
+  const envTex = pmrem.fromScene(envScene, 0.025).texture;
 
   disposableGeos.forEach((g) => g.dispose());
   disposableMats.forEach((m) => m.dispose());
+  pmrem.dispose();
+
+  return envTex;
+}
+
+interface LuxuryChromeOptions {
+  baseColor?: string;
+  metalness?: number;
+  roughness?: number;
+  clearcoat?: number;
+  clearcoatRoughness?: number;
+  ior?: number;
+  envMapIntensity?: number;
+  emissive?: string;
+  emissiveIntensity?: number;
+  side?: THREE.Side;
+  depthWrite?: boolean;
+  baseAlpha?: number;
+  alwaysTransparent?: boolean;
+  roughnessMap?: THREE.Texture;
+}
+
+/**
+ * Shared Luxury Metallic Purple Chrome PBR material factory for Principles 01–10.
+ * Mirrors the hero Obsidian Möbius Ribbon finish: deep obsidian metal base,
+ * high metalness, razor-sharp clearcoat highlights, and rich electric-purple /
+ * silver-chrome studio reflections via the dedicated dark-studio PMREM env map.
+ */
+function createLuxuryPurpleChromeMaterial(
+  opts: LuxuryChromeOptions = {}
+): THREE.MeshPhysicalMaterial {
+  const baseAlpha = opts.baseAlpha ?? 1;
+  const alwaysTransparent = opts.alwaysTransparent ?? false;
+  const baseEmissiveIntensity = opts.emissiveIntensity ?? 0;
+
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(opts.baseColor ?? '#25093e'),
+    metalness: opts.metalness ?? 0.9,
+    roughness: opts.roughness ?? 0.15,
+    roughnessMap: opts.roughnessMap ?? null,
+    transmission: 0,
+    clearcoat: opts.clearcoat ?? 1.0,
+    clearcoatRoughness: opts.clearcoatRoughness ?? 0.055,
+    reflectivity: 1.0,
+    ior: opts.ior ?? 1.72,
+    flatShading: false,
+    envMapIntensity: opts.envMapIntensity ?? 2.02,
+    emissive: new THREE.Color(opts.emissive ?? '#160426'),
+    emissiveIntensity: baseEmissiveIntensity,
+    transparent: alwaysTransparent,
+    opacity: baseAlpha,
+    depthWrite: opts.depthWrite ?? true,
+    wireframe: false,
+    side: opts.side ?? THREE.FrontSide,
+  });
+
+  mat.userData.baseAlpha = baseAlpha;
+  mat.userData.alwaysTransparent = alwaysTransparent;
+  mat.userData.baseEmissiveIntensity = baseEmissiveIntensity;
+  return mat;
+}
+
+/**
+ * Seamless periodic linear roughness map for Semesta's rotating lenticular disk.
+ * Subtle smooth azimuthal modulation lets crisp electric-purple & silver-chrome
+ * specular bands glide continuously as the disk orbits without stripes or noise.
+ */
+function createDiskOrbitalRoughnessTexture(): THREE.CanvasTexture {
+  const width = 256;
+  const height = 16;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const img = ctx.createImageData(width, height);
+    const d = img.data;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const theta = (x / width) * Math.PI * 2;
+        // Two smooth broad sheen waves around circumference (0.48..0.98 * material.roughness)
+        const lobe = 0.5 + 0.5 * Math.cos(theta * 2 + 0.4);
+        const fine = 0.5 + 0.5 * Math.sin(theta - 0.8);
+        const factor = 0.52 + lobe * 0.28 + fine * 0.16;
+        const val = Math.round(Math.max(105, Math.min(250, factor * 255)));
+        const idx = (y * width + x) * 4;
+        d[idx] = val;
+        d[idx + 1] = val;
+        d[idx + 2] = val;
+        d[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Virtual Reflection Studio baked via PMREMGenerator specifically for "01 Semesta"
+ * (Organic Liquid Chrome Sculpture). Uses positioned MeshBasicMaterial studio panels
+ * matching the Hero Möbius ribbon's dramatic liquid-chrome reflection grammar:
+ * - Upper-left electric purple key panel (#9333EA)
+ * - Upper-right bright lavender/silver specular strip (#E9D5FF)
+ * - Bottom deep obsidian-purple shadow bounce (#10002B) merging cleanly into #000000
+ * - Rear silhouette rim banks carving glossy thick liquid-mercury edges
+ */
+function createSemestaLiquidChromeEnv(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+
+  const envScene = new THREE.Scene();
+  // Deep cool indigo-violet studio base prevents hollow pitch-black cavities
+  envScene.background = new THREE.Color('#130a29');
+
+  const panels: Array<{
+    pos: [number, number, number];
+    size: [number, number];
+    color: string;
+    intensity: number;
+  }> = [
+    // Direct front cool silver-gray softbox eliminating the dark hollow center
+    { pos: [0.0, 0.2, 8.2], size: [12.0, 10.0], color: '#94A3B8', intensity: 1.65 },
+    // Front-bottom cool silver-gray fill wrapping solid metallic sheen through lower folds
+    { pos: [0.0, -4.2, 6.4], size: [14.0, 7.6], color: '#94A3B8', intensity: 2.35 },
+    // Front-bottom medium violet fill pairing cool royal purple with silver gradients
+    { pos: [-2.8, -3.2, 6.0], size: [11.0, 7.0], color: '#4C1D95', intensity: 3.1 },
+    // Primary upper-left cool royal-violet key panel
+    { pos: [-5.8, 4.2, 3.8], size: [9.0, 10.0], color: '#5B21B6', intensity: 5.2 },
+    // Upper-right cool silver specular strip for crisp liquid-chrome highlights
+    { pos: [4.8, 5.2, 4.4], size: [4.2, 10.2], color: '#E2E8F0', intensity: 4.8 },
+    // Mid-left cool violet reflection wall
+    { pos: [-7.2, 0.4, 1.2], size: [8.4, 11.0], color: '#7C3AED', intensity: 4.6 },
+    // Mid-right cool slate-silver side reflection balancing metallic tone
+    { pos: [7.0, -0.4, 2.0], size: [8.4, 10.6], color: '#94A3B8', intensity: 2.6 },
+    // Behind-left royal violet silhouette rim bank
+    { pos: [-5.6, 1.8, -5.2], size: [7.8, 11.2], color: '#5B21B6', intensity: 5.8 },
+    // Behind-right cool violet silhouette rim bank
+    { pos: [5.8, -0.8, -5.0], size: [7.6, 11.2], color: '#7C3AED', intensity: 5.2 },
+    // Overhead cool silver ribbon uniting sweeping sculptural crests
+    { pos: [0.0, 7.6, -0.2], size: [11.6, 3.6], color: '#CBD5E1', intensity: 3.4 },
+    // Deep cool indigo lower bounce grounding edges cleanly into OLED #000000
+    { pos: [0.0, -7.0, -1.6], size: [14.0, 8.0], color: '#1E1B4B', intensity: 2.8 },
+  ];
+
+  const geos: THREE.BufferGeometry[] = [];
+  const mats: THREE.Material[] = [];
+
+  for (const p of panels) {
+    const g = new THREE.PlaneGeometry(p.size[0], p.size[1]);
+    const m = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(p.color).multiplyScalar(p.intensity),
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(g, m);
+    mesh.position.set(p.pos[0], p.pos[1], p.pos[2]);
+    mesh.lookAt(0, 0, 0);
+    envScene.add(mesh);
+    geos.push(g);
+    mats.push(m);
+  }
+
+  // Soft PMREM blur (0.042) melts panel borders into silky cool silver-violet chrome ribbons
+  const envTex = pmrem.fromScene(envScene, 0.042).texture;
+
+  geos.forEach((g) => g.dispose());
+  mats.forEach((m) => m.dispose());
   pmrem.dispose();
 
   return envTex;
@@ -649,18 +824,24 @@ function createAccretionDiskGeometry(
   innerR: number,
   outerR: number,
   radialSteps = 32,
-  tubularSegments = 180
+  tubularSegments = 160
 ): THREE.LatheGeometry {
   const profile: THREE.Vector2[] = [];
   const halfThickAt = (u: number): number => {
     // u in [0, 1]: 0 at inner edge, 1 at outer tip.
-    // Clean, sharp, sleek lenticular profile matching the approved accretion disk silhouette.
-    const innerRound = Math.pow(Math.sin(Math.min(u / 0.14, 1.0) * Math.PI * 0.5), 0.72);
-    const outerTaper = Math.pow(Math.max(1.0 - u, 0.0), 1.48);
-    const outerTipRound = u > 0.94 ? Math.sqrt(Math.max(1.0 - Math.pow((u - 0.94) / 0.06, 2), 0.0)) : 1.0;
-    const baseThick = 0.060 * innerRound * outerTaper;
-    const fineRim = 0.008 * outerTipRound * Math.pow(Math.sin(u * Math.PI), 0.35);
-    return Math.max(baseThick + fineRim, 0.0) * (u <= 0.0001 || u >= 0.9999 ? 0.0 : 1.0);
+    // Architectural solid chrome planetary ring with a rounded inner bevel shoulder,
+    // sleek solid lenticular body, and thin sculpted outer chamfered bevel fillet
+    // engineered to catch a refined purple-silver (#E9D5FF / #9333EA) rim light on #000000.
+    if (u <= 0.0001 || u >= 0.9999) return 0.0;
+    const innerBevel = Math.pow(Math.sin(Math.min(u / 0.14, 1.0) * Math.PI * 0.5), 0.72);
+    const bodyTaper = 0.044 + 0.056 * Math.pow(Math.max(1.0 - u, 0.0), 1.08);
+    // Subtle outer bevel fillet lip near u in [0.84..0.99] so rim highlights trace a razor-clean edge
+    const outerFillet =
+      u > 0.84
+        ? Math.sqrt(Math.max(1.0 - Math.pow((u - 0.84) / 0.16, 2), 0.0))
+        : 1.0;
+    const rimCrown = 0.011 * Math.exp(-Math.pow((u - 0.91) / 0.055, 2));
+    return Math.max((bodyTaper * innerBevel + rimCrown) * outerFillet, 0.0);
   };
 
   // Wind bottom surface outward (inner -> outer) then top surface inward (outer -> inner)
@@ -679,6 +860,23 @@ function createAccretionDiskGeometry(
   }
 
   const geo = new THREE.LatheGeometry(profile, tubularSegments);
+
+  // Weld φ=0 / φ=2π seam normals seamlessly so metallic chrome reflections never glitch
+  const norm = geo.attributes.normal as THREE.BufferAttribute;
+  const ringVertCount = profile.length;
+  const nA = new THREE.Vector3();
+  const nB = new THREE.Vector3();
+  for (let rIdx = 0; rIdx < ringVertCount; rIdx++) {
+    const i0 = rIdx;
+    const i1 = tubularSegments * ringVertCount + rIdx;
+    nA.fromBufferAttribute(norm, i0);
+    nB.fromBufferAttribute(norm, i1);
+    nA.add(nB).normalize();
+    norm.setXYZ(i0, nA.x, nA.y, nA.z);
+    norm.setXYZ(i1, nA.x, nA.y, nA.z);
+  }
+  norm.needsUpdate = true;
+
   // Rotate from XZ (around +Y) into XY plane so spin axis is strictly local +Z
   geo.rotateX(Math.PI / 2);
   geo.computeBoundingSphere();
@@ -1307,7 +1505,10 @@ function createOrganicPetalGeometry(
  * Builds one distinct premium organic iridescent sculpture for Hero or Principles 01-10.
  * Master reference: "01 — Semesta". All ten share one cohesive OLED material identity.
  */
-export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
+export function buildPrincipleObject(
+  key: SculptureKey,
+  renderer?: THREE.WebGLRenderer
+): BuiltPrincipleObject {
   const spec = PALETTES[key];
   const material = createIridescentMaterial(spec);
   const shaderMaterials: THREE.ShaderMaterial[] = [material];
@@ -1327,12 +1528,27 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
   let desktopMaxPx: number | undefined;
   let desktopScaleBoost: number | undefined;
   let lockAxis: boolean | undefined;
+  let planetSpinNode: THREE.Object3D | undefined;
+  let scrollTiltNode: THREE.Object3D | undefined;
+  let scrollTiltBase: { x: number; y: number; z: number } | undefined;
 
   const registerMat = (overrides: Partial<MaterialSpec>): THREE.ShaderMaterial => {
     const m = createIridescentMaterial({ ...spec, ...overrides });
     shaderMaterials.push(m);
     return m;
   };
+
+  const registerChrome = (opts: LuxuryChromeOptions = {}): THREE.MeshPhysicalMaterial => {
+    const m = createLuxuryPurpleChromeMaterial(opts);
+    physicalMaterials.push(m);
+    return m;
+  };
+
+  // Principles 01–10 use the unified Luxury Metallic Purple Chrome PBR pipeline
+  if (key !== 'hero') {
+    shaderMaterials.length = 0;
+    material.dispose();
+  }
 
   let baseRot = { x: 0.24, y: 0.36, z: 0.0 };
   let spinRate = { x: 0.04, y: 0.14, z: 0.02 };
@@ -1388,58 +1604,123 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
     }
 
     case 'p01': {
-      // 01 — Semesta: Smooth luminous purple-and-black ringed sphere
-      // 1. One stationary, pitch-dark solid event horizon sphere with a soft luminous photon-ring Fresnel rim.
-      // 2. One sharp, glossy, diagonally tilted annular accretion disk revolving smoothly around one locked axis.
-      shaderMaterials.length = 0;
-      material.dispose();
+      // 01 — Semesta: Thick, solid "Organic Liquid Chrome Sculpture"
+      // High-resolution IcosahedronGeometry displaced in-shader with seamless analytic
+      // normals (zero facet seams) so molten liquid-chrome lobes ripple smoothly in zero-G.
+      const semestaEnvMap = renderer ? createSemestaLiquidChromeEnv(renderer) : undefined;
+      if (semestaEnvMap) {
+        textures.push(semestaEnvMap);
+      }
 
-      // 1. Dark solid spherical event horizon (smooth circular silhouette from every angle)
-      const coreGeo = new THREE.SphereGeometry(0.56, 72, 56);
-      geometries.push(coreGeo);
+      const sculptureGeo = new THREE.IcosahedronGeometry(0.82, 26);
+      geometries.push(sculptureGeo);
 
-      const coreMat = createLivingBlackHoleCoreMaterial();
-      shaderMaterials.push(coreMat);
+      const liquidUniforms = {
+        uTime: { value: 0 },
+        uMotion: { value: 1 },
+        uPointer: { value: new THREE.Vector2(0, 0) },
+        uOpacity: { value: 1 },
+      };
+      physicalUniforms.push(liquidUniforms);
 
-      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-      coreMesh.renderOrder = 0;
-      group.add(coreMesh);
+      const liquidMat = registerChrome({
+        baseColor: '#3B0764',
+        metalness: 0.92,
+        roughness: 0.14,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.06,
+        ior: 1.72,
+        envMapIntensity: 2.05,
+        emissive: '#000000',
+        emissiveIntensity: 0,
+      });
+      if (semestaEnvMap) {
+        liquidMat.envMap = semestaEnvMap;
+      }
 
-      // 2. Wide, sleek, sharp tapered lenticular accretion disk
-      // Sphere outer radius = 0.56; Disk inner radius = 0.62; Disk outer radius = 1.56 (span 3.12).
-      const diskGeo = createAccretionDiskGeometry(0.62, 1.56, 36, 180);
-      geometries.push(diskGeo);
+      liquidMat.customProgramCacheKey = () => 'semesta-organic-liquid-chrome-v2';
+      liquidMat.onBeforeCompile = (shader) => {
+        shader.uniforms.uTime = liquidUniforms.uTime;
+        shader.uniforms.uMotion = liquidUniforms.uMotion;
 
-      const diskMat = createLivingOrbitalRingMaterial();
-      shaderMaterials.push(diskMat);
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <common>',
+          `#include <common>
+          uniform float uTime;
+          uniform float uMotion;
 
-      const diskTiltPivot = new THREE.Group();
-      // Euler 'ZYX' pitches the XY disk near edge-on around X FIRST (front edge cutting below center),
-      // THEN rolls it diagonally +0.34 rad (~19.5° lower-left to upper-right).
-      diskTiltPivot.rotation.order = 'ZYX';
-      diskTiltPivot.rotation.set(-1.42, 0.0, 0.34);
+          float semestaLiquidDisp(vec3 d, float t) {
+            float s = t * 0.34;
+            // Domain warp creates sweeping abstract molten folds rather than a simple bumpy sphere
+            vec3 q = d + 0.32 * vec3(
+              sin(d.y * 2.4 + s * 0.6),
+              cos(d.z * 2.1 - s * 0.5),
+              sin(d.x * 2.6 + s * 0.45)
+            );
+            float w1 = sin(q.x * 2.45 + q.y * 1.65 + s * 0.72) * cos(q.z * 2.25 - s * 0.48);
+            float w2 = sin(q.y * 3.15 - q.z * 2.05 - s * 0.55) * cos(q.x * 2.35 + s * 0.38);
+            float w3 = cos((q.x - q.y + q.z) * 2.9 + s * 0.42);
+            // Smooth C-infinity valley crease accentuates sculptural liquid-metal reflections
+            float crease = -(sqrt(w1 * w1 + 0.06) - 0.55) * 0.095;
+            return w1 * 0.145 + w2 * 0.092 + w3 * 0.052 + crease;
+          }`
+        );
 
-      const diskMesh = new THREE.Mesh(diskGeo, diskMat);
-      diskMesh.renderOrder = 0;
-      diskTiltPivot.add(diskMesh);
-      group.add(diskTiltPivot);
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <beginnormal_vertex>',
+          `#include <beginnormal_vertex>
+          vec3 _liqDir = normalize(position);
+          float _liqT = uTime * uMotion;
+          float _liqR0 = 0.82 + semestaLiquidDisp(_liqDir, _liqT);
+          vec3 _liqUp = abs(_liqDir.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+          vec3 _liqT1 = normalize(cross(_liqUp, _liqDir));
+          vec3 _liqT2 = normalize(cross(_liqDir, _liqT1));
+          float _liqEps = 0.022;
+          vec3 _liqD1 = normalize(_liqDir + _liqT1 * _liqEps);
+          vec3 _liqD2 = normalize(_liqDir + _liqT2 * _liqEps);
+          vec3 _liqP0 = _liqDir * _liqR0;
+          vec3 _liqP1 = _liqD1 * (0.82 + semestaLiquidDisp(_liqD1, _liqT));
+          vec3 _liqP2 = _liqD2 * (0.82 + semestaLiquidDisp(_liqD2, _liqT));
+          objectNormal = normalize(cross(_liqP1 - _liqP0, _liqP2 - _liqP0));`
+        );
 
-      // Continuous smooth circular orbital rotation locked to 0.52 rad/s (~12.08s cycle, left-to-right across front)
-      const orbitalSpeed = 0.52;
-      subGroups.push({ node: diskMesh, rateX: 0.0, rateY: 0.0, rateZ: orbitalSpeed });
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          transformed = _liqP0;`
+        );
+      };
 
-      // True tilted black-hole bounding dimensions: coreGeo(0.56) + diskGeo(1.56) under ZYX(-1.42, 0, 0.34).
-      // Exact screen-X span = 2 * 1.473 ≈ 2.95; exact screen-Y span = 2 * 0.565 (+rim margin) ≈ 1.20.
-      mobileWidthFraction = 0.90;
-      mobileMaxAspect = 2.46;
-      visualSpan = 2.95;
-      verticalSpan = 1.20;
-      tabletWidthFraction = 0.87;
-      desktopWidthFraction = 0.86;
-      desktopMaxPx = 680;
-      desktopScaleBoost = 1.18;
+      const sculpturePivot = new THREE.Group();
+      const baseTilt = { x: 0.18, y: -0.22, z: 0.08 };
+      sculpturePivot.rotation.set(baseTilt.x, baseTilt.y, baseTilt.z);
+      group.add(sculpturePivot);
 
-      // Locked tilted orbital axis with calm 9s breathing tilt handled in Philosophy3DScene
+      const sculptureMesh = new THREE.Mesh(sculptureGeo, liquidMat);
+      sculpturePivot.add(sculptureMesh);
+
+      // Slow hypnotic ambient rotation evoking molten chrome suspended in zero gravity
+      subGroups.push({
+        node: sculptureMesh,
+        rateX: 0.042,
+        rateY: 0.135,
+        rateZ: 0.024,
+      });
+
+      // Scroll-linked viewpoint shift + non-blocking cursor/touch drag applied strictly to pivot
+      scrollTiltNode = sculpturePivot;
+      scrollTiltBase = baseTilt;
+
+      // Scaled ~1.4x–1.5x larger for commanding presence between subtitle & REFLECTION without overlap
+      mobileWidthFraction = 0.80;
+      mobileMaxAspect = 1.0;
+      visualSpan = 1.98;
+      verticalSpan = 1.98;
+      tabletWidthFraction = 0.82;
+      desktopWidthFraction = 0.94;
+      desktopMaxPx = 575;
+      desktopScaleBoost = 1.0;
+
       lockAxis = true;
       baseRot = { x: 0.0, y: 0.0, z: 0.0 };
       spinRate = { x: 0.0, y: 0.0, z: 0.0 };
@@ -1449,7 +1730,26 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
 
     case 'p02': {
       // 02 — Kehidupan: Interconnected organic flowing structures (sculpted tri-strand braided embrace)
-      const strandMat2 = registerMat({ phase: 3.4, iridescence: 1.14, pink: '#F6B5E2' });
+      const strandMatPrimary = registerChrome({
+        baseColor: '#25093e',
+        metalness: 0.91,
+        roughness: 0.15,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.055,
+        envMapIntensity: 1.98,
+        emissive: '#160426',
+        emissiveIntensity: 0.08,
+      });
+      const strandMatAccent = registerChrome({
+        baseColor: '#3B0764',
+        metalness: 0.9,
+        roughness: 0.14,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        envMapIntensity: 2.16,
+        emissive: '#22063c',
+        emissiveIntensity: 0.12,
+      });
       for (let s = 0; s < 3; s++) {
         const offset = (s * Math.PI * 2) / 3;
         const pts: THREE.Vector3[] = [];
@@ -1470,7 +1770,7 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
           true
         );
         geometries.push(geo);
-        const mesh = new THREE.Mesh(geo, s === 1 ? strandMat2 : material);
+        const mesh = new THREE.Mesh(geo, s === 1 ? strandMatAccent : strandMatPrimary);
         mesh.rotation.set(s * 0.22, s * 0.4, 0);
         group.add(mesh);
         subGroups.push({ node: mesh, rateX: (s - 1) * 0.015, rateY: 0.06 + s * 0.02, rateZ: 0.01 });
@@ -1478,10 +1778,24 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
       // Shared luminous central nexus cradling the flowing intersection
       const coreGeo = createOrganicOrbGeometry(0.24, 30, 22, 2.2);
       geometries.push(coreGeo);
-      group.add(new THREE.Mesh(coreGeo, registerMat({ phase: 5.0, translucency: 1.0, iridescence: 1.2 })));
+      group.add(
+        new THREE.Mesh(
+          coreGeo,
+          registerChrome({
+            baseColor: '#581c87',
+            metalness: 0.92,
+            roughness: 0.12,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.045,
+            envMapIntensity: 2.24,
+            emissive: '#2b094d',
+            emissiveIntensity: 0.1,
+          })
+        )
+      );
 
       baseRot = { x: 0.28, y: -0.25, z: 0.16 };
-      spinRate = { x: 0.03, y: 0.11, z: 0.02 };
+      spinRate = { x: 0.025, y: 0.085, z: 0.015 };
       break;
     }
 
@@ -1507,10 +1821,29 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
         false
       );
       geometries.push(arcGeo);
-      group.add(new THREE.Mesh(arcGeo, material));
+      const arcMat = registerChrome({
+        baseColor: '#25093e',
+        metalness: 0.91,
+        roughness: 0.15,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.055,
+        envMapIntensity: 2.0,
+        emissive: '#160426',
+        emissiveIntensity: 0.08,
+      });
+      group.add(new THREE.Mesh(arcGeo, arcMat));
 
       // Floating organic fragments drifting gracefully out of the open void
-      const fragMat = registerMat({ phase: 5.1, translucency: 1.0, pink: '#F6B8DE' });
+      const fragMat = registerChrome({
+        baseColor: '#581c87',
+        metalness: 0.92,
+        roughness: 0.12,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.045,
+        envMapIntensity: 2.26,
+        emissive: '#2b094d',
+        emissiveIntensity: 0.1,
+      });
       const fragPivot = new THREE.Group();
       const frags = [
         { a: Math.PI * 1.56, r: 0.96, s: 0.11, z: 0.04 },
@@ -1531,16 +1864,33 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
       subGroups.push({ node: fragPivot, rateX: 0.015, rateY: 0.04, rateZ: 0.025 });
 
       baseRot = { x: 0.24, y: -0.28, z: 0.22 };
-      spinRate = { x: 0.03, y: 0.1, z: 0.03 };
+      spinRate = { x: 0.025, y: 0.08, z: 0.02 };
       break;
     }
 
     case 'p04': {
       // 04 — Harapan: Unfolding luminous organic structure (layered sculpted petals opening upward)
-      const petalMat = registerMat({
-        doubleSide: true,
-        translucency: 1.05,
-        iridescence: 1.18,
+      const outerPetalMat = registerChrome({
+        baseColor: '#25093e',
+        metalness: 0.9,
+        roughness: 0.15,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.055,
+        envMapIntensity: 2.0,
+        emissive: '#160426',
+        emissiveIntensity: 0.08,
+        side: THREE.DoubleSide,
+      });
+      const innerPetalMat = registerChrome({
+        baseColor: '#3B0764',
+        metalness: 0.9,
+        roughness: 0.14,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        envMapIntensity: 2.16,
+        emissive: '#22063c',
+        emissiveIntensity: 0.12,
+        side: THREE.DoubleSide,
       });
       const outerGeo = createOrganicPetalGeometry(1.18, 0.66, 0.56, 0.24);
       const innerGeo = createOrganicPetalGeometry(0.86, 0.44, 0.34, 0.18);
@@ -1551,7 +1901,7 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
 
       for (let i = 0; i < 5; i++) {
         const ang = (i * Math.PI * 2) / 5;
-        const p = new THREE.Mesh(outerGeo, petalMat);
+        const p = new THREE.Mesh(outerGeo, outerPetalMat);
         p.rotation.order = 'YXZ';
         p.rotation.y = ang;
         p.rotation.x = 0.34;
@@ -1559,7 +1909,7 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
       }
       for (let i = 0; i < 4; i++) {
         const ang = (i * Math.PI * 2) / 4 + Math.PI / 4;
-        const p = new THREE.Mesh(innerGeo, registerMat({ doubleSide: true, phase: 4.8 + i * 0.4, pink: '#FAD4EB' }));
+        const p = new THREE.Mesh(innerGeo, innerPetalMat);
         p.rotation.order = 'YXZ';
         p.rotation.y = ang;
         p.rotation.x = 0.14;
@@ -1570,14 +1920,26 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
       const seedGeo = createOrganicOrbGeometry(0.18, 28, 22, 3.1);
       seedGeo.scale(0.92, 1.32, 0.92);
       geometries.push(seedGeo);
-      const seed = new THREE.Mesh(seedGeo, registerMat({ phase: 6.0, translucency: 1.2, metallic: 0.95 }));
+      const seed = new THREE.Mesh(
+        seedGeo,
+        registerChrome({
+          baseColor: '#581c87',
+          metalness: 0.92,
+          roughness: 0.12,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.04,
+          envMapIntensity: 2.28,
+          emissive: '#2b094d',
+          emissiveIntensity: 0.12,
+        })
+      );
       seed.position.y = 0.46;
       bloomGroup.add(seed);
 
       group.add(bloomGroup);
-      subGroups.push({ node: seed, rateX: 0.04, rateY: 0.16, rateZ: 0 });
+      subGroups.push({ node: seed, rateX: 0.03, rateY: 0.12, rateZ: 0 });
       baseRot = { x: 0.46, y: 0.25, z: -0.1 };
-      spinRate = { x: 0.025, y: 0.12, z: 0.015 };
+      spinRate = { x: 0.02, y: 0.09, z: 0.012 };
       break;
     }
 
@@ -1602,7 +1964,17 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
         true
       );
       geometries.push(flexGeo);
-      group.add(new THREE.Mesh(flexGeo, material));
+      const flexMat = registerChrome({
+        baseColor: '#25093e',
+        metalness: 0.91,
+        roughness: 0.15,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.055,
+        envMapIntensity: 2.0,
+        emissive: '#160426',
+        emissiveIntensity: 0.08,
+      });
+      group.add(new THREE.Mesh(flexGeo, flexMat));
 
       // Delicate nested inner counter-wave echoing flexible resilience
       const bracePts: THREE.Vector3[] = [];
@@ -1618,12 +1990,24 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
         true
       );
       geometries.push(braceGeo);
-      const brace = new THREE.Mesh(braceGeo, registerMat({ phase: 5.9, iridescence: 1.16, pink: '#F5B5DF' }));
+      const brace = new THREE.Mesh(
+        braceGeo,
+        registerChrome({
+          baseColor: '#3B0764',
+          metalness: 0.9,
+          roughness: 0.14,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.048,
+          envMapIntensity: 2.18,
+          emissive: '#22063c',
+          emissiveIntensity: 0.12,
+        })
+      );
       brace.rotation.set(0.18, 0.24, Math.PI * 0.18);
       group.add(brace);
 
       baseRot = { x: 0.28, y: 0.22, z: -0.14 };
-      spinRate = { x: 0.032, y: 0.11, z: 0.018 };
+      spinRate = { x: 0.024, y: 0.085, z: 0.014 };
       break;
     }
 
@@ -1636,10 +2020,43 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
         { pos: [0.22, 0.78, -0.34], r: 0.21, seed: 4.9 },
         { pos: [-0.34, -0.68, -0.22], r: 0.19, seed: 6.1 },
       ];
+      const primaryOrbMat = registerChrome({
+        baseColor: '#25093e',
+        metalness: 0.91,
+        roughness: 0.15,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.055,
+        envMapIntensity: 2.02,
+        emissive: '#160426',
+        emissiveIntensity: 0.08,
+      });
+      const secondaryOrbMatA = registerChrome({
+        baseColor: '#3B0764',
+        metalness: 0.9,
+        roughness: 0.14,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        envMapIntensity: 2.15,
+        emissive: '#22063c',
+        emissiveIntensity: 0.12,
+      });
+      const secondaryOrbMatB = registerChrome({
+        baseColor: '#4c107d',
+        metalness: 0.92,
+        roughness: 0.13,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.045,
+        envMapIntensity: 2.22,
+        emissive: '#2b094d',
+        emissiveIntensity: 0.1,
+      });
       nodes.forEach((n, idx) => {
         const ng = createOrganicOrbGeometry(n.r, 34, 26, n.seed);
         geometries.push(ng);
-        const nm = new THREE.Mesh(ng, idx === 0 ? material : registerMat({ phase: 2.0 + idx * 0.9 }));
+        const nm = new THREE.Mesh(
+          ng,
+          idx === 0 ? primaryOrbMat : idx % 2 === 1 ? secondaryOrbMatA : secondaryOrbMatB
+        );
         nm.position.set(n.pos[0], n.pos[1], n.pos[2]);
         group.add(nm);
       });
@@ -1652,7 +2069,16 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
         [0, 4],
         [1, 4],
       ];
-      const bridgeMat = registerMat({ phase: 6.5, translucency: 0.95, iridescence: 1.15 });
+      const bridgeMat = registerChrome({
+        baseColor: '#581c87',
+        metalness: 0.92,
+        roughness: 0.12,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.045,
+        envMapIntensity: 2.24,
+        emissive: '#2b094d',
+        emissiveIntensity: 0.1,
+      });
       links.forEach(([aIdx, bIdx], lIdx) => {
         const a = new THREE.Vector3(...(nodes[aIdx].pos as [number, number, number]));
         const b = new THREE.Vector3(...(nodes[bIdx].pos as [number, number, number]));
@@ -1669,7 +2095,7 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
       });
 
       baseRot = { x: 0.22, y: 0.26, z: -0.1 };
-      spinRate = { x: 0.03, y: 0.12, z: 0.02 };
+      spinRate = { x: 0.022, y: 0.09, z: 0.015 };
       break;
     }
 
@@ -1689,7 +2115,17 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
         false
       );
       geometries.push(cradleGeo);
-      const cradle = new THREE.Mesh(cradleGeo, material);
+      const cradleMat = registerChrome({
+        baseColor: '#25093e',
+        metalness: 0.91,
+        roughness: 0.15,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.055,
+        envMapIntensity: 2.0,
+        emissive: '#160426',
+        emissiveIntensity: 0.08,
+      });
+      const cradle = new THREE.Mesh(cradleGeo, cradleMat);
       cradle.position.set(0.06, -0.06, 0.04);
       cradle.rotation.set(0.08, -0.14, 0.18);
       group.add(cradle);
@@ -1709,7 +2145,19 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
         false
       );
       geometries.push(counterGeo);
-      const counter = new THREE.Mesh(counterGeo, registerMat({ phase: 5.2, translucency: 0.96, pink: '#F6B0DD' }));
+      const counter = new THREE.Mesh(
+        counterGeo,
+        registerChrome({
+          baseColor: '#3B0764',
+          metalness: 0.9,
+          roughness: 0.14,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05,
+          envMapIntensity: 2.16,
+          emissive: '#22063c',
+          emissiveIntensity: 0.12,
+        })
+      );
       counter.position.set(-0.06, 0.06, -0.06);
       counter.rotation.set(-0.1, 0.26, 0.34);
       group.add(counter);
@@ -1717,57 +2165,87 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
       // Calm central sphere suspended at the point of shared equilibrium
       const coreGeo = createOrganicOrbGeometry(0.32, 42, 32, 3.6);
       geometries.push(coreGeo);
-      const core = new THREE.Mesh(coreGeo, registerMat({ phase: 7.4, iridescence: 1.18, metallic: 0.94 }));
+      const core = new THREE.Mesh(
+        coreGeo,
+        registerChrome({
+          baseColor: '#581c87',
+          metalness: 0.92,
+          roughness: 0.12,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.045,
+          envMapIntensity: 2.28,
+          emissive: '#2b094d',
+          emissiveIntensity: 0.1,
+        })
+      );
       core.position.set(0.0, 0.0, 0.02);
       group.add(core);
 
       subGroups.push(
-        { node: core, rateX: 0.02, rateY: 0.1, rateZ: -0.015 },
-        { node: counter, rateX: 0.01, rateY: -0.035, rateZ: 0.012 }
+        { node: core, rateX: 0.018, rateY: 0.08, rateZ: -0.012 },
+        { node: counter, rateX: 0.008, rateY: -0.028, rateZ: 0.01 }
       );
       baseRot = { x: 0.18, y: -0.22, z: 0.08 };
-      spinRate = { x: 0.022, y: 0.095, z: 0.015 };
+      spinRate = { x: 0.018, y: 0.075, z: 0.012 };
       break;
     }
 
     case 'p08': {
-      // 08 — Kebijaksanaan: Layered translucent organic surfaces (nested luminous curved shells)
+      // 08 — Kebijaksanaan: Solid layered Luxury Purple Chrome petals cradling a polished chrome core
+      // (opacity 1, transmission 0 — eliminates glassy plastic appearance while core gleams through gaps)
       const coreGeo = createOrganicOrbGeometry(0.32, 34, 24, 1.9);
       geometries.push(coreGeo);
-      group.add(new THREE.Mesh(coreGeo, registerMat({ phase: 8.2, metallic: 0.96, iridescence: 1.18 })));
+      group.add(
+        new THREE.Mesh(
+          coreGeo,
+          registerChrome({
+            baseColor: '#581c87',
+            metalness: 0.92,
+            roughness: 0.12,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.04,
+            envMapIntensity: 2.32,
+            emissive: '#2b094d',
+            emissiveIntensity: 0.12,
+          })
+        )
+      );
 
       const layerSpecs = [
-        { len: 1.28, wid: 1.04, curl: 0.34, cup: 0.38, rot: [0.35, 0.0, 0.0], alpha: 0.52, phase: 2.0 },
-        { len: 1.38, wid: 1.12, curl: -0.32, cup: -0.34, rot: [-0.28, 2.05, 0.16], alpha: 0.46, phase: 4.1 },
-        { len: 1.22, wid: 0.98, curl: 0.28, cup: 0.32, rot: [0.22, 4.15, -0.24], alpha: 0.48, phase: 6.3 },
+        { len: 1.28, wid: 1.04, curl: 0.34, cup: 0.38, rot: [0.35, 0.0, 0.0], color: '#25093e' },
+        { len: 1.38, wid: 1.12, curl: -0.32, cup: -0.34, rot: [-0.28, 2.05, 0.16], color: '#3B0764' },
+        { len: 1.22, wid: 0.98, curl: 0.28, cup: 0.32, rot: [0.22, 4.15, -0.24], color: '#4c107d' },
       ];
 
       layerSpecs.forEach((ls, idx) => {
         const lg = createOrganicPetalGeometry(ls.len, ls.wid, ls.curl, ls.cup, 32, 16);
         lg.translate(0, -ls.len * 0.5, 0);
         geometries.push(lg);
-        const lm = registerMat({
-          doubleSide: true,
-          depthWrite: false,
-          alphaScale: ls.alpha,
-          translucency: 1.25,
-          iridescence: 1.22,
-          phase: ls.phase,
+        const lm = registerChrome({
+          baseColor: ls.color,
+          metalness: 0.9,
+          roughness: 0.15,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05,
+          envMapIntensity: 2.12,
+          emissive: '#1e0536',
+          emissiveIntensity: 0.1,
+          side: THREE.DoubleSide,
+          depthWrite: true,
         });
         const mesh = new THREE.Mesh(lg, lm);
         mesh.rotation.set(ls.rot[0], ls.rot[1], ls.rot[2]);
-        mesh.renderOrder = 2 + idx;
         group.add(mesh);
         subGroups.push({
           node: mesh,
-          rateX: (idx % 2 === 0 ? 1 : -1) * 0.025,
-          rateY: 0.06 + idx * 0.02,
-          rateZ: 0.015,
+          rateX: (idx % 2 === 0 ? 1 : -1) * 0.02,
+          rateY: 0.048 + idx * 0.015,
+          rateZ: 0.012,
         });
       });
 
       baseRot = { x: 0.24, y: -0.2, z: 0.12 };
-      spinRate = { x: 0.025, y: 0.09, z: 0.015 };
+      spinRate = { x: 0.02, y: 0.072, z: 0.012 };
       break;
     }
 
@@ -1775,7 +2253,42 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
       // 09 — Pemecahan Masalah: Separate sculpted organic components forming one cohesive interlocking form
       const nexusGeo = createOrganicOrbGeometry(0.29, 34, 24, 5.2);
       geometries.push(nexusGeo);
-      group.add(new THREE.Mesh(nexusGeo, registerMat({ phase: 9.0, iridescence: 1.22, pink: '#F8BCE0' })));
+      group.add(
+        new THREE.Mesh(
+          nexusGeo,
+          registerChrome({
+            baseColor: '#581c87',
+            metalness: 0.92,
+            roughness: 0.12,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.045,
+            envMapIntensity: 2.28,
+            emissive: '#2b094d',
+            emissiveIntensity: 0.1,
+          })
+        )
+      );
+
+      const segMatEven = registerChrome({
+        baseColor: '#25093e',
+        metalness: 0.91,
+        roughness: 0.15,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.055,
+        envMapIntensity: 2.0,
+        emissive: '#160426',
+        emissiveIntensity: 0.08,
+      });
+      const segMatOdd = registerChrome({
+        baseColor: '#3B0764',
+        metalness: 0.9,
+        roughness: 0.14,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        envMapIntensity: 2.18,
+        emissive: '#22063c',
+        emissiveIntensity: 0.12,
+      });
 
       const segGroup = new THREE.Group();
       const segCount = 6;
@@ -1803,14 +2316,14 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
           false
         );
         geometries.push(sg);
-        const sm = new THREE.Mesh(sg, i % 2 === 0 ? material : registerMat({ phase: 3.1 + i * 0.8 }));
+        const sm = new THREE.Mesh(sg, i % 2 === 0 ? segMatEven : segMatOdd);
         segGroup.add(sm);
       }
       group.add(segGroup);
-      subGroups.push({ node: segGroup, rateX: 0.028, rateY: -0.09, rateZ: 0.02 });
+      subGroups.push({ node: segGroup, rateX: 0.022, rateY: -0.072, rateZ: 0.015 });
 
       baseRot = { x: 0.36, y: 0.28, z: -0.14 };
-      spinRate = { x: 0.032, y: 0.11, z: 0.018 };
+      spinRate = { x: 0.024, y: 0.085, z: 0.014 };
       break;
     }
 
@@ -1836,12 +2349,43 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
         false
       );
       geometries.push(trunkGeo);
-      group.add(new THREE.Mesh(trunkGeo, material));
+      const trunkMat = registerChrome({
+        baseColor: '#25093e',
+        metalness: 0.91,
+        roughness: 0.15,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.055,
+        envMapIntensity: 2.0,
+        emissive: '#160426',
+        emissiveIntensity: 0.08,
+      });
+      group.add(new THREE.Mesh(trunkGeo, trunkMat));
+
+      const branchMat = registerChrome({
+        baseColor: '#3B0764',
+        metalness: 0.9,
+        roughness: 0.14,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        envMapIntensity: 2.16,
+        emissive: '#22063c',
+        emissiveIntensity: 0.12,
+      });
+      const budMat = registerChrome({
+        baseColor: '#581c87',
+        metalness: 0.92,
+        roughness: 0.12,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.045,
+        envMapIntensity: 2.28,
+        emissive: '#2b094d',
+        emissiveIntensity: 0.1,
+      });
 
       // Top primary bud capping the continuous main trunk
       const topBudGeo = createOrganicOrbGeometry(0.142, 28, 22, 5.2);
       geometries.push(topBudGeo);
-      const topBud = new THREE.Mesh(topBudGeo, registerMat({ phase: 7.4, iridescence: 1.18, pink: '#FAD0EB' }));
+      const topBud = new THREE.Mesh(topBudGeo, budMat);
       topBud.position.copy(trunkCurve.getPointAt(1));
       group.add(topBud);
 
@@ -1853,7 +2397,6 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
           end: new THREE.Vector3(-0.88, 0.66, 0.08),
           baseR: 0.082,
           budScale: 0.168,
-          phase: 3.2,
         },
         {
           tOrigin: 0.54,
@@ -1861,7 +2404,6 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
           end: new THREE.Vector3(0.86, 0.78, -0.06),
           baseR: 0.072,
           budScale: 0.148,
-          phase: 5.5,
         },
         {
           tOrigin: 0.24,
@@ -1869,7 +2411,6 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
           end: new THREE.Vector3(0.54, -0.26, 0.18),
           baseR: 0.056,
           budScale: 0.118,
-          phase: 6.2,
         },
       ];
 
@@ -1888,16 +2429,15 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
         );
         const budGeo = createOrganicOrbGeometry(b.budScale, 28, 22, 1.5 + idx * 1.9);
         geometries.push(bg, budGeo);
-        const bm = registerMat({ phase: b.phase, iridescence: 1.15, pink: '#FAD0EB' });
-        group.add(new THREE.Mesh(bg, bm));
-        const bud = new THREE.Mesh(budGeo, bm);
+        group.add(new THREE.Mesh(bg, branchMat));
+        const bud = new THREE.Mesh(budGeo, budMat);
         bud.position.copy(b.end);
         group.add(bud);
       });
 
       baseRot = { x: 0.1, y: 0.12, z: -0.04 };
-      spinRate = { x: 0.018, y: 0.09, z: 0.01 };
-      floatAmp = 0.065;
+      spinRate = { x: 0.014, y: 0.07, z: 0.008 };
+      floatAmp = 0.05;
       break;
     }
   }
@@ -1926,6 +2466,9 @@ export function buildPrincipleObject(key: SculptureKey): BuiltPrincipleObject {
     desktopMaxPx,
     desktopScaleBoost,
     lockAxis,
+    planetSpinNode,
+    scrollTiltNode,
+    scrollTiltBase,
     subGroups: subGroups.length > 0 ? subGroups : undefined,
   };
 }
