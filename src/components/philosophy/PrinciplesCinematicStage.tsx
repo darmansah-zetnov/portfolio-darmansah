@@ -1152,7 +1152,7 @@ export const PrinciplesCinematicStage = forwardRef<
                   </div>
                 )}
 
-                <div className="principle-layout-grid principle-viewport mx-auto flex w-full flex-col justify-start overflow-visible px-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[max(1.25rem,env(safe-area-inset-top,0px))] max-[1024px]:md:mx-auto max-[1024px]:md:max-w-2xl max-[1024px]:md:px-10 max-[1024px]:md:pb-[max(2rem,env(safe-area-inset-bottom,0px))] max-[1024px]:md:pt-[max(2.25rem,env(safe-area-inset-top,0px))] min-[1025px]:grid min-[1025px]:h-full min-[1025px]:min-h-0 min-[1025px]:max-w-7xl min-[1025px]:grid-cols-12 min-[1025px]:items-center min-[1025px]:gap-12 min-[1025px]:px-20 min-[1025px]:py-10">
+                <div className="principle-layout-grid principle-viewport mx-auto flex w-full flex-col justify-start overflow-visible px-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[max(1.25rem,env(safe-area-inset-top,0px))] max-[1024px]:md:mx-auto max-[1024px]:md:max-w-2xl max-[1024px]:md:px-10 max-[1024px]:md:pb-[max(2rem,env(safe-area-inset-bottom,0px))] max-[1024px]:md:pt-[max(2.25rem,env(safe-area-inset-top,0px))] min-[1025px]:grid min-[1025px]:h-full min-[1025px]:min-h-0 min-[1025px]:max-w-7xl min-[1025px]:grid-cols-12 min-[1025px]:items-center min-[1025px]:gap-12 min-[1025px]:px-20 min-[1025px]:py-10">
                   {/* Text column: unified 3-part layout on mobile/tablet portrait
                       (Heading -> flexible 3D Visual Stage -> bottom Reflection),
                       clean left editorial column (max-width: 520px) on desktop (> 1024px) */}
@@ -1171,7 +1171,7 @@ export const PrinciplesCinematicStage = forwardRef<
                         }}
                         aria-label={principle.number}
                         style={isSemesta ? { opacity: 0 } : undefined}
-                        className="philosophy-display-numeral whitespace-nowrap text-[clamp(3.5rem,11vw,5.25rem)] leading-[0.92] tracking-[0.02em] text-[#F4F1F8] min-[1025px]:text-[clamp(4.85rem,6.2vw,5.75rem)] min-[1025px]:leading-[0.84]"
+                        className="philosophy-display-numeral whitespace-nowrap text-[clamp(3.25rem,10.5vw,5rem)] font-light leading-[0.92] tracking-[0.02em] text-[#F4F1F8] min-[1025px]:text-[clamp(4.85rem,6.2vw,5.75rem)] min-[1025px]:leading-[0.84]"
                       >
                         {principle.number}
                       </p>
@@ -1182,11 +1182,7 @@ export const PrinciplesCinematicStage = forwardRef<
                             domRefs.current[idx].title = el;
                           }}
                           style={isSemesta ? { opacity: 0 } : undefined}
-                          className={
-                            isSemesta
-                              ? 'philosophy-heading mt-[0.4rem] text-[clamp(1.85rem,6vw,2.75rem)] font-normal leading-[1.08] tracking-tight text-white min-[1025px]:mt-0 min-[1025px]:text-[clamp(2.25rem,3.4vw,3rem)] min-[1025px]:font-light'
-                              : 'philosophy-heading mt-[0.4rem] text-[clamp(1.85rem,6vw,2.75rem)] font-normal leading-[1.08] tracking-[-0.025em] text-[#F4F1F8] min-[1025px]:mt-0 min-[1025px]:text-[clamp(1.75rem,4.6vw,3.1rem)] min-[1025px]:font-light'
-                          }
+                          className="philosophy-heading mt-[0.35rem] text-[clamp(1.8rem,5.8vw,2.65rem)] font-normal leading-[1.08] tracking-[-0.025em] text-[#F4F1F8] min-[1025px]:mt-0 min-[1025px]:text-[clamp(2.25rem,3.4vw,3rem)] min-[1025px]:font-light"
                         >
                           {headingTitle}
                         </h3>
@@ -1219,11 +1215,7 @@ export const PrinciplesCinematicStage = forwardRef<
                           domRefs.current[idx].eyebrow = el;
                         }}
                         style={{ opacity: 0 }}
-                        className={
-                          isSemesta
-                            ? 'mb-2 text-[0.75rem] uppercase tracking-[0.18em] text-zinc-500 min-[1025px]:mb-2.5 min-[1025px]:text-[10px] min-[1025px]:tracking-[0.25em]'
-                            : 'mb-2 text-[0.75rem] font-medium uppercase tracking-[0.18em] text-[#A5A0AD] min-[1025px]:mb-2.5 min-[1025px]:text-[11px]'
-                        }
+                        className="mb-2 text-[0.75rem] font-medium uppercase tracking-[0.18em] text-[#A5A0AD] min-[1025px]:mb-2.5 min-[1025px]:text-[11px] min-[1025px]:tracking-[0.2em]"
                       >
                         {pendingCopy.reflectionLabel}
                       </p>
@@ -1251,14 +1243,17 @@ export const PrinciplesCinematicStage = forwardRef<
                           {fullText}
                         </p>
 
-                        {/* Animated visual lines: natural left-aligned wrapping, zero hyphenation */}
+                        {/* Animated visual lines: full-justified on non-final lines, left-aligned on final line */}
                         <div
                           lang={language}
                           aria-hidden="true"
                           className={`m-0 ${reflectionTypographyClass}`}
                         >
                           {lines.map((line, lineIdx) => {
-                            const lineAlignClass = 'philosophy-body-justify-line';
+                            const isLastLine = lineIdx === lines.length - 1;
+                            const lineAlignClass = isLastLine
+                              ? 'philosophy-body-justify-line-last'
+                              : 'philosophy-body-justify-line';
 
                             return (
                               <span

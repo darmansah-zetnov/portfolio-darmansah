@@ -366,6 +366,8 @@ export interface BuiltRibbonSculpture {
   scrollTiltBase: { x: number; y: number; z: number };
   visualSpan: number;
   verticalSpan: number;
+  depthSpan: number;
+  opticalScale: number;
   mobileWidthFraction: number;
   mobileMaxAspect: number;
   tabletWidthFraction: number;
@@ -373,6 +375,24 @@ export interface BuiltRibbonSculpture {
   desktopMaxPx: number;
   desktopScaleBoost: number;
 }
+
+/**
+ * Restrained one-time optical perceived-size correction factors per sculpture (01–10)
+ * calibrated from measured vertex-projected bounding boxes and silhouette fill ratios.
+ * Preserves aspect ratio, geometry, orientation, and animation scale untouched.
+ */
+const OPTICAL_PERCEIVED_SCALE: Record<PrincipleSculptureKey, number> = {
+  p01: 0.94, // Dense intersecting double orbits (fill 0.58)
+  p02: 1.04, // Horizontal S-wave (aspect 1.89)
+  p03: 1.0,  // Open 270° crescent arc (aspect 0.95)
+  p04: 1.0,  // Ascending helical spiral (aspect 1.06)
+  p05: 1.04, // Wide folded horizontal ribbon (aspect 2.21)
+  p06: 1.0,  // Two mirrored curved ribbons (aspect 0.93)
+  p07: 1.04, // Tall rounded-square loop frame (aspect 0.87)
+  p08: 1.08, // Three thin radial arcs framing open space (fill 0.20)
+  p09: 1.02, // Horizontal loop + resolved line (aspect 1.93)
+  p10: 0.94, // Dense horizontal infinity ribbon (fill 0.61)
+};
 
 /**
  * Constructs one semantic sculpted flat obsidian ribbon sculpture for Principles 01–10.
@@ -849,8 +869,42 @@ export function buildRibbonSculpture(
   pivot.scale.setScalar(normScale);
   pivot.updateMatrixWorld(true);
 
-  // Recompute normalized visible bounding box height for crisp vertical fit guarding
-  const normHeight = Math.max(boxSize.y * normScale, 1.0);
+  // Recompute TRUE front-facing projected silhouette extents (fov=34, camZ=8.4)
+  // after one-time maxDim normalization so portrait & horizontal sculptures
+  // share accurate X/Y visual bounds without distorting aspect ratio.
+  const REF_CAM_Z = 8.4;
+  let minProjX = Infinity;
+  let maxProjX = -Infinity;
+  let minProjY = Infinity;
+  let maxProjY = -Infinity;
+  pivot.traverse((child) => {
+    if (child instanceof THREE.Mesh && child.geometry) {
+      const posAttr = child.geometry.attributes.position;
+      if (posAttr) {
+        for (let i = 0; i < posAttr.count; i++) {
+          _vtx.fromBufferAttribute(posAttr, i).applyMatrix4(child.matrixWorld);
+          const persp = REF_CAM_Z / Math.max(REF_CAM_Z - _vtx.z, 0.5);
+          const px = _vtx.x * persp;
+          const py = _vtx.y * persp;
+          if (px < minProjX) minProjX = px;
+          if (px > maxProjX) maxProjX = px;
+          if (py < minProjY) minProjY = py;
+          if (py > maxProjY) maxProjY = py;
+        }
+      }
+    }
+  });
+
+  const trueVisualWidth =
+    Number.isFinite(minProjX) && maxProjX > minProjX
+      ? maxProjX - minProjX
+      : Math.max(boxSize.x * normScale, 1.0);
+  const trueVisualHeight =
+    Number.isFinite(minProjY) && maxProjY > minProjY
+      ? maxProjY - minProjY
+      : Math.max(boxSize.y * normScale, 1.0);
+  const trueDepth = Math.max(boxSize.z * normScale, 0.5);
+  const opticalScale = OPTICAL_PERCEIVED_SCALE[key] ?? 1.0;
 
   return {
     group,
@@ -861,11 +915,13 @@ export function buildRibbonSculpture(
     floatAmp,
     scrollTiltNode: pivot,
     scrollTiltBase: baseTilt,
-    visualSpan: TARGET_WORLD_SIZE,
-    verticalSpan: normHeight,
-    mobileWidthFraction: 0.58,
+    visualSpan: trueVisualWidth,
+    verticalSpan: trueVisualHeight,
+    depthSpan: trueDepth,
+    opticalScale,
+    mobileWidthFraction: 0.72,
     mobileMaxAspect: 1.0,
-    tabletWidthFraction: 0.52,
+    tabletWidthFraction: 0.62,
     desktopWidthFraction: 0.65,
     desktopMaxPx: 560,
     desktopScaleBoost: 1.0,

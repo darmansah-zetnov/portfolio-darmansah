@@ -850,77 +850,80 @@ export function Philosophy3DScene({
         const targetWorldX = ((centerX / vw) * 2 - 1) * (worldWidth * 0.5);
         const targetWorldY = -((centerY / vh) * 2 - 1) * (worldHeight * 0.5);
 
-        // Strict uniform responsive scaling across devices (all sculptures normalized to maxDim = 2.84):
-        // Mobile (<768px): bounded 230px-300px zone (zero 100dvh jump on address bar hide)
-        // Tablet (768–1024px): bounded 340px-420px zone
-        // Desktop (>1024px): 65% of right 3D stage width inside 560px (62vh)
+        // Unified perceived-size framing driven primarily by viewport/content width
+        // so browser toolbar collapse/expand does NOT visibly inflate or shrink objects.
+        // Each model's visualSpan / verticalSpan are true front-facing projected bounds,
+        // and opticalScale applies the restrained one-time visual-mass correction.
         const minDimPx = Math.min(rectW, rectH);
         const pxToWorld = worldHeight / vh;
         let baseObjectScale: number;
         let fadeScale: number;
         let renderedSpanPx = 300;
         if (obj.mobileWidthFraction && obj.visualSpan) {
+          const opt = obj.opticalScale ?? 1.0;
           if (obj.verticalSpan) {
-            const silhouetteAspect = obj.visualSpan / obj.verticalSpan;
-
-            let targetWorldSpan: number;
+            let canonicalW: number;
+            let canonicalH: number;
             let maxWidthPx: number;
-            let maxHeightPx: number;
+            let safeHeightPx: number;
 
             if (vw < 768) {
-              // Mobile (< 768px): frame proportionally inside the actual measured 3D Visual Stage
-              // with perspective/tilt headroom so objects never collide with Heading or Reflection.
-              targetWorldSpan = worldWidth * 0.66;
-              maxWidthPx = semestaGap ? Math.min(semestaGap.stageWidth, vw - 32) : vw - 32;
-              maxHeightPx = semestaGap
-                ? Math.max(semestaGap.gapHeight * 0.78, 72)
+              // Mobile portrait (< 768px): width-driven canonical box (~72% of content width)
+              // with height ceiling applied only when the stage is genuinely shorter (e.g. 360x640 / 390x660).
+              const contentW = semestaGap ? semestaGap.stageWidth : Math.max(vw - 40, 260);
+              canonicalW = contentW * 0.72 * opt;
+              canonicalH = contentW * 0.72 * opt;
+              maxWidthPx = contentW * 0.82;
+              safeHeightPx = semestaGap
+                ? Math.max(semestaGap.gapHeight * 0.84, 72)
                 : Math.min(vh * 0.36, 300);
             } else if (vw <= 1024 && vw > vh && vh < 600) {
-              // Landscape phone
-              targetWorldSpan = worldWidth * 0.34;
+              // Landscape phone: balanced right-column box
+              const baseSize = Math.min(vw * 0.32, vh * 0.64);
+              canonicalW = baseSize * opt;
+              canonicalH = baseSize * opt;
               maxWidthPx = vw * 0.42;
-              maxHeightPx = Math.min(vh * 0.64, stageH * 0.96);
+              safeHeightPx = Math.min(vh * 0.66, stageH * 0.96);
             } else if (vw <= 1024) {
-              // Tablet (768px - 1024px): frame proportionally inside the measured 3D Visual Stage
-              targetWorldSpan = worldWidth * 0.58;
-              maxWidthPx = semestaGap ? Math.min(semestaGap.stageWidth, vw - 64) : vw - 64;
-              maxHeightPx = semestaGap
-                ? Math.max(semestaGap.gapHeight * 0.78, 120)
+              // Tablet portrait (768px - 1024px): width-driven canonical box (~62% of content width)
+              const contentW = semestaGap ? semestaGap.stageWidth : Math.max(vw - 80, 480);
+              canonicalW = contentW * 0.62 * opt;
+              canonicalH = contentW * 0.62 * opt;
+              maxWidthPx = contentW * 0.74;
+              safeHeightPx = semestaGap
+                ? Math.max(semestaGap.gapHeight * 0.84, 120)
                 : Math.min(vh * 0.44, 420);
             } else {
-              // Desktop (> 1024px): 65% of right 3D stage width inside 560px (62vh) container
+              // Desktop (> 1024px): canonical box inside right 3D stage column (560px / 62vh)
               const desktopZoneH = Math.max(560, vh * 0.62);
-              const stageWorldW = stageW * pxToWorld;
-              targetWorldSpan = stageWorldW * 0.65;
-              maxWidthPx = stageW * 0.96;
-              maxHeightPx = Math.min(desktopZoneH, vh * 0.78);
+              const baseSize = Math.min(stageW * 0.68, desktopZoneH * 0.68);
+              canonicalW = baseSize * opt;
+              canonicalH = baseSize * opt;
+              maxWidthPx = stageW * 0.9;
+              safeHeightPx = Math.min(desktopZoneH, vh * 0.78);
             }
 
-            const availWorldW = Math.min(worldWidth, maxWidthPx * pxToWorld);
-            const availWorldH = Math.min(worldHeight, maxHeightPx * pxToWorld);
-            const heightFitMargin = vw <= 1024 && !(vw > vh && vh < 600) ? 0.9 : 0.94;
-            const fittedWorldSpan = Math.min(
-              targetWorldSpan,
-              availWorldW * 0.94,
-              availWorldH * heightFitMargin * silhouetteAspect
-            );
-            baseObjectScale = fittedWorldSpan / obj.visualSpan;
-            renderedSpanPx = fittedWorldSpan / pxToWorld;
+            const fitW = Math.min(canonicalW, maxWidthPx) / obj.visualSpan;
+            const fitH = Math.min(canonicalH, safeHeightPx) / obj.verticalSpan;
+            const fittedScaleWorld = Math.min(fitW, fitH) * pxToWorld;
+            baseObjectScale = fittedScaleWorld;
+            renderedSpanPx = Math.max(obj.visualSpan, obj.verticalSpan) * fittedScaleWorld / pxToWorld;
             fadeScale = useTimeline ? 1.0 : 0.6 + slot.opacity * 0.4;
           } else {
             const isMobile = vw < 768;
+            const contentW = semestaGap ? semestaGap.stageWidth : vw - (isMobile ? 40 : 80);
             const targetWorldSpan = isMobile
-              ? worldWidth * 0.66
+              ? contentW * 0.72 * opt * pxToWorld
               : vw <= 1024
-                ? worldWidth * 0.58
-                : stageW * pxToWorld * 0.65;
+                ? contentW * 0.62 * opt * pxToWorld
+                : stageW * pxToWorld * 0.65 * opt;
             const maxHeightPx = isMobile
               ? semestaGap
-                ? Math.max(semestaGap.gapHeight * 0.78, 72)
+                ? Math.max(semestaGap.gapHeight * 0.84, 72)
                 : 280
               : vw <= 1024
                 ? semestaGap
-                  ? Math.max(semestaGap.gapHeight * 0.78, 120)
+                  ? Math.max(semestaGap.gapHeight * 0.84, 120)
                   : 380
                 : Math.max(560, vh * 0.62);
             const safeSpan = Math.min(targetWorldSpan, maxHeightPx * pxToWorld * (obj.mobileMaxAspect ?? 1.14));

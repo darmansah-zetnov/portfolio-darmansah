@@ -284,6 +284,10 @@ export interface BuiltPrincipleObject {
   visualSpan?: number;
   /** Optional vertical silhouette span for aspect-accurate camera fitting (screen-Y height) */
   verticalSpan?: number;
+  /** World-space Z depth after normalization for perspective headroom */
+  depthSpan?: number;
+  /** Restrained one-time optical perceived-size correction factor (0.94–1.08) */
+  opticalScale?: number;
   /** Optional tablet visual-stage width target (e.g. 0.81 = 81% of stage width) */
   tabletWidthFraction?: number;
   /** Optional desktop visual-stage width target (e.g. 0.90 = 90% of stage column) */
@@ -1556,6 +1560,8 @@ export function buildPrincipleObject(
       mobileMaxAspect: built.mobileMaxAspect,
       visualSpan: built.visualSpan,
       verticalSpan: built.verticalSpan,
+      depthSpan: built.depthSpan,
+      opticalScale: built.opticalScale,
       tabletWidthFraction: built.tabletWidthFraction,
       desktopWidthFraction: built.desktopWidthFraction,
       desktopMaxPx: built.desktopMaxPx,

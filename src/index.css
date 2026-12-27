@@ -175,27 +175,38 @@
 }
 
 @layer components {
-  /* Natural left-aligned editorial typesetting for /philosophy principle reflections:
-     uniform word spacing, zero hyphenation, zero manual line breaks. */
+  /* Unified full-justified editorial typesetting for /philosophy principle reflections:
+     flush left & right on every non-final line, left-aligned last line, zero hyphenation. */
   .reflection-text,
   .philosophy-body-justify {
-    text-align: left;
+    text-align: justify;
     text-align-last: left;
-    word-spacing: normal;
-    letter-spacing: inherit;
-    word-break: normal;
-    overflow-wrap: normal;
-    text-wrap: normal;
+    text-justify: inter-word;
     -webkit-hyphens: none;
     -ms-hyphens: none;
     hyphens: none;
+    word-break: normal;
+    overflow-wrap: normal;
+    word-spacing: normal;
+    letter-spacing: normal;
   }
 
-  /* Applied per measured line inside the masked L->R reflection reveal */
+  /* Applied per measured non-last line inside the masked L->R reflection reveal */
   .philosophy-body-justify-line {
+    text-align: justify;
+    text-align-last: justify;
+    text-justify: inter-word;
+    word-spacing: normal;
+    letter-spacing: normal;
+    white-space: nowrap;
+  }
+
+  /* Applied strictly to the final measured line so it stays cleanly left-aligned */
+  .philosophy-body-justify-line-last {
     text-align: left;
     text-align-last: left;
     word-spacing: normal;
+    letter-spacing: normal;
     white-space: nowrap;
   }
 
@@ -459,6 +470,41 @@
   height: auto;
   overflow-x: clip;
   box-sizing: border-box;
+}
+
+/* Compact mobile portrait height (e.g. 390x660 toolbar visible / 360x640):
+   gently tighten outer vertical padding and stage margin without shrinking copy
+   or cutting Reflection, so long Indonesian principles (07 Tanggung Jawab) breathe cleanly. */
+@media (max-width: 767px) and (max-height: 700px) {
+  .principle-layout-grid {
+    padding-top: max(1rem, env(safe-area-inset-top, 0px));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  }
+
+  .principle-visual-stage {
+    margin-top: 0.375rem;
+    margin-bottom: 0.375rem;
+  }
+
+  .principle-heading-area .philosophy-display-numeral {
+    font-size: clamp(2.85rem, 9.5vw, 3.6rem);
+    line-height: 0.9;
+  }
+
+  .principle-heading-area .philosophy-heading {
+    margin-top: 0.25rem;
+    font-size: clamp(1.65rem, 5.2vw, 2rem);
+    line-height: 1.06;
+  }
+
+  .principle-heading-area .philosophy-subtitle {
+    font-size: clamp(1.08rem, 3.6vw, 1.3rem);
+    line-height: 1.22;
+  }
+
+  .principle-reflection-block .mb-2 {
+    margin-bottom: 0.35rem;
+  }
 }
 
 /* Landscape phones (e.g. 844x390): switch to balanced side-by-side 2-column layout

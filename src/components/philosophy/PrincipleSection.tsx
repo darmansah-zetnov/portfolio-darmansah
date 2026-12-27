@@ -73,12 +73,12 @@ export function PrincipleSection({
       className="principle-page-section relative z-10 flex scroll-mt-0 flex-col"
     >
       {/* Shared horizontal header row: tall thin Arabic principle numeral on the left, hamburger slot on the right */}
-      <SectionHeaderRow topPadding={isSemesta ? 'pt-5 sm:pt-6' : 'pt-4 sm:pt-6'}>
+      <SectionHeaderRow topPadding="pt-4 sm:pt-6">
         <p
           aria-label={number}
           data-editorial-reveal=""
           style={{ '--reveal-delay': '0ms' } as React.CSSProperties}
-          className={`philosophy-display-numeral whitespace-nowrap text-[clamp(3.5rem,11vw,5.25rem)] leading-[0.92] tracking-[0.02em] transition-colors duration-300 min-[1025px]:text-[clamp(4.85rem,6.2vw,5.75rem)] min-[1025px]:leading-[0.84] ${
+          className={`philosophy-display-numeral whitespace-nowrap text-[clamp(3.25rem,10.5vw,5rem)] font-light leading-[0.92] tracking-[0.02em] transition-colors duration-300 min-[1025px]:text-[clamp(4.85rem,6.2vw,5.75rem)] min-[1025px]:leading-[0.84] ${
             isActive ? 'text-[#F4F1F8]' : 'text-[#F4F1F8]/84'
           }`}
         >
@@ -87,7 +87,7 @@ export function PrincipleSection({
       </SectionHeaderRow>
 
       {/* Body area pulls title closer to the display numeral on mobile/tablet and centers cleanly on desktop */}
-      <div className="mx-auto flex h-auto w-full flex-1 flex-col justify-start overflow-visible px-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[max(1.25rem,env(safe-area-inset-top,0px))] max-[1024px]:md:max-w-2xl max-[1024px]:md:px-10 max-[1024px]:md:pb-[max(2rem,env(safe-area-inset-bottom,0px))] max-[1024px]:md:pt-[max(2.25rem,env(safe-area-inset-top,0px))] min-[1025px]:max-w-7xl min-[1025px]:justify-center min-[1025px]:px-20 min-[1025px]:py-8">
+      <div className="principle-layout-grid mx-auto flex h-auto w-full flex-1 flex-col justify-start overflow-visible px-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[max(1.25rem,env(safe-area-inset-top,0px))] max-[1024px]:md:max-w-2xl max-[1024px]:md:px-10 max-[1024px]:md:pb-[max(2rem,env(safe-area-inset-bottom,0px))] max-[1024px]:md:pt-[max(2.25rem,env(safe-area-inset-top,0px))] min-[1025px]:max-w-7xl min-[1025px]:justify-center min-[1025px]:px-20 min-[1025px]:py-8">
         {/* Mobile & Tablet Portrait: unified 3-part stack (Heading -> flexible 3D Visual Stage -> Reflection),
             Desktop (> 1024px): clean alternating 2-column editorial layout */}
         <div className="flex flex-1 flex-col justify-start overflow-visible min-[1025px]:grid min-[1025px]:flex-none min-[1025px]:grid-cols-12 min-[1025px]:items-center min-[1025px]:gap-12">
@@ -110,15 +110,11 @@ export function PrincipleSection({
 
           {/* Column: Indonesian Title -> Bright Lavender Italic Subtitle + Reflection + Controls */}
           <div className="contents min-[1025px]:order-1 min-[1025px]:col-span-6 min-[1025px]:block min-[1025px]:max-w-[520px]">
-            <div data-heading-area="" className="order-1 flex-none space-y-1 md:space-y-1.5">
+            <div data-heading-area="" className="principle-heading-area order-1 flex-none space-y-1 md:space-y-1.5">
               <h3
                 data-editorial-reveal=""
                 style={{ '--reveal-delay': '80ms' } as React.CSSProperties}
-                className={
-                  isSemesta
-                    ? 'philosophy-heading mt-[0.4rem] text-[clamp(1.85rem,6vw,2.75rem)] font-normal leading-[1.08] tracking-tight text-white min-[1025px]:mt-0 min-[1025px]:text-4xl min-[1025px]:font-light'
-                    : 'philosophy-heading mt-[0.4rem] text-[clamp(1.85rem,6vw,2.75rem)] font-normal leading-[1.08] tracking-[-0.025em] text-[#F4F1F8] min-[1025px]:mt-0 min-[1025px]:text-[clamp(2rem,4.6vw,3.1rem)] min-[1025px]:font-light'
-                }
+                className="philosophy-heading mt-[0.35rem] text-[clamp(1.8rem,5.8vw,2.65rem)] font-normal leading-[1.08] tracking-[-0.025em] text-[#F4F1F8] min-[1025px]:mt-0 min-[1025px]:text-[clamp(2.25rem,3.4vw,3rem)] min-[1025px]:font-light"
               >
                 {headingTitle}
               </h3>
@@ -137,11 +133,11 @@ export function PrincipleSection({
               data-reflection-block=""
               data-editorial-reveal=""
               style={{ '--reveal-delay': '220ms' } as React.CSSProperties}
-              className="order-3 flex-none overflow-visible min-[1025px]:mt-8"
+              className="principle-reflection-block order-3 flex-none overflow-visible min-[1025px]:mt-8"
             >
               <div className="overflow-visible">
                 {!isSemesta && (
-                  <p className="mb-2 text-[0.75rem] font-medium uppercase tracking-[0.18em] text-[#A5A0AD] min-[1025px]:mb-3 min-[1025px]:text-[11px]">
+                  <p className="mb-2 text-[0.75rem] font-medium uppercase tracking-[0.18em] text-[#A5A0AD] min-[1025px]:mb-2.5 min-[1025px]:text-[11px] min-[1025px]:tracking-[0.2em]">
                     {pendingCopy.reflectionLabel}
                   </p>
                 )}

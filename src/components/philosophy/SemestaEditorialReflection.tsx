@@ -75,9 +75,9 @@ export function SemestaEditorialReflection({
   return (
     <div
       data-expanded={isExpanded ? 'true' : 'false'}
-      className="w-full max-w-none md:max-w-2xl min-[1025px]:max-w-[52ch]"
+      className="w-full max-w-none max-[1024px]:md:max-w-2xl min-[1025px]:max-w-[52ch]"
     >
-      <p className="mb-2 text-[0.75rem] uppercase tracking-[0.18em] text-zinc-500 min-[1025px]:mb-3 min-[1025px]:text-[10px] min-[1025px]:tracking-[0.25em]">
+      <p className="mb-2 text-[0.75rem] font-medium uppercase tracking-[0.18em] text-[#A5A0AD] min-[1025px]:mb-2.5 min-[1025px]:text-[11px] min-[1025px]:tracking-[0.2em]">
         {reflectionLabel}
       </p>
 
