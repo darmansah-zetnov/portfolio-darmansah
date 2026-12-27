@@ -75,16 +75,16 @@ export function SemestaEditorialReflection({
   return (
     <div
       data-expanded={isExpanded ? 'true' : 'false'}
-      className="w-full max-w-none md:max-w-[640px] min-[1025px]:max-w-[52ch]"
+      className="w-full max-w-none md:max-w-2xl min-[1025px]:max-w-[52ch]"
     >
-      <p className="mb-[0.65rem] text-[0.75rem] uppercase tracking-[0.18em] text-zinc-500 min-[1025px]:mb-3 min-[1025px]:text-[10px] min-[1025px]:tracking-[0.25em]">
+      <p className="mb-2 text-[0.75rem] uppercase tracking-[0.18em] text-zinc-500 min-[1025px]:mb-3 min-[1025px]:text-[10px] min-[1025px]:tracking-[0.25em]">
         {reflectionLabel}
       </p>
 
       <div
         key={`semesta-body-${language}`}
-        lang={language}
-        className="philosophy-body-justify text-[1rem] font-light leading-[1.72] text-[#D4D4D8] md:text-[1.125rem] md:leading-[1.75] md:text-[#D4D4D8] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]"
+        lang="en"
+        className="philosophy-body-justify text-[clamp(0.875rem,0.82rem+0.25vw,1rem)] font-light leading-[1.65] text-[#D4D4D8] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]"
       >
         <p className="m-0">
           <span>{excerptParagraph}</span>

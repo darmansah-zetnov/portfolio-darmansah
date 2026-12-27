@@ -128,16 +128,10 @@
   font-family: var(--font-instrument-serif);
   font-style: italic;
   font-weight: 400;
-  font-size: 1.375rem;
+  font-size: clamp(1.35rem, 4.5vw, 1.85rem);
   line-height: 1.28;
   letter-spacing: 0.01em;
   color: #c084fc;
-}
-
-@media (min-width: 768px) and (max-width: 1024px) {
-  .philosophy-subtitle {
-    font-size: 1.75rem;
-  }
 }
 
 @media (min-width: 1025px) {
@@ -181,21 +175,21 @@
 }
 
 @layer components {
-  /* Editorial book-grade typesetting strictly for /philosophy body-text paragraphs.
-     Consistent full inter-word justification across mobile, tablet, and desktop. */
+  /* Authoritative justified editorial typesetting for /philosophy principle reflections
+     paired with automatic hyphenation to eliminate stretched word-spacing rivers. */
   .reflection-text,
   .philosophy-body-justify {
     text-align: justify;
-    text-align-last: auto;
+    text-align-last: left;
     text-justify: inter-word;
     word-spacing: normal;
     word-break: normal;
-    overflow-wrap: normal;
+    overflow-wrap: break-word;
     letter-spacing: inherit;
     text-wrap: normal;
-    -webkit-hyphens: none;
-    -ms-hyphens: none;
-    hyphens: none;
+    -webkit-hyphens: auto;
+    -ms-hyphens: auto;
+    hyphens: auto;
   }
 
   /* Applied per non-final measured line inside the masked L->R reflection reveal */
