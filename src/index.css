@@ -128,7 +128,7 @@
   font-family: var(--font-instrument-serif);
   font-style: italic;
   font-weight: 400;
-  font-size: clamp(1.35rem, 4.5vw, 1.85rem);
+  font-size: clamp(1.2rem, 4vw, 1.75rem);
   line-height: 1.28;
   letter-spacing: 0.01em;
   color: #c084fc;
@@ -454,11 +454,13 @@
   color: var(--philo-body-2-color);
 }
 
-/* Digital-book principle page sizing with dynamic mobile viewport and safe-area insets */
+/* Digital-book principle page sizing using stable small viewport height (100svh)
+   so dynamic mobile browser address bars never trigger layout shift or bottom clipping */
 .principle-page-section {
   min-height: 100vh;
   min-height: 100svh;
-  min-height: 100dvh;
+  height: auto;
+  overflow: visible;
 }
 
 /* Continuous 4-stage Electric Obsidian hero storytelling flow */

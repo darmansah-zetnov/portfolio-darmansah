@@ -78,7 +78,7 @@ export function PrincipleSection({
           aria-label={number}
           data-editorial-reveal=""
           style={{ '--reveal-delay': '0ms' } as React.CSSProperties}
-          className={`philosophy-display-numeral whitespace-nowrap text-[clamp(4.25rem,13vw,6rem)] leading-[0.92] tracking-[0.02em] transition-colors duration-300 min-[1025px]:text-[clamp(4.85rem,6.2vw,5.75rem)] min-[1025px]:leading-[0.84] ${
+          className={`philosophy-display-numeral whitespace-nowrap text-[clamp(3.5rem,11vw,5.25rem)] leading-[0.92] tracking-[0.02em] transition-colors duration-300 min-[1025px]:text-[clamp(4.85rem,6.2vw,5.75rem)] min-[1025px]:leading-[0.84] ${
             isActive ? 'text-[#F4F1F8]' : 'text-[#F4F1F8]/84'
           }`}
         >
@@ -87,17 +87,16 @@ export function PrincipleSection({
       </SectionHeaderRow>
 
       {/* Body area pulls title closer to the display numeral on mobile/tablet and centers cleanly on desktop */}
-      <div className="mx-auto flex min-h-[calc(100dvh-8rem)] w-full flex-1 flex-col justify-between px-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-6 md:max-w-2xl md:px-10 md:pb-8 md:pt-10 min-[1025px]:min-h-0 min-[1025px]:max-w-7xl min-[1025px]:justify-center min-[1025px]:px-20 min-[1025px]:py-8">
-        {/* Mobile & Tablet Portrait: single-column bottom-anchored reading order
-            (Title -> Subtitle -> centered 3D Object -> bottom Reflection),
+      <div className="mx-auto flex h-auto w-full flex-1 flex-col justify-start overflow-visible px-6 pb-[max(1.75rem,env(safe-area-inset-bottom,0px))] pt-[1.75rem] md:max-w-2xl md:px-10 md:py-12 min-[1025px]:max-w-7xl min-[1025px]:justify-center min-[1025px]:px-20 min-[1025px]:py-8">
+        {/* Mobile & Tablet Portrait: stable flex-start stack with bounded 3D zone,
             Desktop (> 1024px): clean alternating 2-column editorial layout */}
-        <div className="flex flex-1 flex-col justify-between gap-4 min-[1025px]:grid min-[1025px]:flex-none min-[1025px]:grid-cols-12 min-[1025px]:items-center min-[1025px]:gap-12">
+        <div className="flex flex-1 flex-col justify-start overflow-visible min-[1025px]:grid min-[1025px]:flex-none min-[1025px]:grid-cols-12 min-[1025px]:items-center min-[1025px]:gap-12">
           {/* Column: Living 3D Sculpture slot (seamless OLED black, zero frame, zero container) */}
-          <div className="order-2 my-auto flex justify-center min-[1025px]:order-2 min-[1025px]:col-span-6 min-[1025px]:my-0">
+          <div className="order-2 my-3 flex w-full flex-auto items-center justify-center min-h-[230px] max-h-[300px] md:min-h-[340px] md:max-h-[420px] min-[1025px]:order-2 min-[1025px]:col-span-6 min-[1025px]:my-0 min-[1025px]:min-h-0 min-[1025px]:max-h-none">
             <div
               ref={(el) => registerAnchor(principle.sculptureKey, el)}
               data-sculpture-anchor={principle.sculptureKey}
-              className="relative h-[270px] max-h-[33dvh] w-full max-w-[300px] md:h-[380px] md:max-h-[38dvh] md:max-w-[440px] min-[1025px]:h-[62vh] min-[1025px]:min-h-[560px] min-[1025px]:max-h-none min-[1025px]:w-full min-[1025px]:max-w-[580px]"
+              className="relative h-full max-h-[300px] min-h-[230px] w-full max-w-[300px] md:max-h-[420px] md:min-h-[340px] md:max-w-[440px] min-[1025px]:h-[62vh] min-[1025px]:min-h-[560px] min-[1025px]:max-h-none min-[1025px]:w-full min-[1025px]:max-w-[580px]"
               aria-hidden="true"
             >
               {webglFallback && (
@@ -114,8 +113,8 @@ export function PrincipleSection({
                 style={{ '--reveal-delay': '80ms' } as React.CSSProperties}
                 className={
                   isSemesta
-                    ? 'philosophy-heading mt-[0.4rem] text-[clamp(2.1rem,6.8vw,3rem)] font-normal leading-[1.08] tracking-tight text-white min-[1025px]:mt-0 min-[1025px]:text-4xl min-[1025px]:font-light'
-                    : 'philosophy-heading mt-[0.4rem] text-[clamp(2.1rem,6.8vw,3rem)] font-normal leading-[1.08] tracking-[-0.025em] text-[#F4F1F8] min-[1025px]:mt-0 min-[1025px]:text-[clamp(2rem,4.6vw,3.1rem)] min-[1025px]:font-light'
+                    ? 'philosophy-heading mt-[0.4rem] text-[clamp(1.85rem,6vw,2.75rem)] font-normal leading-[1.08] tracking-tight text-white min-[1025px]:mt-0 min-[1025px]:text-4xl min-[1025px]:font-light'
+                    : 'philosophy-heading mt-[0.4rem] text-[clamp(1.85rem,6vw,2.75rem)] font-normal leading-[1.08] tracking-[-0.025em] text-[#F4F1F8] min-[1025px]:mt-0 min-[1025px]:text-[clamp(2rem,4.6vw,3.1rem)] min-[1025px]:font-light'
                 }
               >
                 {headingTitle}
@@ -130,13 +129,13 @@ export function PrincipleSection({
               </p>
             </div>
 
-            {/* Reflection block: Order 3 anchored flush at bottom on mobile/tablet portrait */}
+            {/* Reflection block: Order 3 directly below bounded 3D zone on mobile/tablet */}
             <div
               data-editorial-reveal=""
               style={{ '--reveal-delay': '220ms' } as React.CSSProperties}
-              className="order-3 mt-auto min-[1025px]:mt-8"
+              className="order-3 overflow-visible min-[1025px]:mt-8"
             >
-              <div>
+              <div className="overflow-visible">
                 {!isSemesta && (
                   <p className="mb-2 text-[0.75rem] font-medium uppercase tracking-[0.18em] text-[#A5A0AD] min-[1025px]:mb-3 min-[1025px]:text-[11px]">
                     {pendingCopy.reflectionLabel}
@@ -154,7 +153,7 @@ export function PrincipleSection({
                     <p
                       key={`${principle.id}-${language}`}
                       lang={language}
-                      className="philosophy-body-justify max-w-none text-[clamp(0.8125rem,0.78rem+0.22vw,0.95rem)] font-light leading-[1.52] text-[#D4D4D8] min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]"
+                      className="philosophy-body-justify max-w-none overflow-visible text-[clamp(0.84rem,0.8rem+0.2vw,0.98rem)] font-light leading-[1.54] text-[#D4D4D8] min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]"
                     >
                       {paragraphs.join(' ')}
                     </p>
@@ -162,7 +161,7 @@ export function PrincipleSection({
                 ) : (
                   <p
                     lang={language}
-                    className="philosophy-body-justify max-w-none text-[clamp(0.8125rem,0.78rem+0.22vw,0.95rem)] font-light leading-[1.52] text-[#D4D4D8]/80 min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]/80"
+                    className="philosophy-body-justify max-w-none overflow-visible text-[clamp(0.84rem,0.8rem+0.2vw,0.98rem)] font-light leading-[1.54] text-[#D4D4D8]/80 min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]/80"
                   >
                     {pendingCopy.reflectionPending}
                   </p>

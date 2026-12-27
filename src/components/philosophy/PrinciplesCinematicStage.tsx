@@ -1081,7 +1081,7 @@ export const PrinciplesCinematicStage = forwardRef<
         <div
           ref={stageRef}
           data-testid="principles-cinematic-stage"
-          className="relative h-[100svh] w-full overflow-hidden bg-transparent [height:100dvh]"
+          className="relative h-[100svh] min-h-[100svh] w-full overflow-hidden bg-transparent"
         >
           {/* Single persistent WebGL scene kept mounted for continuous 60 FPS scrolling */}
           <Suspense fallback={null}>
@@ -1110,7 +1110,7 @@ export const PrinciplesCinematicStage = forwardRef<
             const headingSubtitle = principle.subtitleEn ?? pendingCopy.subtitlePending;
 
             const reflectionTypographyClass =
-              'reflection-text max-w-none text-[clamp(0.8125rem,0.78rem+0.22vw,0.95rem)] font-light leading-[1.52] text-[#D4D4D8] min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]';
+              'reflection-text max-w-none overflow-visible text-[clamp(0.84rem,0.8rem+0.2vw,0.98rem)] font-light leading-[1.54] text-[#D4D4D8] min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]';
 
             return (
               <article
@@ -1125,7 +1125,7 @@ export const PrinciplesCinematicStage = forwardRef<
                   opacity: 0,
                   pointerEvents: 'none',
                 }}
-                className="absolute inset-0 z-10 flex h-full min-h-[100dvh] w-full flex-col justify-between bg-transparent"
+                className="absolute inset-0 z-10 flex h-auto min-h-[100svh] w-full flex-col justify-start overflow-visible bg-transparent"
               >
                 {/* WebGL-unavailable SVG fallback anchored proportionally per principle */}
                 {webglFallback && (
@@ -1134,16 +1134,17 @@ export const PrinciplesCinematicStage = forwardRef<
                       domRefs.current[idx].fallback = el;
                     }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-1/2 top-[43%] h-[270px] max-h-[33dvh] w-[270px] max-w-[82vw] -translate-x-1/2 -translate-y-1/2 md:h-[380px] md:max-h-[38dvh] md:w-[380px] min-[1025px]:left-[72%] min-[1025px]:top-1/2 min-[1025px]:h-[62vh] min-[1025px]:min-h-[560px] min-[1025px]:max-h-none min-[1025px]:w-[540px] min-[1025px]:max-w-[44vw]"
+                    className="pointer-events-none absolute left-1/2 top-[42%] h-[270px] max-h-[300px] min-h-[230px] w-[270px] max-w-[82vw] -translate-x-1/2 -translate-y-1/2 md:h-[380px] md:max-h-[420px] md:min-h-[340px] md:w-[380px] min-[1025px]:left-[72%] min-[1025px]:top-1/2 min-[1025px]:h-[62vh] min-[1025px]:min-h-[560px] min-[1025px]:max-h-none min-[1025px]:w-[540px] min-[1025px]:max-w-[44vw]"
                   >
                     <SculptureFallbackSvg index={idx} accentHex={principle.accentHex} />
                   </div>
                 )}
 
-                <div className="mx-auto flex h-full min-h-[100dvh] w-full flex-col justify-between px-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-6 md:mx-auto md:max-w-2xl md:px-10 md:pb-8 md:pt-10 min-[1025px]:grid min-[1025px]:min-h-0 min-[1025px]:max-w-7xl min-[1025px]:grid-cols-12 min-[1025px]:items-center min-[1025px]:gap-12 min-[1025px]:px-20 min-[1025px]:py-10">
-                  {/* Text column: full vertical flex on mobile/tablet portrait (header top, reflection bottom),
+                <div className="mx-auto flex h-auto min-h-[100svh] w-full flex-col justify-start overflow-visible px-6 pb-[max(1.75rem,env(safe-area-inset-bottom,0px))] pt-[1.75rem] md:mx-auto md:max-w-2xl md:px-10 md:py-12 min-[1025px]:grid min-[1025px]:h-full min-[1025px]:min-h-0 min-[1025px]:max-w-7xl min-[1025px]:grid-cols-12 min-[1025px]:items-center min-[1025px]:gap-12 min-[1025px]:px-20 min-[1025px]:py-10">
+                  {/* Text column: stable flex-start vertical stack on mobile/tablet portrait
+                      with bounded 3D spacer between header and reflection,
                       clean left editorial column (max-width: 520px) on desktop (> 1024px) */}
-                  <div className="flex h-full flex-col justify-between min-[1025px]:col-span-6 min-[1025px]:col-start-1 min-[1025px]:h-auto min-[1025px]:max-w-[520px] min-[1025px]:justify-center">
+                  <div className="flex flex-1 flex-col justify-start overflow-visible min-[1025px]:col-span-6 min-[1025px]:col-start-1 min-[1025px]:h-auto min-[1025px]:max-w-[520px] min-[1025px]:justify-center">
                     {/* Phase A: Display Numeral + Indonesian Title + Bright Lavender Italic Subtitle */}
                     <div
                       ref={(el) => {
@@ -1157,7 +1158,7 @@ export const PrinciplesCinematicStage = forwardRef<
                         }}
                         aria-label={principle.number}
                         style={isSemesta ? { opacity: 0 } : undefined}
-                        className="philosophy-display-numeral whitespace-nowrap text-[clamp(4.25rem,13vw,6rem)] leading-[0.92] tracking-[0.02em] text-[#F4F1F8] min-[1025px]:text-[clamp(4.85rem,6.2vw,5.75rem)] min-[1025px]:leading-[0.84]"
+                        className="philosophy-display-numeral whitespace-nowrap text-[clamp(3.5rem,11vw,5.25rem)] leading-[0.92] tracking-[0.02em] text-[#F4F1F8] min-[1025px]:text-[clamp(4.85rem,6.2vw,5.75rem)] min-[1025px]:leading-[0.84]"
                       >
                         {principle.number}
                       </p>
@@ -1170,8 +1171,8 @@ export const PrinciplesCinematicStage = forwardRef<
                           style={isSemesta ? { opacity: 0 } : undefined}
                           className={
                             isSemesta
-                              ? 'philosophy-heading mt-[0.4rem] text-[clamp(2.1rem,6.8vw,3rem)] font-normal leading-[1.08] tracking-tight text-white min-[1025px]:mt-0 min-[1025px]:text-[clamp(2.25rem,3.4vw,3rem)] min-[1025px]:font-light'
-                              : 'philosophy-heading mt-[0.4rem] text-[clamp(2.1rem,6.8vw,3rem)] font-normal leading-[1.08] tracking-[-0.025em] text-[#F4F1F8] min-[1025px]:mt-0 min-[1025px]:text-[clamp(1.75rem,4.6vw,3.1rem)] min-[1025px]:font-light'
+                              ? 'philosophy-heading mt-[0.4rem] text-[clamp(1.85rem,6vw,2.75rem)] font-normal leading-[1.08] tracking-tight text-white min-[1025px]:mt-0 min-[1025px]:text-[clamp(2.25rem,3.4vw,3rem)] min-[1025px]:font-light'
+                              : 'philosophy-heading mt-[0.4rem] text-[clamp(1.85rem,6vw,2.75rem)] font-normal leading-[1.08] tracking-[-0.025em] text-[#F4F1F8] min-[1025px]:mt-0 min-[1025px]:text-[clamp(1.75rem,4.6vw,3.1rem)] min-[1025px]:font-light'
                           }
                         >
                           {headingTitle}
@@ -1189,8 +1190,14 @@ export const PrinciplesCinematicStage = forwardRef<
                       </div>
                     </div>
 
+                    {/* Bounded flexible 3D stage zone on mobile & tablet (never expands wildly when browser bars hide) */}
+                    <div
+                      aria-hidden="true"
+                      className="my-3 min-h-[230px] max-h-[300px] w-full flex-auto md:min-h-[340px] md:max-h-[420px] min-[1025px]:hidden"
+                    />
+
                     {/* Phase B: Eyebrow + Complete Approved Reflection with Continuous L→R Blur-to-Sharp Wipe */}
-                    <div className="mt-auto min-[1025px]:mt-8">
+                    <div className="overflow-visible min-[1025px]:mt-8">
                       <p
                         ref={(el) => {
                           domRefs.current[idx].eyebrow = el;
@@ -1209,7 +1216,7 @@ export const PrinciplesCinematicStage = forwardRef<
                         ref={(el) => {
                           domRefs.current[idx].reflectionWrap = el;
                         }}
-                        className="relative"
+                        className="relative overflow-visible"
                       >
                         {/* Screen-reader canonical paragraph read once */}
                         <p lang={language} className="sr-only">
