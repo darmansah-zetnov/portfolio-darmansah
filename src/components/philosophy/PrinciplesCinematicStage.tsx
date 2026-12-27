@@ -39,6 +39,9 @@ const LazyPhilosophy3DScene = lazy(() =>
 );
 
 gsap.registerPlugin(ScrollTrigger);
+if (typeof window !== 'undefined') {
+  ScrollTrigger.config({ ignoreMobileResize: true });
+}
 
 export interface PrinciplesCinematicStageHandle {
   scrollToPrinciple: (principleId: string, instant?: boolean) => boolean;
@@ -759,28 +762,37 @@ export const PrinciplesCinematicStage = forwardRef<
     if (!stageEl) return;
 
     let rafId = 0;
-    const scheduleMeasure = () => {
+    let lastObservedWidth = Math.round(stageEl.clientWidth);
+
+    const scheduleMeasure = (forceRefresh = false) => {
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
+        const nextWidth = Math.round(stageEl.clientWidth);
+        const widthChanged = Math.abs(nextWidth - lastObservedWidth) > 1;
+        if (!forceRefresh && !widthChanged) {
+          return;
+        }
+        lastObservedWidth = nextWidth;
         remeasureAllLines();
         ScrollTrigger.refresh();
       });
     };
 
-    const ro = new ResizeObserver(() => scheduleMeasure());
+    const ro = new ResizeObserver(() => scheduleMeasure(false));
     ro.observe(stageEl);
 
     let active = true;
     document.fonts?.ready.then(() => {
-      if (active) scheduleMeasure();
+      if (active) scheduleMeasure(true);
     });
 
-    window.addEventListener('orientationchange', scheduleMeasure);
+    const onOrientationChange = () => scheduleMeasure(true);
+    window.addEventListener('orientationchange', onOrientationChange);
     return () => {
       active = false;
       cancelAnimationFrame(rafId);
       ro.disconnect();
-      window.removeEventListener('orientationchange', scheduleMeasure);
+      window.removeEventListener('orientationchange', onOrientationChange);
     };
   }, [reducedMotion, remeasureAllLines]);
 
@@ -1081,7 +1093,7 @@ export const PrinciplesCinematicStage = forwardRef<
         <div
           ref={stageRef}
           data-testid="principles-cinematic-stage"
-          className="relative h-[100svh] min-h-[100svh] w-full overflow-hidden bg-transparent"
+          className="principle-viewport relative w-full overflow-x-clip bg-transparent"
         >
           {/* Single persistent WebGL scene kept mounted for continuous 60 FPS scrolling */}
           <Suspense fallback={null}>
@@ -1125,7 +1137,7 @@ export const PrinciplesCinematicStage = forwardRef<
                   opacity: 0,
                   pointerEvents: 'none',
                 }}
-                className="absolute inset-0 z-10 flex h-auto min-h-[100svh] w-full flex-col justify-start overflow-visible bg-transparent"
+                className="principle-viewport absolute inset-0 z-10 flex w-full flex-col justify-start overflow-x-clip bg-transparent"
               >
                 {/* WebGL-unavailable SVG fallback anchored proportionally per principle */}
                 {webglFallback && (
@@ -1134,23 +1146,24 @@ export const PrinciplesCinematicStage = forwardRef<
                       domRefs.current[idx].fallback = el;
                     }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-1/2 top-[42%] h-[270px] max-h-[300px] min-h-[230px] w-[270px] max-w-[82vw] -translate-x-1/2 -translate-y-1/2 md:h-[380px] md:max-h-[420px] md:min-h-[340px] md:w-[380px] min-[1025px]:left-[72%] min-[1025px]:top-1/2 min-[1025px]:h-[62vh] min-[1025px]:min-h-[560px] min-[1025px]:max-h-none min-[1025px]:w-[540px] min-[1025px]:max-w-[44vw]"
+                    className="pointer-events-none absolute left-1/2 top-[42%] h-[270px] max-h-[300px] min-h-[210px] w-[270px] max-w-[82vw] -translate-x-1/2 -translate-y-1/2 md:h-[380px] md:max-h-[420px] md:min-h-[280px] md:w-[380px] min-[1025px]:left-[72%] min-[1025px]:top-1/2 min-[1025px]:h-[62vh] min-[1025px]:min-h-[560px] min-[1025px]:max-h-none min-[1025px]:w-[540px] min-[1025px]:max-w-[44vw]"
                   >
                     <SculptureFallbackSvg index={idx} accentHex={principle.accentHex} />
                   </div>
                 )}
 
-                <div className="mx-auto flex h-auto min-h-[100svh] w-full flex-col justify-start overflow-visible px-6 pb-[max(1.75rem,env(safe-area-inset-bottom,0px))] pt-[1.75rem] md:mx-auto md:max-w-2xl md:px-10 md:py-12 min-[1025px]:grid min-[1025px]:h-full min-[1025px]:min-h-0 min-[1025px]:max-w-7xl min-[1025px]:grid-cols-12 min-[1025px]:items-center min-[1025px]:gap-12 min-[1025px]:px-20 min-[1025px]:py-10">
-                  {/* Text column: stable flex-start vertical stack on mobile/tablet portrait
-                      with bounded 3D spacer between header and reflection,
+                <div className="principle-layout-grid principle-viewport mx-auto flex w-full flex-col justify-start overflow-visible px-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[max(1.25rem,env(safe-area-inset-top,0px))] max-[1024px]:md:mx-auto max-[1024px]:md:max-w-2xl max-[1024px]:md:px-10 max-[1024px]:md:pb-[max(2rem,env(safe-area-inset-bottom,0px))] max-[1024px]:md:pt-[max(2.25rem,env(safe-area-inset-top,0px))] min-[1025px]:grid min-[1025px]:h-full min-[1025px]:min-h-0 min-[1025px]:max-w-7xl min-[1025px]:grid-cols-12 min-[1025px]:items-center min-[1025px]:gap-12 min-[1025px]:px-20 min-[1025px]:py-10">
+                  {/* Text column: unified 3-part layout on mobile/tablet portrait
+                      (Heading -> flexible 3D Visual Stage -> bottom Reflection),
                       clean left editorial column (max-width: 520px) on desktop (> 1024px) */}
-                  <div className="flex flex-1 flex-col justify-start overflow-visible min-[1025px]:col-span-6 min-[1025px]:col-start-1 min-[1025px]:h-auto min-[1025px]:max-w-[520px] min-[1025px]:justify-center">
-                    {/* Phase A: Display Numeral + Indonesian Title + Bright Lavender Italic Subtitle */}
+                  <div className="principle-text-col flex flex-1 flex-col justify-start overflow-visible min-[1025px]:col-span-6 min-[1025px]:col-start-1 min-[1025px]:h-auto min-[1025px]:max-w-[520px] min-[1025px]:justify-center">
+                    {/* Part 1: Heading Area (Numeral + Indonesian title + English tagline) */}
                     <div
                       ref={(el) => {
                         domRefs.current[idx].header = el;
                       }}
-                      className="space-y-0 md:space-y-1 min-[1025px]:space-y-5"
+                      data-heading-area=""
+                      className="principle-heading-area flex-none space-y-0 md:space-y-1 min-[1025px]:space-y-5"
                     >
                       <p
                         ref={(el) => {
@@ -1190,14 +1203,17 @@ export const PrinciplesCinematicStage = forwardRef<
                       </div>
                     </div>
 
-                    {/* Bounded flexible 3D stage zone on mobile & tablet (never expands wildly when browser bars hide) */}
+                    {/* Part 2: Flexible 3D Visual Stage (absorbs extra vertical space when
+                        Reflection is short or mobile toolbar hides, shrinks cleanly to min-height
+                        when Reflection is long so Reflection stays anchored consistently at bottom) */}
                     <div
+                      data-visual-stage=""
                       aria-hidden="true"
-                      className="my-3 min-h-[230px] max-h-[300px] w-full flex-auto md:min-h-[340px] md:max-h-[420px] min-[1025px]:hidden"
+                      className="principle-visual-stage my-2 min-h-[100px] w-full flex-1 md:my-4 md:min-h-[180px] min-[1025px]:hidden"
                     />
 
-                    {/* Phase B: Eyebrow + Complete Approved Reflection with Continuous L→R Blur-to-Sharp Wipe */}
-                    <div className="overflow-visible min-[1025px]:mt-8">
+                    {/* Part 3: Reflection Area (flex-none, always sits naturally after 3D Visual Stage) */}
+                    <div data-reflection-block="" className="principle-reflection-block flex-none overflow-visible min-[1025px]:mt-8">
                       <p
                         ref={(el) => {
                           domRefs.current[idx].eyebrow = el;
@@ -1235,18 +1251,14 @@ export const PrinciplesCinematicStage = forwardRef<
                           {fullText}
                         </p>
 
-                        {/* Animated visual lines: justified non-final lines (no hyphens), left-aligned final line */}
+                        {/* Animated visual lines: natural left-aligned wrapping, zero hyphenation */}
                         <div
                           lang={language}
                           aria-hidden="true"
                           className={`m-0 ${reflectionTypographyClass}`}
                         >
                           {lines.map((line, lineIdx) => {
-                            const isJustifiedLine =
-                              lineIdx < lines.length - 1 && line.trim().includes(' ');
-                            const lineAlignClass = isJustifiedLine
-                              ? 'philosophy-body-justify-line'
-                              : '';
+                            const lineAlignClass = 'philosophy-body-justify-line';
 
                             return (
                               <span

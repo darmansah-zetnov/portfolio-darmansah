@@ -280,20 +280,36 @@ export function Philosophy3DScene({
 
     const measurePrinciplePortraitGap = (
       sculptureKey: SculptureKey
-    ): { centerY: number; gapHeight: number } | null => {
+    ): { centerY: number; gapHeight: number; stageWidth: number } | null => {
       const principleId = `p-${sculptureKey.slice(1)}`;
       const article = document.querySelector<HTMLElement>(`[data-principle-id="${principleId}"]`);
       if (!article) return null;
-      const subtitleEl = article.querySelector<HTMLElement>('p.philosophy-subtitle');
-      const eyebrowEl = article.querySelector<HTMLElement>('div.mt-auto > p:first-of-type');
-      if (!subtitleEl || !eyebrowEl) return null;
-      const subtitleBottom = measureOffsetTopWithin(subtitleEl, article) + subtitleEl.offsetHeight;
-      const eyebrowTop = measureOffsetTopWithin(eyebrowEl, article);
-      const gapHeight = eyebrowTop - subtitleBottom;
+
+      // Prefer the explicit flexible 3D Visual Stage container (untransformed layout box)
+      const stageEl = article.querySelector<HTMLElement>('[data-visual-stage]');
+      if (stageEl && stageEl.offsetHeight >= 60 && stageEl.offsetWidth > 0) {
+        const top = measureOffsetTopWithin(stageEl, article);
+        return {
+          centerY: top + stageEl.offsetHeight * 0.5,
+          gapHeight: stageEl.offsetHeight,
+          stageWidth: stageEl.offsetWidth,
+        };
+      }
+
+      // Fallback: untransformed span between Heading Area bottom and Reflection Area top
+      const headingEl =
+        article.querySelector<HTMLElement>('[data-heading-area]') ??
+        article.querySelector<HTMLElement>('p.philosophy-subtitle');
+      const reflectionEl = article.querySelector<HTMLElement>('[data-reflection-block]');
+      if (!headingEl || !reflectionEl) return null;
+      const headingBottom = measureOffsetTopWithin(headingEl, article) + headingEl.offsetHeight;
+      const reflectionTop = measureOffsetTopWithin(reflectionEl, article);
+      const gapHeight = reflectionTop - headingBottom;
       if (gapHeight < 80) return null;
       return {
-        centerY: subtitleBottom + gapHeight * 0.5,
+        centerY: headingBottom + gapHeight * 0.5,
         gapHeight,
+        stageWidth: Math.max(reflectionEl.offsetWidth, article.offsetWidth - 48),
       };
     };
 
@@ -852,24 +868,25 @@ export function Philosophy3DScene({
             let maxHeightPx: number;
 
             if (vw < 768) {
-              // Mobile (< 768px): strictly bounded 230px..300px zone
-              targetWorldSpan = worldWidth * 0.68;
-              maxWidthPx = vw - 24;
+              // Mobile (< 768px): frame proportionally inside the actual measured 3D Visual Stage
+              // with perspective/tilt headroom so objects never collide with Heading or Reflection.
+              targetWorldSpan = worldWidth * 0.66;
+              maxWidthPx = semestaGap ? Math.min(semestaGap.stageWidth, vw - 32) : vw - 32;
               maxHeightPx = semestaGap
-                ? Math.min(Math.max(semestaGap.gapHeight * 0.94, 230), 300)
-                : 280;
+                ? Math.max(semestaGap.gapHeight * 0.78, 72)
+                : Math.min(vh * 0.36, 300);
             } else if (vw <= 1024 && vw > vh && vh < 600) {
               // Landscape phone
               targetWorldSpan = worldWidth * 0.34;
-              maxWidthPx = vw * 0.44;
-              maxHeightPx = Math.min(vh * 0.68, stageH * 1.04);
+              maxWidthPx = vw * 0.42;
+              maxHeightPx = Math.min(vh * 0.64, stageH * 0.96);
             } else if (vw <= 1024) {
-              // Tablet (768px - 1024px): strictly bounded 340px..420px zone
-              targetWorldSpan = worldWidth * 0.68;
-              maxWidthPx = vw - 48;
+              // Tablet (768px - 1024px): frame proportionally inside the measured 3D Visual Stage
+              targetWorldSpan = worldWidth * 0.58;
+              maxWidthPx = semestaGap ? Math.min(semestaGap.stageWidth, vw - 64) : vw - 64;
               maxHeightPx = semestaGap
-                ? Math.min(Math.max(semestaGap.gapHeight * 0.94, 340), 420)
-                : 390;
+                ? Math.max(semestaGap.gapHeight * 0.78, 120)
+                : Math.min(vh * 0.44, 420);
             } else {
               // Desktop (> 1024px): 65% of right 3D stage width inside 560px (62vh) container
               const desktopZoneH = Math.max(560, vh * 0.62);
@@ -881,10 +898,11 @@ export function Philosophy3DScene({
 
             const availWorldW = Math.min(worldWidth, maxWidthPx * pxToWorld);
             const availWorldH = Math.min(worldHeight, maxHeightPx * pxToWorld);
+            const heightFitMargin = vw <= 1024 && !(vw > vh && vh < 600) ? 0.9 : 0.94;
             const fittedWorldSpan = Math.min(
               targetWorldSpan,
-              availWorldW * 0.96,
-              availWorldH * 0.96 * silhouetteAspect
+              availWorldW * 0.94,
+              availWorldH * heightFitMargin * silhouetteAspect
             );
             baseObjectScale = fittedWorldSpan / obj.visualSpan;
             renderedSpanPx = fittedWorldSpan / pxToWorld;
@@ -892,14 +910,18 @@ export function Philosophy3DScene({
           } else {
             const isMobile = vw < 768;
             const targetWorldSpan = isMobile
-              ? worldWidth * 0.68
+              ? worldWidth * 0.66
               : vw <= 1024
-                ? worldWidth * 0.68
+                ? worldWidth * 0.58
                 : stageW * pxToWorld * 0.65;
             const maxHeightPx = isMobile
-              ? 300
+              ? semestaGap
+                ? Math.max(semestaGap.gapHeight * 0.78, 72)
+                : 280
               : vw <= 1024
-                ? 420
+                ? semestaGap
+                  ? Math.max(semestaGap.gapHeight * 0.78, 120)
+                  : 380
                 : Math.max(560, vh * 0.62);
             const safeSpan = Math.min(targetWorldSpan, maxHeightPx * pxToWorld * (obj.mobileMaxAspect ?? 1.14));
             baseObjectScale = safeSpan / obj.visualSpan;

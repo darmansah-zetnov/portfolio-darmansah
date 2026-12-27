@@ -87,16 +87,19 @@ export function PrincipleSection({
       </SectionHeaderRow>
 
       {/* Body area pulls title closer to the display numeral on mobile/tablet and centers cleanly on desktop */}
-      <div className="mx-auto flex h-auto w-full flex-1 flex-col justify-start overflow-visible px-6 pb-[max(1.75rem,env(safe-area-inset-bottom,0px))] pt-[1.75rem] md:max-w-2xl md:px-10 md:py-12 min-[1025px]:max-w-7xl min-[1025px]:justify-center min-[1025px]:px-20 min-[1025px]:py-8">
-        {/* Mobile & Tablet Portrait: stable flex-start stack with bounded 3D zone,
+      <div className="mx-auto flex h-auto w-full flex-1 flex-col justify-start overflow-visible px-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[max(1.25rem,env(safe-area-inset-top,0px))] max-[1024px]:md:max-w-2xl max-[1024px]:md:px-10 max-[1024px]:md:pb-[max(2rem,env(safe-area-inset-bottom,0px))] max-[1024px]:md:pt-[max(2.25rem,env(safe-area-inset-top,0px))] min-[1025px]:max-w-7xl min-[1025px]:justify-center min-[1025px]:px-20 min-[1025px]:py-8">
+        {/* Mobile & Tablet Portrait: unified 3-part stack (Heading -> flexible 3D Visual Stage -> Reflection),
             Desktop (> 1024px): clean alternating 2-column editorial layout */}
         <div className="flex flex-1 flex-col justify-start overflow-visible min-[1025px]:grid min-[1025px]:flex-none min-[1025px]:grid-cols-12 min-[1025px]:items-center min-[1025px]:gap-12">
-          {/* Column: Living 3D Sculpture slot (seamless OLED black, zero frame, zero container) */}
-          <div className="order-2 my-3 flex w-full flex-auto items-center justify-center min-h-[230px] max-h-[300px] md:min-h-[340px] md:max-h-[420px] min-[1025px]:order-2 min-[1025px]:col-span-6 min-[1025px]:my-0 min-[1025px]:min-h-0 min-[1025px]:max-h-none">
+          {/* Part 2: Living 3D Sculpture slot (seamless OLED black, zero frame, zero container) */}
+          <div
+            data-visual-stage=""
+            className="order-2 my-2 flex min-h-[100px] w-full flex-1 items-center justify-center md:my-4 md:min-h-[180px] min-[1025px]:order-2 min-[1025px]:col-span-6 min-[1025px]:my-0 min-[1025px]:min-h-0"
+          >
             <div
               ref={(el) => registerAnchor(principle.sculptureKey, el)}
               data-sculpture-anchor={principle.sculptureKey}
-              className="relative h-full max-h-[300px] min-h-[230px] w-full max-w-[300px] md:max-h-[420px] md:min-h-[340px] md:max-w-[440px] min-[1025px]:h-[62vh] min-[1025px]:min-h-[560px] min-[1025px]:max-h-none min-[1025px]:w-full min-[1025px]:max-w-[580px]"
+              className="relative h-full min-h-[100px] w-full max-w-[320px] max-[1024px]:md:min-h-[180px] max-[1024px]:md:max-w-[440px] min-[1025px]:h-[62vh] min-[1025px]:min-h-[560px] min-[1025px]:w-full min-[1025px]:max-w-[580px]"
               aria-hidden="true"
             >
               {webglFallback && (
@@ -107,7 +110,7 @@ export function PrincipleSection({
 
           {/* Column: Indonesian Title -> Bright Lavender Italic Subtitle + Reflection + Controls */}
           <div className="contents min-[1025px]:order-1 min-[1025px]:col-span-6 min-[1025px]:block min-[1025px]:max-w-[520px]">
-            <div className="order-1 space-y-1 md:space-y-1.5">
+            <div data-heading-area="" className="order-1 flex-none space-y-1 md:space-y-1.5">
               <h3
                 data-editorial-reveal=""
                 style={{ '--reveal-delay': '80ms' } as React.CSSProperties}
@@ -129,11 +132,12 @@ export function PrincipleSection({
               </p>
             </div>
 
-            {/* Reflection block: Order 3 directly below bounded 3D zone on mobile/tablet */}
+            {/* Part 3: Reflection block anchored naturally after flexible 3D Visual Stage */}
             <div
+              data-reflection-block=""
               data-editorial-reveal=""
               style={{ '--reveal-delay': '220ms' } as React.CSSProperties}
-              className="order-3 overflow-visible min-[1025px]:mt-8"
+              className="order-3 flex-none overflow-visible min-[1025px]:mt-8"
             >
               <div className="overflow-visible">
                 {!isSemesta && (
