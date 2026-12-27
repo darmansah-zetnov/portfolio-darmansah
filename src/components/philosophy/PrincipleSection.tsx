@@ -87,7 +87,7 @@ export function PrincipleSection({
       </SectionHeaderRow>
 
       {/* Body area pulls title closer to the display numeral on mobile/tablet and centers cleanly on desktop */}
-      <div className="mx-auto flex min-h-[calc(100dvh-8rem)] w-full flex-1 flex-col justify-between px-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-8 md:max-w-2xl md:px-10 min-[1025px]:min-h-0 min-[1025px]:max-w-7xl min-[1025px]:justify-center min-[1025px]:px-20 min-[1025px]:py-8">
+      <div className="mx-auto flex min-h-[calc(100dvh-8rem)] w-full flex-1 flex-col justify-between px-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-6 md:max-w-2xl md:px-10 md:pb-8 md:pt-10 min-[1025px]:min-h-0 min-[1025px]:max-w-7xl min-[1025px]:justify-center min-[1025px]:px-20 min-[1025px]:py-8">
         {/* Mobile & Tablet Portrait: single-column bottom-anchored reading order
             (Title -> Subtitle -> centered 3D Object -> bottom Reflection),
             Desktop (> 1024px): clean alternating 2-column editorial layout */}
@@ -97,7 +97,7 @@ export function PrincipleSection({
             <div
               ref={(el) => registerAnchor(principle.sculptureKey, el)}
               data-sculpture-anchor={principle.sculptureKey}
-              className="relative h-[360px] w-full max-w-[360px] md:h-[460px] md:max-w-[480px] min-[1025px]:h-[62vh] min-[1025px]:min-h-[560px] min-[1025px]:w-full min-[1025px]:max-w-[580px]"
+              className="relative h-[270px] max-h-[33dvh] w-full max-w-[300px] md:h-[380px] md:max-h-[38dvh] md:max-w-[440px] min-[1025px]:h-[62vh] min-[1025px]:min-h-[560px] min-[1025px]:max-h-none min-[1025px]:w-full min-[1025px]:max-w-[580px]"
               aria-hidden="true"
             >
               {webglFallback && (
@@ -153,16 +153,16 @@ export function PrincipleSection({
                   ) : (
                     <p
                       key={`${principle.id}-${language}`}
-                      lang="en"
-                      className="philosophy-body-justify max-w-none text-[clamp(0.875rem,0.82rem+0.25vw,1rem)] font-light leading-[1.65] text-[#D4D4D8] min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]"
+                      lang={language}
+                      className="philosophy-body-justify max-w-none text-[clamp(0.8125rem,0.78rem+0.22vw,0.95rem)] font-light leading-[1.52] text-[#D4D4D8] min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]"
                     >
                       {paragraphs.join(' ')}
                     </p>
                   )
                 ) : (
                   <p
-                    lang="en"
-                    className="philosophy-body-justify max-w-none text-[clamp(0.875rem,0.82rem+0.25vw,1rem)] font-light leading-[1.65] text-[#D4D4D8]/80 min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]/80"
+                    lang={language}
+                    className="philosophy-body-justify max-w-none text-[clamp(0.8125rem,0.78rem+0.22vw,0.95rem)] font-light leading-[1.52] text-[#D4D4D8]/80 min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]/80"
                   >
                     {pendingCopy.reflectionPending}
                   </p>

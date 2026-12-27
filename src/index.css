@@ -175,21 +175,21 @@
 }
 
 @layer components {
-  /* Authoritative justified editorial typesetting for /philosophy principle reflections
-     paired with automatic hyphenation to eliminate stretched word-spacing rivers. */
+  /* Controlled justified editorial typesetting for /philosophy principle reflections:
+     zero word-splitting hyphens and tighter spacing to prevent wide gaps and bottom clipping. */
   .reflection-text,
   .philosophy-body-justify {
     text-align: justify;
     text-align-last: left;
     text-justify: inter-word;
-    word-spacing: normal;
+    word-spacing: -0.02em;
+    letter-spacing: -0.01em;
     word-break: normal;
     overflow-wrap: break-word;
-    letter-spacing: inherit;
     text-wrap: normal;
-    -webkit-hyphens: auto;
-    -ms-hyphens: auto;
-    hyphens: auto;
+    -webkit-hyphens: none;
+    -ms-hyphens: none;
+    hyphens: none;
   }
 
   /* Applied per non-final measured line inside the masked L->R reflection reveal */
@@ -197,8 +197,17 @@
     text-align: justify;
     text-align-last: justify;
     text-justify: inter-word;
-    word-spacing: normal;
+    word-spacing: -0.02em;
     white-space: nowrap;
+  }
+
+  @media (min-width: 1025px) {
+    .reflection-text,
+    .philosophy-body-justify,
+    .philosophy-body-justify-line {
+      word-spacing: normal;
+      letter-spacing: inherit;
+    }
   }
 
   /* Scoped strictly to /philosophy closing section paragraphs: natural spacing without

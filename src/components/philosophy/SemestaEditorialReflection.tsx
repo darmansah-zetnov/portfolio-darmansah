@@ -83,8 +83,8 @@ export function SemestaEditorialReflection({
 
       <div
         key={`semesta-body-${language}`}
-        lang="en"
-        className="philosophy-body-justify text-[clamp(0.875rem,0.82rem+0.25vw,1rem)] font-light leading-[1.65] text-[#D4D4D8] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]"
+        lang={language}
+        className="philosophy-body-justify text-[clamp(0.8125rem,0.78rem+0.22vw,0.95rem)] font-light leading-[1.52] text-[#D4D4D8] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]"
       >
         <p className="m-0">
           <span>{excerptParagraph}</span>

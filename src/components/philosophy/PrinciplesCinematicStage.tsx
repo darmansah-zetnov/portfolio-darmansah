@@ -1110,7 +1110,7 @@ export const PrinciplesCinematicStage = forwardRef<
             const headingSubtitle = principle.subtitleEn ?? pendingCopy.subtitlePending;
 
             const reflectionTypographyClass =
-              'reflection-text max-w-none text-[clamp(0.875rem,0.82rem+0.25vw,1rem)] font-light leading-[1.65] text-[#D4D4D8] min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]';
+              'reflection-text max-w-none text-[clamp(0.8125rem,0.78rem+0.22vw,0.95rem)] font-light leading-[1.52] text-[#D4D4D8] min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]';
 
             return (
               <article
@@ -1134,13 +1134,13 @@ export const PrinciplesCinematicStage = forwardRef<
                       domRefs.current[idx].fallback = el;
                     }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-1/2 top-[44%] h-[360px] w-[360px] max-w-[82vw] -translate-x-1/2 -translate-y-1/2 md:h-[460px] md:w-[460px] min-[1025px]:left-[72%] min-[1025px]:top-1/2 min-[1025px]:h-[62vh] min-[1025px]:min-h-[560px] min-[1025px]:w-[540px] min-[1025px]:max-w-[44vw]"
+                    className="pointer-events-none absolute left-1/2 top-[43%] h-[270px] max-h-[33dvh] w-[270px] max-w-[82vw] -translate-x-1/2 -translate-y-1/2 md:h-[380px] md:max-h-[38dvh] md:w-[380px] min-[1025px]:left-[72%] min-[1025px]:top-1/2 min-[1025px]:h-[62vh] min-[1025px]:min-h-[560px] min-[1025px]:max-h-none min-[1025px]:w-[540px] min-[1025px]:max-w-[44vw]"
                   >
                     <SculptureFallbackSvg index={idx} accentHex={principle.accentHex} />
                   </div>
                 )}
 
-                <div className="mx-auto flex h-full min-h-[100dvh] w-full flex-col justify-between px-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-8 md:mx-auto md:max-w-2xl md:px-10 min-[1025px]:grid min-[1025px]:min-h-0 min-[1025px]:max-w-7xl min-[1025px]:grid-cols-12 min-[1025px]:items-center min-[1025px]:gap-12 min-[1025px]:px-20 min-[1025px]:py-10">
+                <div className="mx-auto flex h-full min-h-[100dvh] w-full flex-col justify-between px-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-6 md:mx-auto md:max-w-2xl md:px-10 md:pb-8 md:pt-10 min-[1025px]:grid min-[1025px]:min-h-0 min-[1025px]:max-w-7xl min-[1025px]:grid-cols-12 min-[1025px]:items-center min-[1025px]:gap-12 min-[1025px]:px-20 min-[1025px]:py-10">
                   {/* Text column: full vertical flex on mobile/tablet portrait (header top, reflection bottom),
                       clean left editorial column (max-width: 520px) on desktop (> 1024px) */}
                   <div className="flex h-full flex-col justify-between min-[1025px]:col-span-6 min-[1025px]:col-start-1 min-[1025px]:h-auto min-[1025px]:max-w-[520px] min-[1025px]:justify-center">
@@ -1221,16 +1221,16 @@ export const PrinciplesCinematicStage = forwardRef<
                           ref={(el) => {
                             domRefs.current[idx].measure = el;
                           }}
-                          lang="en"
+                          lang={language}
                           aria-hidden="true"
                           className={`pointer-events-none invisible absolute left-0 top-0 m-0 w-full select-none ${reflectionTypographyClass}`}
                         >
                           {fullText}
                         </p>
 
-                        {/* Animated visual lines: justified non-final lines with hyphenation, left-aligned final line */}
+                        {/* Animated visual lines: justified non-final lines (no hyphens), left-aligned final line */}
                         <div
-                          lang="en"
+                          lang={language}
                           aria-hidden="true"
                           className={`m-0 ${reflectionTypographyClass}`}
                         >
