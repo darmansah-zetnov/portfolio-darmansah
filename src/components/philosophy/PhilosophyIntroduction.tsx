@@ -17,6 +17,8 @@ export function PhilosophyIntroduction({ language }: PhilosophyIntroductionProps
       <SectionHeaderRow>
         <h2
           id="preface-heading"
+          data-editorial-reveal=""
+          style={{ '--reveal-delay': '0ms' } as React.CSSProperties}
           className="philosophy-heading text-[clamp(1.65rem,3vw,2.35rem)] leading-[1.15] tracking-[-0.02em] text-[#F4F1F8]"
         >
           {PHILOSOPHY_PREFACE.heading}
@@ -26,7 +28,11 @@ export function PhilosophyIntroduction({ language }: PhilosophyIntroductionProps
       <div className="philosophy-container flex flex-1 items-center pb-14 pt-6 sm:pb-20 sm:pt-8 lg:pb-24 lg:pt-10">
         <div className="grid w-full gap-10 lg:grid-cols-12 lg:gap-12">
           <div className="lg:col-span-4">
-            <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#C7A2F2]">
+            <p
+              data-editorial-reveal=""
+              style={{ '--reveal-delay': '90ms' } as React.CSSProperties}
+              className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#C7A2F2]"
+            >
               {PHILOSOPHY_PREFACE.eyebrow}
             </p>
           </div>
@@ -35,10 +41,12 @@ export function PhilosophyIntroduction({ language }: PhilosophyIntroductionProps
             {paragraphs.map((text, index) => (
               <p
                 key={`${language}-${index}`}
+                data-editorial-reveal=""
+                style={{ '--reveal-delay': `${140 + index * 90}ms` } as React.CSSProperties}
                 className={
                   index === 0
                     ? 'philosophy-italic text-[clamp(1.25rem,2.2vw,1.6rem)] font-normal leading-[1.42] text-[#F4F1F8]'
-                    : 'break-normal text-left text-[13.5px] font-light leading-[1.65] text-[#C8C5CE] sm:text-[14px] lg:text-[14.5px]'
+                    : 'break-normal text-justify text-[13.5px] font-light leading-[1.65] text-[#C8C5CE] sm:text-[14px] lg:text-[14.5px]'
                 }
               >
                 {text}

@@ -75,9 +75,11 @@ export function Philosophy3DScene({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [fallback, setFallback] = useState(false);
   const activeKeyRef = useRef<SculptureKey>(activeSculptureKey);
+  const wakeRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     activeKeyRef.current = activeSculptureKey;
+    wakeRef.current();
   }, [activeSculptureKey]);
 
   useEffect(() => {
@@ -95,6 +97,7 @@ export function Philosophy3DScene({
         antialias: !isSoftwareGl,
         alpha: true,
         powerPreference: 'high-performance',
+        stencil: false,
       });
     } catch {
       setFallback(true);
@@ -117,7 +120,7 @@ export function Philosophy3DScene({
     const initialSize = getViewportSize();
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.35;
     renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(initialSize.w, initialSize.h, false);
@@ -135,49 +138,98 @@ export function Philosophy3DScene({
 
     // Cinematic studio lighting rig aligned with the hero Obsidian Möbius Ribbon:
     // rich electric-purple & vivid-purple rims paired with crisp silver-chrome edge key highlights.
-    const hemiLight = new THREE.HemisphereLight('#3b187c', '#05020c', 0.14);
+    // Subtle deep-violet ambient floor (#3b0764) keeping inner curves legible on pure #000000 OLED
+    const ambientFloor = new THREE.AmbientLight('#3b0764', 0.38);
+    rootScene.add(ambientFloor);
+
+    const hemiLight = new THREE.HemisphereLight('#3b187c', '#05020c', 0.0);
     rootScene.add(hemiLight);
 
-    const coolEdgeKey = new THREE.DirectionalLight('#F5F3FF', 3.6);
+    // Cool silver-white edge key reduced 30% so purple stays rich and saturated
+    const coolEdgeKey = new THREE.DirectionalLight('#F5F3FF', 2.94);
     coolEdgeKey.position.set(-1.6, 6.2, 4.6);
     rootScene.add(coolEdgeKey);
 
-    const rimLeft = new THREE.DirectionalLight('#9333EA', 4.2);
+    // Saturated electric violet-purple rim lights (#9333EA / #8B5CF6)
+    const rimLeft = new THREE.DirectionalLight('#9333EA', 8.2);
     rimLeft.position.set(-4.2, 1.8, -2.2);
     rootScene.add(rimLeft);
 
-    const rimRight = new THREE.DirectionalLight('#A855F7', 3.9);
+    const rimRight = new THREE.DirectionalLight('#8B5CF6', 7.8);
     rimRight.position.set(4.2, -1.2, -2.4);
     rootScene.add(rimRight);
 
-    const violetGrazing = new THREE.DirectionalLight('#9333EA', 1.85);
-    violetGrazing.position.set(2.8, 0.8, 4.2);
+    // Primary Saturated Electric-Purple Front Key pair (#8B5CF6 & #9333EA, intensity 4.8)
+    // aimed directly at the default resting front-facing angle of every sculpture (01–10)
+    const frontPurpleKey = new THREE.DirectionalLight('#8B5CF6', 4.8);
+    frontPurpleKey.position.set(-1.3, 2.4, 6.2);
+    rootScene.add(frontPurpleKey);
+
+    const violetGrazing = new THREE.DirectionalLight('#9333EA', 4.8);
+    violetGrazing.position.set(1.5, 1.8, 6.0);
     rootScene.add(violetGrazing);
 
-    const silverLowerRim = new THREE.DirectionalLight('#E9D5FF', 1.15);
+    // Focused cool silver-white (#F8FAFC) key/rim lights reduced 30%
+    const silverKeyTopRight = new THREE.DirectionalLight('#F8FAFC', 3.61);
+    silverKeyTopRight.position.set(4.8, 5.2, 2.4);
+    rootScene.add(silverKeyTopRight);
+
+    const silverRimFrontLeft = new THREE.DirectionalLight('#F8FAFC', 2.66);
+    silverRimFrontLeft.position.set(-4.8, 2.6, 4.2);
+    rootScene.add(silverRimFrontLeft);
+
+    // Dedicated "pop-out-of-screen" Electric Violet Back-Rim light (#9333EA, intensity 4.8)
+    // locked directly behind the active sculpture at z = -2.8 to carve a razor-sharp silhouette
+    const backRimLight = new THREE.PointLight('#9333EA', 4.8, 18, 0.35);
+    backRimLight.position.set(0, 0, -2.8);
+    rootScene.add(backRimLight);
+
+    // Animated orbiting silver key light (#F1F5F9, reduced 30%) anchored front-top of active sculpture
+    const orbitSilverKey = new THREE.PointLight('#F1F5F9', 1.68, 24, 0.25);
+    orbitSilverKey.position.set(1.8, 2.4, 4.8);
+    rootScene.add(orbitSilverKey);
+
+    // Dynamic orbiting saturated electric-purple rim PointLights with subtle ±15% idle drift
+    const orbitRimViolet = new THREE.PointLight('#8B5CF6', 2.6, 22, 0.25);
+    orbitRimViolet.position.set(-3.8, 2.2, -2.0);
+    rootScene.add(orbitRimViolet);
+
+    const orbitRimLavender = new THREE.PointLight('#9333EA', 2.1, 22, 0.25);
+    orbitRimLavender.position.set(3.8, -1.8, -1.8);
+    rootScene.add(orbitRimLavender);
+
+    const silverLowerRim = new THREE.DirectionalLight('#E9D5FF', 0.0);
     silverLowerRim.position.set(2.6, -3.4, -3.8);
     rootScene.add(silverLowerRim);
 
-    // Pre-allocated color pairs for smooth zero-GC blending toward Semesta's Virtual Reflection Studio
-    const _hemiColBase = new THREE.Color('#3b187c');
-    const _hemiColSemesta = new THREE.Color('#4C1D95');
+    // Unified lighting rig across all ten principles (01–10):
+    // saturated electric-purple (#9333EA / #8B5CF6) with restrained cool-silver edges (#F5F3FF).
+    const _hemiColBase = new THREE.Color('#000000');
+    const _hemiColSemesta = new THREE.Color('#000000');
     const _keyColBase = new THREE.Color('#F5F3FF');
-    const _keyColSemesta = new THREE.Color('#E2E8F0');
+    const _keyColSemesta = new THREE.Color('#F5F3FF');
     const _rimLColBase = new THREE.Color('#9333EA');
-    const _rimLColSemesta = new THREE.Color('#5B21B6');
-    const _rimRColBase = new THREE.Color('#A855F7');
-    const _rimRColSemesta = new THREE.Color('#7C3AED');
+    const _rimLColSemesta = new THREE.Color('#9333EA');
+    const _rimRColBase = new THREE.Color('#8B5CF6');
+    const _rimRColSemesta = new THREE.Color('#8B5CF6');
     const _grazingColBase = new THREE.Color('#9333EA');
-    const _grazingColSemesta = new THREE.Color('#94A3B8');
-    const _lowColBase = new THREE.Color('#E9D5FF');
-    const _lowColSemesta = new THREE.Color('#94A3B8');
+    const _grazingColSemesta = new THREE.Color('#9333EA');
+    const _lowColBase = new THREE.Color('#000000');
+    const _lowColSemesta = new THREE.Color('#000000');
     let semestaLightMix = 1;
 
     // Camera distance calibrated for confident sculptural presence with zero clipping
     const fov = 34;
-    const cameraZ = 8.4;
+    const baseCameraZ = 8.4;
+    const computeResponsiveCameraZ = (w: number, h: number) => {
+      const aspect = Math.max(w / Math.max(h, 1), 0.35);
+      // Gently pull back only on ultra-narrow viewports so scaled sculptures never clip side edges
+      const narrowPull = aspect < 0.5 ? (0.5 - aspect) * 3.8 : 0;
+      return baseCameraZ + narrowPull;
+    };
+    let activeCameraZ = computeResponsiveCameraZ(initialSize.w, initialSize.h);
     const camera = new THREE.PerspectiveCamera(fov, initialSize.w / initialSize.h, 0.1, 60);
-    camera.position.set(0, 0, cameraZ);
+    camera.position.set(0, 0, activeCameraZ);
     camera.lookAt(0, 0, 0);
 
     const slots = new Map<SculptureKey, SceneSlotState>();
@@ -208,6 +260,42 @@ export function Philosophy3DScene({
     // Pre-warm Semesta slot for crisp transition from Contents into Principle 01
     ensureSlot('p01');
     let lastPrewarmedIndex = 0;
+
+    // Computes untransformed layout midpoint between "The Universe of Possibilities"
+    // and "REFLECTION" inside 01 Semesta so the torus knot sits dead-center on mobile/tablet portrait.
+    const measureOffsetTopWithin = (el: HTMLElement, ancestor: HTMLElement): number => {
+      let top = 0;
+      let cur: HTMLElement | null = el;
+      while (cur && cur !== ancestor) {
+        top += cur.offsetTop;
+        const parent = cur.offsetParent as HTMLElement | null;
+        if (parent && parent !== ancestor && ancestor.contains(parent)) {
+          cur = parent;
+        } else {
+          break;
+        }
+      }
+      return top;
+    };
+
+    const measurePrinciplePortraitGap = (
+      sculptureKey: SculptureKey
+    ): { centerY: number; gapHeight: number } | null => {
+      const principleId = `p-${sculptureKey.slice(1)}`;
+      const article = document.querySelector<HTMLElement>(`[data-principle-id="${principleId}"]`);
+      if (!article) return null;
+      const subtitleEl = article.querySelector<HTMLElement>('p.philosophy-subtitle');
+      const eyebrowEl = article.querySelector<HTMLElement>('div.mt-auto > p:first-of-type');
+      if (!subtitleEl || !eyebrowEl) return null;
+      const subtitleBottom = measureOffsetTopWithin(subtitleEl, article) + subtitleEl.offsetHeight;
+      const eyebrowTop = measureOffsetTopWithin(eyebrowEl, article);
+      const gapHeight = eyebrowTop - subtitleBottom;
+      if (gapHeight < 80) return null;
+      return {
+        centerY: subtitleBottom + gapHeight * 0.5,
+        gapHeight,
+      };
+    };
 
     const pointer = { targetX: 0, targetY: 0, x: 0, y: 0 };
 
@@ -380,6 +468,8 @@ export function Philosophy3DScene({
     const onResize = () => {
       const { w, h } = getViewportSize();
       camera.aspect = w / h;
+      activeCameraZ = computeResponsiveCameraZ(w, h);
+      camera.position.z = activeCameraZ;
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h, false);
@@ -391,6 +481,7 @@ export function Philosophy3DScene({
 
     const onContextLost = (e: Event) => {
       e.preventDefault();
+      if (disposed) return;
       setFallback(true);
       onWebglFallback?.(true);
     };
@@ -401,6 +492,8 @@ export function Philosophy3DScene({
     let frameId = 0;
     let disposed = false;
     let wasStageVisible = false;
+    let isDemandIdle = false;
+    let wakeRenderLoop = () => {};
 
     const afterDraw = (cb: () => void) => {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -444,7 +537,7 @@ export function Philosophy3DScene({
       const { w: vw, h: vh } = getViewportSize();
 
       // Compute visible world dimensions at z=0 so coordinates map 1:1 to stage space
-      const worldHeight = 2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * cameraZ;
+      const worldHeight = 2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * activeCameraZ;
       const worldWidth = worldHeight * (vw / vh);
 
       const dampRate = isSoftwareGl ? 8.0 : 5.4;
@@ -452,7 +545,13 @@ export function Philosophy3DScene({
       const hasTimelineGate = timelineStateRef !== undefined;
       const useTimeline = Boolean(tlState && tlState.active);
 
-      // Strictly hide and clear the entire 3D canvas whenever outside the Ten Principles sequence
+      // Demand-mode pause when tab is hidden or outside the Ten Principles sequence
+      // (switches back to "always" frameloop immediately on scroll/visibility wake).
+      if (document.hidden && !isSoftwareGl) {
+        isDemandIdle = true;
+        return;
+      }
+
       if (hasTimelineGate && !useTimeline) {
         semestaHit.active = false;
         semestaInteract.dragging = false;
@@ -478,11 +577,11 @@ export function Philosophy3DScene({
           container.style.filter = 'none';
           container.style.willChange = 'auto';
         }
-        if (isSoftwareGl) {
-          afterDraw(tick);
-        } else {
-          frameId = requestAnimationFrame(tick);
+        if (!isSoftwareGl) {
+          isDemandIdle = true;
+          return;
         }
+        afterDraw(tick);
         return;
       }
 
@@ -562,25 +661,84 @@ export function Philosophy3DScene({
       semestaInteract.rotY = THREE.MathUtils.damp(semestaInteract.rotY, semestaInteract.targetRotY, interactDamp, dt);
       semestaHit.active = false;
 
-      hemiLight.color.lerpColors(_hemiColBase, _hemiColSemesta, semestaLightMix);
-      hemiLight.intensity = THREE.MathUtils.lerp(0.14, 0.28, semestaLightMix);
-      coolEdgeKey.color.lerpColors(_keyColBase, _keyColSemesta, semestaLightMix);
-      coolEdgeKey.intensity = THREE.MathUtils.lerp(3.6, 2.65, semestaLightMix);
-      rimLeft.color.lerpColors(_rimLColBase, _rimLColSemesta, semestaLightMix);
-      rimLeft.intensity = THREE.MathUtils.lerp(4.2, 3.4, semestaLightMix);
-      rimRight.color.lerpColors(_rimRColBase, _rimRColSemesta, semestaLightMix);
-      rimRight.intensity = THREE.MathUtils.lerp(3.9, 2.8, semestaLightMix);
-      violetGrazing.color.lerpColors(_grazingColBase, _grazingColSemesta, semestaLightMix);
-      violetGrazing.intensity = THREE.MathUtils.lerp(1.85, 1.35, semestaLightMix);
-      silverLowerRim.color.lerpColors(_lowColBase, _lowColSemesta, semestaLightMix);
-      silverLowerRim.intensity = THREE.MathUtils.lerp(1.15, 1.05, semestaLightMix);
+      // Slow continuous orbital drift (0.45 rad/s) & subtle ±8% luminous pulse
+      const orbitSin = prefersReducedMotion ? 0 : Math.sin(elapsed * 0.45);
+      const orbitCos = prefersReducedMotion ? 0 : Math.cos(elapsed * 0.45);
+      const pulseA = prefersReducedMotion ? 1 : 1 + 0.08 * Math.sin(elapsed * 0.9);
+      const pulseB = prefersReducedMotion ? 1 : 1 + 0.08 * Math.cos(elapsed * 0.72);
 
-      // Gently sweep studio silver key & purple rim lights so metallic reflections glide smoothly
-      const idleSweep = prefersReducedMotion ? 0 : Math.sin(elapsed * 0.28) * 0.34;
-      coolEdgeKey.position.set(-1.6 + pointer.x * 1.8, 6.2 - pointer.y * 1.2, 4.6);
-      rimLeft.position.set(-4.2 + idleSweep, 1.8 + idleSweep * 0.32, -2.2);
-      rimRight.position.set(4.2 - idleSweep, -1.2 - idleSweep * 0.28, -2.4);
-      violetGrazing.position.set(2.8 - pointer.x * 0.8 + idleSweep * 0.55, 0.8, 4.2);
+      ambientFloor.intensity = 0.38;
+      hemiLight.color.lerpColors(_hemiColBase, _hemiColSemesta, semestaLightMix);
+      hemiLight.intensity = 0.0;
+      coolEdgeKey.color.lerpColors(_keyColBase, _keyColSemesta, semestaLightMix);
+      coolEdgeKey.intensity = 2.94 * pulseB;
+      rimLeft.color.lerpColors(_rimLColBase, _rimLColSemesta, semestaLightMix);
+      rimLeft.intensity = 8.2 * pulseA;
+      rimRight.color.lerpColors(_rimRColBase, _rimRColSemesta, semestaLightMix);
+      rimRight.intensity = 7.8 * pulseB;
+      frontPurpleKey.intensity = 4.8 * pulseA;
+      violetGrazing.color.set('#9333EA');
+      violetGrazing.intensity = 4.8 * pulseB;
+      silverKeyTopRight.intensity = 3.61 * pulseB;
+      silverRimFrontLeft.intensity = 2.66 * pulseA;
+      orbitRimViolet.intensity = 2.6 * pulseA;
+      orbitRimLavender.intensity = 2.1 * pulseB;
+      orbitSilverKey.intensity = 1.68 * pulseB;
+      backRimLight.intensity = 4.8 * pulseA;
+      silverLowerRim.color.lerpColors(_lowColBase, _lowColSemesta, semestaLightMix);
+      silverLowerRim.intensity = 0.0;
+
+      // Subtle ±15% orbiting shimmer anchored around the bright front-facing key lights
+      // so the vibrant purple faces never drop into dark shadow during idle state.
+      coolEdgeKey.position.set(
+        -1.6 + pointer.x * 0.9 + orbitSin * 0.24,
+        6.2 - pointer.y * 0.65 + orbitCos * 0.55,
+        4.6
+      );
+      rimLeft.position.set(
+        -4.2 + orbitSin * 0.63,
+        1.8 + orbitCos * 0.27,
+        -2.2 + orbitSin * 0.33
+      );
+      rimRight.position.set(
+        4.2 - orbitSin * 0.63,
+        -1.2 - orbitCos * 0.18,
+        -2.4 - orbitSin * 0.36
+      );
+      frontPurpleKey.position.set(
+        -1.3 + pointer.x * 0.55 + orbitSin * 0.2,
+        2.4 - pointer.y * 0.35 + orbitCos * 0.36,
+        6.2
+      );
+      violetGrazing.position.set(
+        1.5 - pointer.x * 0.48 - orbitCos * 0.22,
+        1.8 - pointer.y * 0.3 + orbitSin * 0.27,
+        6.0
+      );
+      silverKeyTopRight.position.set(
+        4.8 - pointer.x * 0.7 + orbitCos * 0.68,
+        5.2 - pointer.y * 0.55 + orbitSin * 0.65,
+        2.4
+      );
+      silverRimFrontLeft.position.set(
+        -4.8 + pointer.x * 0.7 - orbitCos * 0.68,
+        2.6 + pointer.y * 0.4 - orbitSin * 0.39,
+        4.2
+      );
+      orbitRimViolet.position.set(
+        -3.8 + orbitSin * 0.57,
+        2.2 + orbitCos * 0.33,
+        -2.0 + orbitSin * 0.3
+      );
+      orbitRimLavender.position.set(
+        3.8 - orbitCos * 0.57,
+        -1.8 - orbitSin * 0.27,
+        -1.8 - orbitCos * 0.27
+      );
+
+      let activeLightX = 0;
+      let activeLightY = 0;
+      let foundActiveLightAnchor = false;
 
       for (let i = 0; i < SCULPTURE_KEYS.length; i++) {
         const key = SCULPTURE_KEYS[i];
@@ -665,64 +823,96 @@ export function Philosophy3DScene({
 
         obj.group.visible = true;
 
+        // Exact midpoint centering between subtitle and REFLECTION on portrait mobile/tablet for all 10 principles
+        const isPortraitLayout = vw <= 1024 && !(vw > vh && vh < 600);
+        const semestaGap = isPortraitLayout ? measurePrinciplePortraitGap(key) : null;
+        if (semestaGap) {
+          centerY = semestaGap.centerY;
+        }
+
         // Convert viewport center to world coordinates at z=0
         const targetWorldX = ((centerX / vw) * 2 - 1) * (worldWidth * 0.5);
         const targetWorldY = -((centerY / vh) * 2 - 1) * (worldHeight * 0.5);
 
-        // Compute target scale proportional to visual stage (exact silhouette-aware fitting for Semesta)
+        // Strict uniform responsive scaling across devices (all sculptures normalized to maxDim = 2.84):
+        // Mobile (<768px): 58% of viewport width inside 330px (40vh)
+        // Tablet (768–1024px): 52% of viewport width inside 430px (44vh)
+        // Desktop (>1024px): 65% of right 3D stage width inside 560px (62vh)
         const minDimPx = Math.min(rectW, rectH);
         const pxToWorld = worldHeight / vh;
         let baseObjectScale: number;
         let fadeScale: number;
+        let renderedSpanPx = 300;
         if (obj.mobileWidthFraction && obj.visualSpan) {
           if (obj.verticalSpan) {
             const silhouetteAspect = obj.visualSpan / obj.verticalSpan;
 
-            let targetWidthPx: number;
+            let targetWorldSpan: number;
             let maxWidthPx: number;
             let maxHeightPx: number;
 
-            if (vw < 640) {
-              targetWidthPx = vw * obj.mobileWidthFraction;
+            if (vw < 768) {
+              // Mobile (< 768px): 58% of viewport width inside 330px (40vh) container
+              const mobileZoneH = Math.max(330, vh * 0.4);
+              targetWorldSpan = worldWidth * 0.58;
               maxWidthPx = vw - 24;
-              maxHeightPx = Math.min(stageH * 1.22, vh * 0.40);
-            } else if (vw < 1024 && vw > vh) {
-              targetWidthPx = stageW * 0.86;
+              maxHeightPx = semestaGap
+                ? Math.min(semestaGap.gapHeight * 0.92, mobileZoneH)
+                : Math.min(mobileZoneH, vh * 0.42);
+            } else if (vw <= 1024 && vw > vh && vh < 600) {
+              // Landscape phone
+              targetWorldSpan = worldWidth * 0.34;
+              maxWidthPx = vw * 0.44;
+              maxHeightPx = Math.min(vh * 0.68, stageH * 1.04);
+            } else if (vw <= 1024) {
+              // Tablet (768px - 1024px): 52% of viewport width inside 430px (44vh) container
+              const tabletZoneH = Math.max(430, vh * 0.44);
+              targetWorldSpan = worldWidth * 0.52;
               maxWidthPx = vw - 48;
-              maxHeightPx = Math.min(vh * 0.64, stageH * 1.12);
-            } else if (vw < 1024) {
-              targetWidthPx = stageW * (obj.tabletWidthFraction ?? 0.87);
-              maxWidthPx = vw - 48;
-              maxHeightPx = Math.min(vh * 0.44, stageH * 1.18);
-            } else if (vw < 1280) {
-              targetWidthPx = stageW * (obj.tabletWidthFraction ?? 0.87);
-              maxWidthPx = Math.min(stageW * 0.96, vw - 64);
-              maxHeightPx = Math.min(vh * 0.54, stageH * 1.20);
+              maxHeightPx = semestaGap
+                ? Math.min(semestaGap.gapHeight * 0.92, tabletZoneH)
+                : Math.min(tabletZoneH, vh * 0.46);
             } else {
-              targetWidthPx = Math.min(
-                stageW * (obj.desktopWidthFraction ?? 0.86),
-                obj.desktopMaxPx ?? 680
-              );
-              maxWidthPx = Math.min(stageW * 0.96, obj.desktopMaxPx ?? 680);
-              maxHeightPx = Math.min(vh * 0.62, stageH * 1.24);
+              // Desktop (> 1024px): 65% of right 3D stage width inside 560px (62vh) container
+              const desktopZoneH = Math.max(560, vh * 0.62);
+              const stageWorldW = stageW * pxToWorld;
+              targetWorldSpan = stageWorldW * 0.65;
+              maxWidthPx = stageW * 0.96;
+              maxHeightPx = Math.min(desktopZoneH, vh * 0.78);
             }
 
-            const fittedWidthPx = Math.min(targetWidthPx, maxWidthPx, maxHeightPx * silhouetteAspect);
-            baseObjectScale = (fittedWidthPx * pxToWorld) / obj.visualSpan;
+            const availWorldW = Math.min(worldWidth, maxWidthPx * pxToWorld);
+            const availWorldH = Math.min(worldHeight, maxHeightPx * pxToWorld);
+            const fittedWorldSpan = Math.min(
+              targetWorldSpan,
+              availWorldW * 0.96,
+              availWorldH * 0.96 * silhouetteAspect
+            );
+            baseObjectScale = fittedWorldSpan / obj.visualSpan;
+            renderedSpanPx = fittedWorldSpan / pxToWorld;
             fadeScale = useTimeline ? 1.0 : 0.6 + slot.opacity * 0.4;
           } else {
-            const isMobile = vw < 640;
-            const targetWidthPx = isMobile
-              ? vw * obj.mobileWidthFraction
-              : Math.min(rectW * (obj.desktopScaleBoost ?? 1.16), 540);
-            const maxHeightPx = isMobile ? minDimPx * 1.07 : rectH * 1.44;
-            const aspectSafePx = Math.min(targetWidthPx, maxHeightPx * (obj.mobileMaxAspect ?? 1.14));
-            baseObjectScale = (aspectSafePx * pxToWorld) / obj.visualSpan;
+            const isMobile = vw < 768;
+            const targetWorldSpan = isMobile
+              ? worldWidth * 0.58
+              : vw <= 1024
+                ? worldWidth * 0.52
+                : stageW * pxToWorld * 0.65;
+            const maxHeightPx = isMobile
+              ? Math.max(330, vh * 0.4)
+              : vw <= 1024
+                ? Math.max(430, vh * 0.44)
+                : Math.max(560, vh * 0.62);
+            const safeSpan = Math.min(targetWorldSpan, maxHeightPx * pxToWorld * (obj.mobileMaxAspect ?? 1.14));
+            baseObjectScale = safeSpan / obj.visualSpan;
+            renderedSpanPx = safeSpan / pxToWorld;
             fadeScale = useTimeline ? 1.0 : 0.6 + slot.opacity * 0.4;
           }
         } else {
-          const desiredDiameterWorld = minDimPx * pxToWorld * 0.86;
-          baseObjectScale = (desiredDiameterWorld / 2.24) * 1.12; // matches settled visual emphasis
+          const isMobile = vw < 768;
+          const desiredDiameterWorld = minDimPx * pxToWorld * (isMobile ? 0.58 : 0.65);
+          baseObjectScale = desiredDiameterWorld / 2.24;
+          renderedSpanPx = desiredDiameterWorld / pxToWorld;
           fadeScale = useTimeline ? 1.0 : 0.6 + slot.opacity * 0.4;
         }
         const targetScale = baseObjectScale * fadeScale * cueScaleMul;
@@ -743,52 +933,62 @@ export function Philosophy3DScene({
           slot.scale = THREE.MathUtils.damp(slot.scale, targetScale, posRate, dt);
         }
 
-        const floatY = obj.lockAxis
-          ? 0
-          : Math.sin(elapsed * 0.72 + i * 0.85) * obj.floatAmp * motionFlag * baseObjectScale;
+        // Calm, slow zero-G floating motion shared across all 10 sculpted ribbons
+        const floatY =
+          Math.sin(elapsed * 0.64 + i * 0.78) * (obj.floatAmp || 0.046) * motionFlag * baseObjectScale;
         const scrollTilt = useTimeline ? 0 : ((centerY / vh) - 0.5) * 0.42;
 
         obj.group.position.set(slot.posX, slot.posY + floatY, slot.posZ);
         obj.group.scale.setScalar(slot.scale);
 
         if (obj.lockAxis) {
-          if (key === 'p01') {
-            // Expose screen-space bounding sphere for safe non-blocking hit testing
-            semestaHit.active = slot.opacity > 0.18;
+          const isPrimaryActive =
+            useTimeline && tlState
+              ? tlState.activeIndex === i
+              : key === activeKeyRef.current;
+
+          if (isPrimaryActive && slot.opacity > 0.16) {
+            // Expose screen-space bounding circle scaled to match the larger 3D ribbon centerpiece
+            semestaHit.active = true;
             semestaHit.cx = centerX;
             semestaHit.cy = centerY;
-            semestaHit.radius = Math.max(Math.min(stageW, stageH) * 0.56, 110);
+            semestaHit.radius = Math.max(renderedSpanPx * 0.56, 130);
+            activeLightX = slot.posX;
+            activeLightY = slot.posY + floatY;
+            foundActiveLightAnchor = true;
+          }
 
-            // Gyroscopic cluster remains centered with calm 9s breathing poise (-1.2deg to +1.2deg)
-            const breathTilt =
-              Math.sin((elapsed * Math.PI * 2) / 9) * THREE.MathUtils.degToRad(1.2) * motionFlag;
-            obj.group.rotation.set(obj.baseRot.x, obj.baseRot.y, obj.baseRot.z + breathTilt);
+          // Calm 9s breathing poise tilt + subtle floating micro-tilt for living 3D suspension
+          const breathTilt =
+            Math.sin((elapsed * Math.PI * 2) / 9 + i * 0.65) *
+            THREE.MathUtils.degToRad(1.9) *
+            motionFlag;
+          const microPitch = Math.sin(elapsed * 0.52 + i * 0.9) * 0.028 * motionFlag;
+          obj.group.rotation.set(
+            obj.baseRot.x + breathTilt * 0.45 + microPitch,
+            obj.baseRot.y + Math.sin(elapsed * 0.24 + i * 0.5) * 0.11 * motionFlag,
+            obj.baseRot.z + breathTilt
+          );
 
-            // Subtle ambient axial spin on the tiny central core sphere
-            if (obj.planetSpinNode) {
-              obj.planetSpinNode.rotation.y = elapsed * 0.1 * motionFlag;
-            }
-
-            // Smooth scroll-linked viewpoint shift + weighted cursor hover & touch/mouse drag tilt
-            if (obj.scrollTiltNode && obj.scrollTiltBase) {
-              const hoverPitch = pointer.y * 0.16 * motionFlag;
-              const hoverYaw = pointer.x * 0.22 * motionFlag;
-              const targetPitch =
-                THREE.MathUtils.clamp(cueRotX, -0.14, 0.14) + hoverPitch + semestaInteract.rotX;
-              const targetYaw =
-                THREE.MathUtils.clamp(cueRotY, -0.36, 0.36) + hoverYaw + semestaInteract.rotY;
-              const targetRoll = THREE.MathUtils.clamp(cueRotZ, -0.09, 0.09);
-              slot.ringPitch = THREE.MathUtils.damp(slot.ringPitch, targetPitch, dampRate * 1.1, dt);
-              slot.planetYaw = THREE.MathUtils.damp(slot.planetYaw, targetYaw, dampRate * 1.1, dt);
-              slot.ringRoll = THREE.MathUtils.damp(slot.ringRoll, targetRoll, dampRate * 1.1, dt);
-              obj.scrollTiltNode.rotation.set(
-                obj.scrollTiltBase.x + slot.ringPitch,
-                obj.scrollTiltBase.y + slot.planetYaw,
-                obj.scrollTiltBase.z + slot.ringRoll
-              );
-            }
-          } else {
-            obj.group.rotation.set(obj.baseRot.x, obj.baseRot.y, obj.baseRot.z);
+          // Smooth scroll-linked viewpoint shift + hover parallax + inertial touch/mouse drag rotation
+          if (obj.scrollTiltNode && obj.scrollTiltBase) {
+            const hoverPitch = pointer.y * 0.16 * motionFlag;
+            const hoverYaw = pointer.x * 0.22 * motionFlag;
+            const dragPitch = isPrimaryActive ? semestaInteract.rotX : 0;
+            const dragYaw = isPrimaryActive ? semestaInteract.rotY : 0;
+            const targetPitch =
+              THREE.MathUtils.clamp(cueRotX, -0.14, 0.14) + hoverPitch + dragPitch;
+            const targetYaw =
+              THREE.MathUtils.clamp(cueRotY, -0.36, 0.36) + hoverYaw + dragYaw;
+            const targetRoll = THREE.MathUtils.clamp(cueRotZ, -0.09, 0.09);
+            slot.ringPitch = THREE.MathUtils.damp(slot.ringPitch, targetPitch, dampRate * 1.15, dt);
+            slot.planetYaw = THREE.MathUtils.damp(slot.planetYaw, targetYaw, dampRate * 1.15, dt);
+            slot.ringRoll = THREE.MathUtils.damp(slot.ringRoll, targetRoll, dampRate * 1.15, dt);
+            obj.scrollTiltNode.rotation.set(
+              obj.scrollTiltBase.x + slot.ringPitch,
+              obj.scrollTiltBase.y + slot.planetYaw,
+              obj.scrollTiltBase.z + slot.ringRoll
+            );
           }
         } else {
           obj.group.rotation.x =
@@ -837,7 +1037,10 @@ export function Philosophy3DScene({
             ? THREE.MathUtils.clamp(slot.opacity * baseAlpha, 0, 1)
             : 1;
           if (baseEmissiveIntensity > 0) {
-            pMat.emissiveIntensity = baseEmissiveIntensity * slot.opacity;
+            const emissivePulse = prefersReducedMotion
+              ? 1
+              : 1 + 0.08 * Math.sin(elapsed * 0.9 + i * 0.65);
+            pMat.emissiveIntensity = baseEmissiveIntensity * slot.opacity * emissivePulse;
           }
         }
         for (let pu = 0; pu < obj.physicalUniforms.length; pu++) {
@@ -857,6 +1060,20 @@ export function Philosophy3DScene({
         }
       }
 
+      // Anchor dedicated Electric Violet Back-Rim light (z = -2.8) and orbiting silver key
+      // directly relative to the active sculpture across mobile, tablet, and desktop split layouts.
+      if (foundActiveLightAnchor) {
+        backRimLight.position.set(activeLightX, activeLightY, -2.8);
+        orbitSilverKey.position.set(
+          activeLightX + 1.8 + orbitSin * 0.27 + pointer.x * 0.55,
+          activeLightY + 2.4 + orbitCos * 0.36 - pointer.y * 0.4,
+          4.8
+        );
+      } else {
+        backRimLight.position.set(0, 0, -2.8);
+        orbitSilverKey.position.set(1.8 + orbitSin * 0.27, 2.4 + orbitCos * 0.36, 4.8);
+      }
+
       renderer.render(rootScene, camera);
 
       if (isSoftwareGl) {
@@ -866,12 +1083,27 @@ export function Philosophy3DScene({
       }
     };
 
+    wakeRenderLoop = () => {
+      if (disposed || !isDemandIdle || document.hidden) return;
+      isDemandIdle = false;
+      lastTime = performance.now();
+      frameId = requestAnimationFrame(tick);
+    };
+    wakeRef.current = wakeRenderLoop;
+    window.addEventListener('scroll', wakeRenderLoop, { passive: true });
+    window.addEventListener('resize', wakeRenderLoop, { passive: true });
+    document.addEventListener('visibilitychange', wakeRenderLoop);
+
     tick();
 
     return () => {
       disposed = true;
+      wakeRef.current = () => {};
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
+      window.removeEventListener('scroll', wakeRenderLoop);
+      window.removeEventListener('resize', wakeRenderLoop);
+      document.removeEventListener('visibilitychange', wakeRenderLoop);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', endPointerDrag);
@@ -895,6 +1127,11 @@ export function Philosophy3DScene({
       slots.clear();
       studioEnvMap.dispose();
       renderer.dispose();
+      try {
+        renderer.forceContextLoss?.();
+      } catch {
+        // Ignore if context was already released by browser
+      }
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }

@@ -143,6 +143,7 @@ export function ElectricObsidianCanvas({
         antialias: !isSoftwareGl,
         alpha: true,
         powerPreference: 'high-performance',
+        stencil: false,
       });
     } catch {
       setFallback(true);

@@ -71,9 +71,9 @@ export function easeInOutCubic(t: number): number {
 }
 
 export function getLayoutProfile(width: number, height: number): LayoutProfile {
-  const isDesktop = width >= 1024;
-  const isLandscapePhone = width < 1024 && width > height && height < 600;
-  const isTabletPortrait = width >= 640 && width < 1024 && !isLandscapePhone;
+  const isDesktop = width > 1024;
+  const isLandscapePhone = width <= 1024 && width > height && height < 600;
+  const isTabletPortrait = width >= 768 && width <= 1024 && !isLandscapePhone;
   return {
     isDesktop,
     isLandscapePhone,
@@ -185,31 +185,41 @@ export function computePrincipleSculptureCue(
   let stageHeightFrac: number;
 
   if (profile.isDesktop) {
-    // Fixed visual-column center (zero horizontal slide-in, zero vertical drift)
-    centerXFrac = isSemesta ? (isTextLeft ? 0.72 : 0.28) : isTextLeft ? 0.72 : 0.28;
-    centerYFrac = isSemesta ? 0.48 : 0.49;
-    stageWidthFrac = isSemesta ? 0.44 : 0.42;
-    stageHeightFrac = isSemesta ? 0.5 : 0.52;
-    settledScale = isSemesta ? 0.96 : 1.0;
+    // Clean 2-column split inside max-w-7xl px-20:
+    // left typography column, right 3D stage column (height: 560px / 62vh).
+    const containerW = Math.min(profile.width, 1280);
+    const innerLeft = (profile.width - containerW) * 0.5 + 80;
+    const innerW = Math.max(containerW - 160, 480);
+    const rightColCenterPx = innerLeft + innerW * 0.74;
+    const rightColWidthPx = innerW * 0.5;
+    const desktopStageH = Math.max(560, profile.height * 0.62);
+    centerXFrac = rightColCenterPx / Math.max(profile.width, 1);
+    centerYFrac = 0.5;
+    stageWidthFrac = clamp(rightColWidthPx / Math.max(profile.width, 1), 0.28, 0.48);
+    stageHeightFrac = clamp(desktopStageH / Math.max(profile.height, 1), 0.54, 0.78);
+    settledScale = 1.0;
   } else if (profile.isLandscapePhone) {
-    centerXFrac = isTextLeft ? 0.74 : 0.26;
-    centerYFrac = 0.48;
-    stageWidthFrac = 0.42;
-    stageHeightFrac = 0.62;
-    settledScale = 0.92;
+    centerXFrac = 0.73;
+    centerYFrac = 0.5;
+    stageWidthFrac = 0.44;
+    stageHeightFrac = 0.68;
+    settledScale = 1.0;
   } else if (profile.isTabletPortrait) {
+    // Tablet (768px - 1024px): 430px (44vh) container height
+    const tabletStageH = Math.max(430, profile.height * 0.44);
     centerXFrac = 0.5;
-    centerYFrac = isSemesta ? 0.365 : 0.37;
-    stageWidthFrac = isSemesta ? 0.56 : 0.54;
-    stageHeightFrac = isSemesta ? 0.36 : 0.38;
-    settledScale = isSemesta ? 0.88 : 0.86;
+    centerYFrac = 0.43;
+    stageWidthFrac = 0.78;
+    stageHeightFrac = clamp(tabletStageH / Math.max(profile.height, 1), 0.4, 0.5);
+    settledScale = 1.0;
   } else {
-    // Smartphone portrait: fixed centered visual slot above the full Reflection paragraph
+    // Mobile (< 768px): 330px (40vh) container height
+    const mobileStageH = Math.max(330, profile.height * 0.4);
     centerXFrac = 0.5;
-    centerYFrac = isSemesta ? 0.335 : 0.335;
-    stageWidthFrac = isSemesta ? 0.68 : 0.68;
-    stageHeightFrac = isSemesta ? 0.3 : 0.32;
-    settledScale = isSemesta ? 0.84 : 0.82;
+    centerYFrac = 0.44;
+    stageWidthFrac = 0.84;
+    stageHeightFrac = clamp(mobileStageH / Math.max(profile.height, 1), 0.34, 0.44);
+    settledScale = 1.0;
   }
 
   // Exact Center-Depth Emergence scale: 0.60x -> 1.00x -> 0.60x (zero overshoot)

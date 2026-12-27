@@ -827,7 +827,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
             </SectionHeaderRow>
           </div>
 
-          <div className="mx-auto w-full max-w-[1380px] px-6 pb-[7.5svh] sm:px-10 sm:pb-[7svh] md:px-12 lg:px-14 lg:pb-[6svh] xl:px-16">
+          <div className="mx-auto w-full max-w-7xl px-6 pb-[7.5svh] sm:pb-[7svh] md:px-12 lg:px-20 lg:pb-[6svh]">
             <h1 className="flex w-full flex-col items-start drop-shadow-[0_8px_32px_rgba(0,0,0,0.92)]">
               <span
                 ref={headlineLeadRef}
@@ -870,7 +870,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
         className="relative h-[225svh]"
       >
         <div className="pointer-events-none sticky top-0 z-20 flex h-[100svh] w-full flex-col justify-start pt-[56svh] sm:pt-[57svh]">
-          <div className="mx-auto w-full max-w-[1380px] px-6 sm:px-10 md:px-12 lg:px-14 xl:px-16">
+          <div className="mx-auto w-full max-w-7xl px-6 md:px-12 lg:px-20">
             <div className="relative w-full max-w-full sm:max-w-[560px] md:max-w-[640px] lg:max-w-[740px] xl:max-w-[820px]">
               {/* Invisible layout & accessible paragraph matching exact native wrapping */}
               <p
@@ -926,7 +926,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
       {/* 3. STAGE 03 — SECOND NARRATIVE (scroll-synchronized word-by-word blur-to-focus as 3D object passes through) */}
       <div
         data-stage-band="3"
-        className="pointer-events-none relative z-20 mx-auto w-full max-w-[1380px] px-6 pt-[22svh] pb-[48svh] sm:px-10 sm:pt-[24svh] sm:pb-[52svh] md:px-12 lg:px-14 xl:px-16"
+        className="pointer-events-none relative z-20 mx-auto w-full max-w-7xl px-6 pt-[22svh] pb-[48svh] sm:pt-[24svh] sm:pb-[52svh] md:px-12 lg:px-20"
       >
         <p
           ref={stage3TextRef}
@@ -955,7 +955,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
       {/* 4. STAGE 04 — FINAL NARRATIVE (same scroll-synchronized word-by-word blur-to-focus as 3D object passes through) */}
       <div
         data-stage-band="4"
-        className="pointer-events-none relative z-20 mx-auto w-full max-w-[1380px] px-6 pb-[22svh] sm:px-10 sm:pb-[24svh] md:px-12 lg:px-14 xl:px-16"
+        className="pointer-events-none relative z-20 mx-auto w-full max-w-7xl px-6 pb-[22svh] sm:pb-[24svh] md:px-12 lg:px-20"
       >
         <p
           ref={stage4TextRef}

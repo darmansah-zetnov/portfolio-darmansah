@@ -55,7 +55,6 @@ export function PrincipleSection({
 }: PrincipleSectionProps) {
   const pendingCopy = MANUSCRIPT_PENDING_COPY[language];
   const paragraphs = principle.reflection[language];
-  const isTextLeft = principle.desktopAlign === 'text-left';
   const indexNum = parseInt(principle.number, 10) - 1;
   const number = principle.number;
   const slug = getPrincipleSlug(principle);
@@ -77,6 +76,8 @@ export function PrincipleSection({
       <SectionHeaderRow topPadding={isSemesta ? 'pt-5 sm:pt-6' : 'pt-4 sm:pt-6'}>
         <p
           aria-label={number}
+          data-editorial-reveal=""
+          style={{ '--reveal-delay': '0ms' } as React.CSSProperties}
           className={`philosophy-display-numeral whitespace-nowrap text-[clamp(3.75rem,16vw,4.5rem)] tracking-[0.02em] transition-colors duration-300 sm:text-[clamp(4.25rem,9.5vw,5rem)] lg:text-[clamp(4.85rem,6.2vw,5.75rem)] ${
             isActive ? 'text-[#F4F1F8]' : 'text-[#F4F1F8]/84'
           }`}
@@ -91,27 +92,13 @@ export function PrincipleSection({
             (Title -> Subtitle -> 3D Object -> Reflection) beneath the header numeral,
             with PrincipleNavigation anchored at the true bottom edge of the section.
             Tablet Landscape & Desktop: clean alternating 2-column editorial layout */}
-        <div
-          className={`grid grid-cols-1 gap-4 sm:gap-6 lg:items-center ${
-            principle.sculptureKey === 'p01'
-              ? 'lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.18fr)] lg:gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.06fr)] xl:gap-12 2xl:grid-cols-[minmax(0,0.98fr)_minmax(0,1.04fr)] 2xl:gap-14'
-              : 'lg:grid-cols-12 lg:gap-12'
-          }`}
-        >
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12 lg:items-center lg:gap-12">
           {/* Column: Living 3D Sculpture slot (seamless OLED black, zero frame, zero container) */}
-          <div
-            className={`order-2 my-3 flex justify-center sm:my-5 lg:my-0 ${
-              principle.sculptureKey === 'p01' ? 'lg:col-span-1' : 'lg:col-span-6'
-            } ${isTextLeft ? 'lg:order-2' : 'lg:order-1'}`}
-          >
+          <div className="order-2 my-3 flex justify-center sm:my-5 lg:order-2 lg:col-span-6 lg:my-0">
             <div
               ref={(el) => registerAnchor(principle.sculptureKey, el)}
               data-sculpture-anchor={principle.sculptureKey}
-              className={
-                principle.sculptureKey === 'p01'
-                  ? 'semesta-planet-levitate relative h-[188px] w-full max-w-[360px] sm:h-[260px] sm:max-w-[704px] [@media(min-width:640px)_and_(max-width:1023px)_and_(min-height:600px)]:h-[296px] lg:h-[340px] lg:max-w-none xl:h-[380px] 2xl:h-[410px]'
-                  : 'relative h-[228px] w-[228px] sm:h-[320px] sm:w-[320px] lg:h-[360px] lg:w-[360px]'
-              }
+              className="relative h-[330px] max-h-[40vh] w-full max-w-[340px] md:h-[430px] md:max-h-[44vh] md:max-w-[500px] lg:h-[62vh] lg:min-h-[560px] lg:max-h-none lg:w-full lg:max-w-[580px]"
               aria-hidden="true"
             >
               {webglFallback && (
@@ -121,13 +108,11 @@ export function PrincipleSection({
           </div>
 
           {/* Column: Indonesian Title -> Bright Lavender Italic Subtitle + Reflection + Controls */}
-          <div
-            className={`contents lg:block ${
-              principle.sculptureKey === 'p01' ? 'lg:col-span-1' : 'lg:col-span-6'
-            } ${isTextLeft ? 'lg:order-1' : 'lg:order-2'}`}
-          >
+          <div className="contents lg:order-1 lg:col-span-6 lg:block lg:max-w-[520px]">
             <div className="order-1 space-y-1 sm:space-y-1.5">
               <h3
+                data-editorial-reveal=""
+                style={{ '--reveal-delay': '80ms' } as React.CSSProperties}
                 className={
                   isSemesta
                     ? 'philosophy-heading text-3xl tracking-tight text-white sm:text-4xl'
@@ -138,18 +123,20 @@ export function PrincipleSection({
               </h3>
 
               <p
-                className={
-                  isSemesta
-                    ? 'philosophy-subtitle text-[1.0625rem] leading-[1.35] sm:text-[1.1875rem] lg:text-[1.22rem]'
-                    : 'philosophy-subtitle text-[clamp(1.125rem,2.2vw,1.375rem)] leading-[1.35] tracking-[-0.005em]'
-                }
+                data-editorial-reveal=""
+                style={{ '--reveal-delay': '150ms' } as React.CSSProperties}
+                className="philosophy-subtitle"
               >
-                {headingSubtitle}
+                <span className="philosophy-subtitle-text">{headingSubtitle}</span>
               </p>
             </div>
 
             {/* Reflection block: Order 3 on mobile/tablet portrait, directly below heading on desktop */}
-            <div className="order-3 mt-1 sm:mt-2 lg:mt-8">
+            <div
+              data-editorial-reveal=""
+              style={{ '--reveal-delay': '220ms' } as React.CSSProperties}
+              className="order-3 mt-1 sm:mt-2 lg:mt-8"
+            >
               <div className={isSemesta ? '' : 'space-y-3'}>
                 {!isSemesta && (
                   <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#A5A0AD]">

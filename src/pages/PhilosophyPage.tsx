@@ -18,6 +18,7 @@ import {
   type PrinciplesCinematicStageHandle,
 } from '../components/philosophy/PrinciplesCinematicStage';
 import { ClosingReflection } from '../components/philosophy/ClosingReflection';
+import { ReadingProgressHairline } from '../components/philosophy/ReadingProgressHairline';
 
 export function PhilosophyPage() {
   const { language } = useLanguage();
@@ -163,8 +164,39 @@ export function PhilosophyPage() {
     return () => observer.disconnect();
   }, []);
 
+  // One-time choreographed editorial scroll-reveal for [data-editorial-reveal] typography elements
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const targets = Array.from(document.querySelectorAll<HTMLElement>('[data-editorial-reveal]'));
+    if (targets.length === 0) return;
+
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || typeof IntersectionObserver === 'undefined') {
+      targets.forEach((el) => el.setAttribute('data-editorial-reveal', 'visible'));
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (let i = 0; i < entries.length; i += 1) {
+          const entry = entries[i];
+          if (entry.isIntersecting) {
+            entry.target.setAttribute('data-editorial-reveal', 'visible');
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { rootMargin: '0px 0px -6% 0px', threshold: 0.08 }
+    );
+
+    targets.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [language]);
+
   return (
     <div className="philosophy-type relative min-h-screen bg-[#000000] text-[#F4F1F8]">
+      <ReadingProgressHairline />
+
       <div className="relative">
         <PhilosophyHero language={language} />
 

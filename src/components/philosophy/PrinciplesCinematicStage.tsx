@@ -1083,7 +1083,7 @@ export const PrinciplesCinematicStage = forwardRef<
           data-testid="principles-cinematic-stage"
           className="relative h-[100svh] w-full overflow-hidden bg-transparent [height:100dvh]"
         >
-          {/* Single persistent WebGL scene scoped exclusively inside the pinned Ten Principles stage */}
+          {/* Single persistent WebGL scene kept mounted for continuous 60 FPS scrolling */}
           <Suspense fallback={null}>
             <LazyPhilosophy3DScene
               activeSculptureKey={activeSculptureKey}
@@ -1094,7 +1094,6 @@ export const PrinciplesCinematicStage = forwardRef<
             />
           </Suspense>
           {principles.map((principle, idx) => {
-            const isTextLeft = principle.desktopAlign === 'text-left';
             const isSemesta = principle.id === 'p-01';
             const slug = getPrincipleSlug(principle);
             const fullText = fullTexts[idx];
@@ -1135,9 +1134,7 @@ export const PrinciplesCinematicStage = forwardRef<
                       domRefs.current[idx].fallback = el;
                     }}
                     aria-hidden="true"
-                    className={`pointer-events-none absolute left-1/2 top-[34%] h-[180px] w-[180px] -translate-x-1/2 -translate-y-1/2 sm:h-[240px] sm:w-[240px] lg:top-1/2 lg:h-[340px] lg:w-[340px] ${
-                      isTextLeft ? 'lg:left-[72%]' : 'lg:left-[28%]'
-                    }`}
+                    className="pointer-events-none absolute left-1/2 top-[44%] h-[330px] max-h-[40vh] w-[330px] max-w-[82vw] -translate-x-1/2 -translate-y-1/2 md:h-[430px] md:max-h-[44vh] md:w-[430px] lg:left-[72%] lg:top-1/2 lg:h-[62vh] lg:min-h-[560px] lg:max-h-none lg:w-[540px] lg:max-w-[44vw]"
                   >
                     <SculptureFallbackSvg index={idx} accentHex={principle.accentHex} />
                   </div>
@@ -1145,12 +1142,8 @@ export const PrinciplesCinematicStage = forwardRef<
 
                 <div className="philosophy-container flex h-full flex-col justify-between pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-4 [@media(max-height:700px)]:pt-3 sm:pb-8 sm:pt-7 lg:grid lg:grid-cols-12 lg:items-center lg:gap-12 lg:py-10">
                   {/* Text column: full vertical flex on mobile/tablet portrait (header top, reflection bottom),
-                      unified alternating editorial column on desktop */}
-                  <div
-                    className={`flex h-full flex-col justify-between lg:col-span-6 lg:h-auto lg:justify-center ${
-                      isTextLeft ? 'lg:col-start-1' : 'lg:col-start-7'
-                    }`}
-                  >
+                      clean left editorial column (max-width: 520px) on desktop (> 1024px) */}
+                  <div className="flex h-full flex-col justify-between lg:col-span-6 lg:col-start-1 lg:h-auto lg:max-w-[520px] lg:justify-center">
                     {/* Phase A: Display Numeral + Indonesian Title + Bright Lavender Italic Subtitle */}
                     <div
                       ref={(el) => {
@@ -1189,13 +1182,9 @@ export const PrinciplesCinematicStage = forwardRef<
                             domRefs.current[idx].subtitle = el;
                           }}
                           style={isSemesta ? { opacity: 0 } : undefined}
-                          className={
-                            isSemesta
-                              ? 'philosophy-subtitle text-[0.975rem] leading-[1.32] sm:text-[1.15rem] lg:text-[1.22rem]'
-                              : 'philosophy-subtitle text-[clamp(0.975rem,2.2vw,1.375rem)] leading-[1.32] tracking-[-0.005em]'
-                          }
+                          className="philosophy-subtitle"
                         >
-                          {headingSubtitle}
+                          <span className="philosophy-subtitle-text">{headingSubtitle}</span>
                         </p>
                       </div>
                     </div>

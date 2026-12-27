@@ -96,9 +96,13 @@ export function PhilosophyContents({
       data-contents-expanded={expandedChapterId !== null ? 'true' : 'false'}
       className="relative z-30 mt-0 flex min-h-[100svh] scroll-mt-0 flex-col overflow-x-clip bg-[#000000] pt-16 sm:pt-24 lg:pt-28"
     >
-      <div className="philosophy-container mx-auto flex max-w-[1440px] flex-1 flex-col pb-24 sm:pb-28 lg:pb-36">
+      <div className="philosophy-container mx-auto flex max-w-7xl flex-1 flex-col pb-24 sm:pb-28 lg:pb-36">
         {/* Heading Area: preserved copy grouped as a unified editorial header */}
-        <header className="philosophy-type pr-12 sm:pr-14">
+        <header
+          data-editorial-reveal=""
+          style={{ '--reveal-delay': '0ms' } as React.CSSProperties}
+          className="philosophy-type pr-12 sm:pr-14"
+        >
           <h2 id="contents-heading" className="philo-subheading-1">
             Contents
           </h2>
@@ -113,7 +117,7 @@ export function PhilosophyContents({
           className="philosophy-type mt-14 w-full sm:mt-16 lg:mt-20"
         >
           <ol className="divide-y divide-[var(--philo-divider-color)] border-y border-[var(--philo-divider-color)]">
-            {PHILOSOPHY_CHAPTERS.map((chapter) => {
+            {PHILOSOPHY_CHAPTERS.map((chapter, chapterIdx) => {
               const isExpanded = expandedChapterId === chapter.id;
               const isActive = chapter.id === activeChapterId;
               const chapterPrinciples = getPrinciplesForChapter(chapter.id);
@@ -126,7 +130,12 @@ export function PhilosophyContents({
               const panelId = `contents-panel-${chapter.id}`;
 
               return (
-                <li key={chapter.id} data-chapter-active={isActive ? 'true' : undefined}>
+                <li
+                  key={chapter.id}
+                  data-chapter-active={isActive ? 'true' : undefined}
+                  data-editorial-reveal=""
+                  style={{ '--reveal-delay': `${80 + chapterIdx * 75}ms` } as React.CSSProperties}
+                >
                   <button
                     id={triggerId}
                     type="button"

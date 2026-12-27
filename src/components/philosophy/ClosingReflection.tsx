@@ -957,7 +957,12 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
       >
         <div ref={stageRef} className="relative flex flex-col">
           <div className="philosophy-container relative z-20">
-            <div ref={textBlockRef} className="mx-auto w-full max-w-[60ch] text-left">
+            <div
+              ref={textBlockRef}
+              data-editorial-reveal=""
+              style={{ '--reveal-delay': '0ms' } as React.CSSProperties}
+              className="mx-auto w-full max-w-[60ch] text-left"
+            >
               {renderUnifiedParagraph()}
             </div>
           </div>
