@@ -861,6 +861,7 @@ export function Philosophy3DScene({
         let renderedSpanPx = 300;
         if (obj.mobileWidthFraction && obj.visualSpan) {
           const opt = obj.opticalScale ?? 1.0;
+          const VISUAL_SCALE_BOOST = 1.08;
           if (obj.verticalSpan) {
             let canonicalW: number;
             let canonicalH: number;
@@ -869,38 +870,40 @@ export function Philosophy3DScene({
 
             if (vw < 768) {
               // Mobile portrait (< 768px): width-driven canonical box (~72% of content width)
-              // with height ceiling applied only when the stage is genuinely shorter (e.g. 360x640 / 390x660).
+              // × 1.08 visual scale boost, clamped safely inside the flexible visual stage.
               const contentW = semestaGap ? semestaGap.stageWidth : Math.max(vw - 40, 260);
-              canonicalW = contentW * 0.72 * opt;
-              canonicalH = contentW * 0.72 * opt;
-              maxWidthPx = contentW * 0.82;
+              canonicalW = contentW * 0.72 * opt * VISUAL_SCALE_BOOST;
+              canonicalH = contentW * 0.72 * opt * VISUAL_SCALE_BOOST;
+              maxWidthPx = contentW * 0.94;
               safeHeightPx = semestaGap
-                ? Math.max(semestaGap.gapHeight * 0.84, 72)
-                : Math.min(vh * 0.36, 300);
+                ? Math.min(semestaGap.gapHeight * 0.9, Math.max(semestaGap.gapHeight - 16, 72))
+                : Math.min(vh * 0.39, 324);
             } else if (vw <= 1024 && vw > vh && vh < 600) {
-              // Landscape phone: balanced right-column box
-              const baseSize = Math.min(vw * 0.32, vh * 0.64);
+              // Landscape phone: balanced right-column box × 1.08 visual scale boost
+              const baseSize = Math.min(vw * 0.32, vh * 0.64) * VISUAL_SCALE_BOOST;
               canonicalW = baseSize * opt;
               canonicalH = baseSize * opt;
-              maxWidthPx = vw * 0.42;
-              safeHeightPx = Math.min(vh * 0.66, stageH * 0.96);
+              maxWidthPx = vw * 0.44;
+              safeHeightPx = Math.min(vh * 0.72, stageH * 0.96);
             } else if (vw <= 1024) {
               // Tablet portrait (768px - 1024px): width-driven canonical box (~62% of content width)
+              // × 1.08 visual scale boost, clamped safely inside the flexible visual stage.
               const contentW = semestaGap ? semestaGap.stageWidth : Math.max(vw - 80, 480);
-              canonicalW = contentW * 0.62 * opt;
-              canonicalH = contentW * 0.62 * opt;
-              maxWidthPx = contentW * 0.74;
+              canonicalW = contentW * 0.62 * opt * VISUAL_SCALE_BOOST;
+              canonicalH = contentW * 0.62 * opt * VISUAL_SCALE_BOOST;
+              maxWidthPx = contentW * 0.84;
               safeHeightPx = semestaGap
-                ? Math.max(semestaGap.gapHeight * 0.84, 120)
-                : Math.min(vh * 0.44, 420);
+                ? Math.min(semestaGap.gapHeight * 0.9, Math.max(semestaGap.gapHeight - 24, 120))
+                : Math.min(vh * 0.47, 454);
             } else {
               // Desktop (> 1024px): canonical box inside right 3D stage column (560px / 62vh)
+              // × 1.08 visual scale boost.
               const desktopZoneH = Math.max(560, vh * 0.62);
-              const baseSize = Math.min(stageW * 0.68, desktopZoneH * 0.68);
+              const baseSize = Math.min(stageW * 0.68, desktopZoneH * 0.68) * VISUAL_SCALE_BOOST;
               canonicalW = baseSize * opt;
               canonicalH = baseSize * opt;
-              maxWidthPx = stageW * 0.9;
-              safeHeightPx = Math.min(desktopZoneH, vh * 0.78);
+              maxWidthPx = stageW * 0.94;
+              safeHeightPx = Math.min(desktopZoneH * 1.04, vh * 0.82);
             }
 
             const fitW = Math.min(canonicalW, maxWidthPx) / obj.visualSpan;
@@ -913,19 +916,19 @@ export function Philosophy3DScene({
             const isMobile = vw < 768;
             const contentW = semestaGap ? semestaGap.stageWidth : vw - (isMobile ? 40 : 80);
             const targetWorldSpan = isMobile
-              ? contentW * 0.72 * opt * pxToWorld
+              ? contentW * 0.72 * opt * VISUAL_SCALE_BOOST * pxToWorld
               : vw <= 1024
-                ? contentW * 0.62 * opt * pxToWorld
-                : stageW * pxToWorld * 0.65 * opt;
+                ? contentW * 0.62 * opt * VISUAL_SCALE_BOOST * pxToWorld
+                : stageW * pxToWorld * 0.65 * opt * VISUAL_SCALE_BOOST;
             const maxHeightPx = isMobile
               ? semestaGap
-                ? Math.max(semestaGap.gapHeight * 0.84, 72)
-                : 280
+                ? Math.min(semestaGap.gapHeight * 0.9, Math.max(semestaGap.gapHeight - 16, 72))
+                : 302
               : vw <= 1024
                 ? semestaGap
-                  ? Math.max(semestaGap.gapHeight * 0.84, 120)
-                  : 380
-                : Math.max(560, vh * 0.62);
+                  ? Math.min(semestaGap.gapHeight * 0.9, Math.max(semestaGap.gapHeight - 24, 120))
+                  : 410
+                : Math.max(560, vh * 0.62) * 1.04;
             const safeSpan = Math.min(targetWorldSpan, maxHeightPx * pxToWorld * (obj.mobileMaxAspect ?? 1.14));
             baseObjectScale = safeSpan / obj.visualSpan;
             renderedSpanPx = safeSpan / pxToWorld;

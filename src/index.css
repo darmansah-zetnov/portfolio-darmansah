@@ -175,7 +175,8 @@
 }
 
 @layer components {
-  /* Unified full-justified editorial typesetting for /philosophy principle reflections:
+  /* Unified full-justified editorial typesetting for /philosophy principle reflections
+     across all viewports (mobile portrait, mobile landscape, tablet, and desktop):
      flush left & right on every non-final line, left-aligned last line, zero hyphenation. */
   .reflection-text,
   .philosophy-body-justify {
@@ -196,6 +197,11 @@
     text-align: justify;
     text-align-last: justify;
     text-justify: inter-word;
+    -webkit-hyphens: none;
+    -ms-hyphens: none;
+    hyphens: none;
+    word-break: normal;
+    overflow-wrap: normal;
     word-spacing: normal;
     letter-spacing: normal;
     white-space: nowrap;
@@ -205,6 +211,11 @@
   .philosophy-body-justify-line-last {
     text-align: left;
     text-align-last: left;
+    -webkit-hyphens: none;
+    -ms-hyphens: none;
+    hyphens: none;
+    word-break: normal;
+    overflow-wrap: normal;
     word-spacing: normal;
     letter-spacing: normal;
     white-space: nowrap;

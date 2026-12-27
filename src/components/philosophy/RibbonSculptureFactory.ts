@@ -382,16 +382,16 @@ export interface BuiltRibbonSculpture {
  * Preserves aspect ratio, geometry, orientation, and animation scale untouched.
  */
 const OPTICAL_PERCEIVED_SCALE: Record<PrincipleSculptureKey, number> = {
-  p01: 0.94, // Dense intersecting double orbits (fill 0.58)
-  p02: 1.04, // Horizontal S-wave (aspect 1.89)
-  p03: 1.0,  // Open 270° crescent arc (aspect 0.95)
-  p04: 1.0,  // Ascending helical spiral (aspect 1.06)
-  p05: 1.04, // Wide folded horizontal ribbon (aspect 2.21)
-  p06: 1.0,  // Two mirrored curved ribbons (aspect 0.93)
-  p07: 1.04, // Tall rounded-square loop frame (aspect 0.87)
-  p08: 1.08, // Three thin radial arcs framing open space (fill 0.20)
-  p09: 1.02, // Horizontal loop + resolved line (aspect 1.93)
-  p10: 0.94, // Dense horizontal infinity ribbon (fill 0.61)
+  p01: 0.92, // Dense intersecting double orbits (fill 0.532, aspect 1.02)
+  p02: 1.08, // Horizontal S-wave (fill 0.394, aspect 1.89)
+  p03: 0.97, // Open 270° crescent arc (fill 0.319, aspect 0.95)
+  p04: 0.97, // Ascending helical spiral (fill 0.318, aspect 1.06)
+  p05: 1.12, // Wide folded horizontal ribbon (fill 0.445, aspect 2.21)
+  p06: 0.96, // Two mirrored curved ribbons (fill 0.411, aspect 0.93)
+  p07: 1.01, // Tall rounded-square loop frame (fill 0.320, aspect 0.87)
+  p08: 1.06, // Three thin radial arcs framing open space (fill 0.176, aspect 1.03)
+  p09: 1.05, // Horizontal loop + resolved line (fill 0.503, aspect 1.93)
+  p10: 1.02, // Horizontal infinity ribbon (fill 0.486, aspect 1.68)
 };
 
 /**
