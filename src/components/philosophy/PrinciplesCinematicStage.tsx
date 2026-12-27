@@ -186,6 +186,12 @@ function applyReflectionLineExit(refs: PrincipleDomRefs, exitProgress: number) {
       if (wrap.style.filter !== '' && wrap.style.filter !== 'none') {
         wrap.style.filter = 'none';
       }
+      if (wrap.style.transform !== '' && wrap.style.transform !== 'none') {
+        wrap.style.transform = 'none';
+      }
+      if (wrap.style.willChange !== '' && wrap.style.willChange !== 'auto') {
+        wrap.style.willChange = 'auto';
+      }
     }
     return;
   }
@@ -1146,7 +1152,7 @@ export const PrinciplesCinematicStage = forwardRef<
                       domRefs.current[idx].fallback = el;
                     }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-1/2 top-[42%] h-[270px] max-h-[300px] min-h-[210px] w-[270px] max-w-[82vw] -translate-x-1/2 -translate-y-1/2 md:h-[380px] md:max-h-[420px] md:min-h-[280px] md:w-[380px] min-[1025px]:left-[72%] min-[1025px]:top-1/2 min-[1025px]:h-[62vh] min-[1025px]:min-h-[560px] min-[1025px]:max-h-none min-[1025px]:w-[540px] min-[1025px]:max-w-[44vw]"
+                    className="principle-webgl-fallback pointer-events-none absolute left-1/2 top-[42%] h-[270px] max-h-[300px] min-h-[210px] w-[270px] max-w-[82vw] -translate-x-1/2 -translate-y-1/2 md:h-[380px] md:max-h-[420px] md:min-h-[280px] md:w-[380px] min-[1025px]:left-[72%] min-[1025px]:top-1/2 min-[1025px]:h-[62vh] min-[1025px]:min-h-[560px] min-[1025px]:max-h-none min-[1025px]:w-[540px] min-[1025px]:max-w-[44vw]"
                   >
                     <SculptureFallbackSvg index={idx} accentHex={principle.accentHex} />
                   </div>

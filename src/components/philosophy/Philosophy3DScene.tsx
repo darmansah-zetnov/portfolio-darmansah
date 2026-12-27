@@ -278,9 +278,29 @@ export function Philosophy3DScene({
       return top;
     };
 
+    const portraitGapCache = new Map<
+      SculptureKey,
+      { centerY: number; gapHeight: number; stageWidth: number } | null
+    >();
+    let lastGapLang = typeof document !== 'undefined' ? document.documentElement.lang : 'en';
+    let lastGapVw = initialSize.w;
+    let lastGapVh = initialSize.h;
+    const clearPortraitGapCache = () => {
+      portraitGapCache.clear();
+    };
+
     const measurePrinciplePortraitGap = (
       sculptureKey: SculptureKey
     ): { centerY: number; gapHeight: number; stageWidth: number } | null => {
+      const currentLang = typeof document !== 'undefined' ? document.documentElement.lang : 'en';
+      if (currentLang !== lastGapLang) {
+        lastGapLang = currentLang;
+        portraitGapCache.clear();
+      }
+      if (portraitGapCache.has(sculptureKey)) {
+        return portraitGapCache.get(sculptureKey) ?? null;
+      }
+
       const principleId = `p-${sculptureKey.slice(1)}`;
       const article = document.querySelector<HTMLElement>(`[data-principle-id="${principleId}"]`);
       if (!article) return null;
@@ -289,11 +309,13 @@ export function Philosophy3DScene({
       const stageEl = article.querySelector<HTMLElement>('[data-visual-stage]');
       if (stageEl && stageEl.offsetHeight >= 60 && stageEl.offsetWidth > 0) {
         const top = measureOffsetTopWithin(stageEl, article);
-        return {
+        const measured = {
           centerY: top + stageEl.offsetHeight * 0.5,
           gapHeight: stageEl.offsetHeight,
           stageWidth: stageEl.offsetWidth,
         };
+        portraitGapCache.set(sculptureKey, measured);
+        return measured;
       }
 
       // Fallback: untransformed span between Heading Area bottom and Reflection Area top
@@ -306,11 +328,13 @@ export function Philosophy3DScene({
       const reflectionTop = measureOffsetTopWithin(reflectionEl, article);
       const gapHeight = reflectionTop - headingBottom;
       if (gapHeight < 80) return null;
-      return {
+      const measured = {
         centerY: headingBottom + gapHeight * 0.5,
         gapHeight,
         stageWidth: Math.max(reflectionEl.offsetWidth, article.offsetWidth - 48),
       };
+      portraitGapCache.set(sculptureKey, measured);
+      return measured;
     };
 
     const pointer = { targetX: 0, targetY: 0, x: 0, y: 0 };
@@ -489,6 +513,11 @@ export function Philosophy3DScene({
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h, false);
+      if (w !== lastGapVw || h !== lastGapVh) {
+        lastGapVw = w;
+        lastGapVh = h;
+        clearPortraitGapCache();
+      }
     };
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
@@ -551,6 +580,11 @@ export function Philosophy3DScene({
       pointer.y = THREE.MathUtils.damp(pointer.y, pointer.targetY, 3.0, dt);
 
       const { w: vw, h: vh } = getViewportSize();
+      if (vw !== lastGapVw || vh !== lastGapVh) {
+        lastGapVw = vw;
+        lastGapVh = vh;
+        clearPortraitGapCache();
+      }
 
       // Compute visible world dimensions at z=0 so coordinates map 1:1 to stage space
       const worldHeight = 2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * activeCameraZ;
@@ -775,11 +809,43 @@ export function Philosophy3DScene({
           const cue = tlState.cues[key];
           if (!cue || cue.opacity < 0.005) {
             const existing = slots.get(key);
-            if (existing) {
-              existing.opacity = THREE.MathUtils.damp(existing.opacity, 0, dampRate * 1.4, dt);
+            if (existing && existing.obj.group.visible) {
+              // Immediately clear non-adjacent sculptures after programmatic jumps / fast scrubs
+              // so an outgoing model never ghosts behind a distant destination sculpture.
+              const isNonAdjacent = Math.abs(tlState.activeIndex - i) > 1;
+              existing.opacity = isNonAdjacent
+                ? 0
+                : THREE.MathUtils.damp(existing.opacity, 0, dampRate * 2.2, dt);
               if (existing.opacity < 0.01) {
                 existing.opacity = 0;
+                existing.positioned = false;
                 existing.obj.group.visible = false;
+              } else {
+                const { obj: fadeObj } = existing;
+                for (let pm = 0; pm < fadeObj.physicalMaterials.length; pm++) {
+                  const pMat = fadeObj.physicalMaterials[pm];
+                  const baseAlpha = (pMat.userData.baseAlpha as number | undefined) ?? 1;
+                  const baseEmissiveIntensity =
+                    (pMat.userData.baseEmissiveIntensity as number | undefined) ?? 0;
+                  if (!pMat.transparent) pMat.transparent = true;
+                  pMat.opacity = THREE.MathUtils.clamp(existing.opacity * baseAlpha, 0, 1);
+                  if (baseEmissiveIntensity > 0) {
+                    pMat.emissiveIntensity = baseEmissiveIntensity * existing.opacity;
+                  }
+                }
+                for (let sm = 0; sm < fadeObj.shaderMaterials.length; sm++) {
+                  fadeObj.shaderMaterials[sm].uniforms.uOpacity.value = existing.opacity;
+                }
+                for (let pu = 0; pu < fadeObj.physicalUniforms.length; pu++) {
+                  fadeObj.physicalUniforms[pu].uOpacity.value = existing.opacity;
+                }
+                for (let m = 0; m < fadeObj.extraMaterials.length; m++) {
+                  const mat = fadeObj.extraMaterials[m];
+                  if ('opacity' in mat) {
+                    mat.transparent = true;
+                    mat.opacity = existing.opacity * (mat instanceof THREE.LineBasicMaterial ? 0.44 : 1);
+                  }
+                }
               }
             }
             continue;
