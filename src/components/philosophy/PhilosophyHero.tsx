@@ -408,7 +408,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
         const driftX = exitT * (isNarrow ? 48 : 84);
         const driftY = exitT * (isNarrow ? 38 : 64);
 
-        // Line 1 — "The mind behind": gentle diagonal drift toward upper-left
+        // Line 1 — "The Mind Behind": gentle diagonal drift toward upper-left
         leadEl.style.opacity = exitOpacity;
         leadEl.style.filter = exitFilter;
         leadEl.style.transform = `translate3d(-${driftX.toFixed(1)}px, -${driftY.toFixed(1)}px, 0)`;
@@ -531,7 +531,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
     let scrollTurn = 0;
     let activeIdx = 0;
 
-    // Subtle responsive upward framing for the hero 3D sculpture while keeping its lower arc touching "The mind behind"
+    // Subtle responsive upward framing for the hero 3D sculpture while keeping its lower arc touching "The Mind Behind"
     const heroCenterFrac = isNarrow ? 0.465 : aspect < 1.15 ? 0.455 : 0.445;
     const postExitCenterFrac = heroCenterFrac - 0.03;
 
@@ -814,7 +814,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
         </div>
       </div>
 
-      {/* 1. STAGE 01 — PINNED HEADLINE EXIT (left-aligned editorial lockup: "The mind behind" / inset "the Work") */}
+      {/* 1. STAGE 01 — PINNED HEADLINE EXIT (left-aligned editorial lockup: "The Mind Behind" / inset "the Work") */}
       <div ref={heroPinTrackRef} className="relative h-[195svh]">
         <header
           ref={heroHeaderRef}
@@ -844,7 +844,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
             </h1>
             <p
               ref={taglineRef}
-              className="philosophy-type mt-[clamp(1.1rem,2.2svh,1.75rem)] text-left text-[clamp(0.9375rem,0.35vw+0.84rem,1.0625rem)] font-light not-italic leading-[1.5] text-[#F4F1F8]/[0.72] drop-shadow-[0_4px_18px_rgba(0,0,0,0.92)]"
+              className="philosophy-type mt-[clamp(1.1rem,2.2svh,1.75rem)] max-md:mt-[calc(clamp(1.1rem,2.2svh,1.75rem)+10px)] text-left text-[clamp(0.9375rem,0.35vw+0.84rem,1.0625rem)] font-light not-italic leading-[1.5] text-[#F4F1F8]/[0.72] drop-shadow-[0_4px_18px_rgba(0,0,0,0.92)]"
             >
               <span
                 style={{

@@ -54,7 +54,7 @@ export interface PrincipleEntry {
 
 export const PHILOSOPHY_HERO = {
   eyebrow: 'Philosophy',
-  headlineLead: 'The mind behind',
+  headlineLead: 'The Mind Behind',
   headlineEmphasis: 'the Work',
   tagline: {
     en: 'A perspective shaped along the way, continually questioned and refined through experience.',
