@@ -835,8 +835,8 @@ export function Philosophy3DScene({
         const targetWorldY = -((centerY / vh) * 2 - 1) * (worldHeight * 0.5);
 
         // Strict uniform responsive scaling across devices (all sculptures normalized to maxDim = 2.84):
-        // Mobile (<768px): 58% of viewport width inside 330px (40vh)
-        // Tablet (768–1024px): 52% of viewport width inside 430px (44vh)
+        // Mobile (<768px): 66% of viewport width inside 360px (42dvh)
+        // Tablet (768–1024px): 60% of viewport width inside 460px (45dvh)
         // Desktop (>1024px): 65% of right 3D stage width inside 560px (62vh)
         const minDimPx = Math.min(rectW, rectH);
         const pxToWorld = worldHeight / vh;
@@ -852,26 +852,26 @@ export function Philosophy3DScene({
             let maxHeightPx: number;
 
             if (vw < 768) {
-              // Mobile (< 768px): 58% of viewport width inside 330px (40vh) container
-              const mobileZoneH = Math.max(330, vh * 0.4);
-              targetWorldSpan = worldWidth * 0.58;
+              // Mobile (< 768px): 66% of viewport width inside 360px (42dvh) container
+              const mobileZoneH = Math.max(360, vh * 0.42);
+              targetWorldSpan = worldWidth * 0.66;
               maxWidthPx = vw - 24;
               maxHeightPx = semestaGap
                 ? Math.min(semestaGap.gapHeight * 0.92, mobileZoneH)
-                : Math.min(mobileZoneH, vh * 0.42);
+                : Math.min(mobileZoneH, vh * 0.44);
             } else if (vw <= 1024 && vw > vh && vh < 600) {
               // Landscape phone
               targetWorldSpan = worldWidth * 0.34;
               maxWidthPx = vw * 0.44;
               maxHeightPx = Math.min(vh * 0.68, stageH * 1.04);
             } else if (vw <= 1024) {
-              // Tablet (768px - 1024px): 52% of viewport width inside 430px (44vh) container
-              const tabletZoneH = Math.max(430, vh * 0.44);
-              targetWorldSpan = worldWidth * 0.52;
+              // Tablet (768px - 1024px): 60% of viewport width inside 460px (45dvh) container
+              const tabletZoneH = Math.max(460, vh * 0.45);
+              targetWorldSpan = worldWidth * 0.6;
               maxWidthPx = vw - 48;
               maxHeightPx = semestaGap
                 ? Math.min(semestaGap.gapHeight * 0.92, tabletZoneH)
-                : Math.min(tabletZoneH, vh * 0.46);
+                : Math.min(tabletZoneH, vh * 0.48);
             } else {
               // Desktop (> 1024px): 65% of right 3D stage width inside 560px (62vh) container
               const desktopZoneH = Math.max(560, vh * 0.62);
@@ -894,14 +894,14 @@ export function Philosophy3DScene({
           } else {
             const isMobile = vw < 768;
             const targetWorldSpan = isMobile
-              ? worldWidth * 0.58
+              ? worldWidth * 0.66
               : vw <= 1024
-                ? worldWidth * 0.52
+                ? worldWidth * 0.6
                 : stageW * pxToWorld * 0.65;
             const maxHeightPx = isMobile
-              ? Math.max(330, vh * 0.4)
+              ? Math.max(360, vh * 0.42)
               : vw <= 1024
-                ? Math.max(430, vh * 0.44)
+                ? Math.max(460, vh * 0.45)
                 : Math.max(560, vh * 0.62);
             const safeSpan = Math.min(targetWorldSpan, maxHeightPx * pxToWorld * (obj.mobileMaxAspect ?? 1.14));
             baseObjectScale = safeSpan / obj.visualSpan;
@@ -910,7 +910,7 @@ export function Philosophy3DScene({
           }
         } else {
           const isMobile = vw < 768;
-          const desiredDiameterWorld = minDimPx * pxToWorld * (isMobile ? 0.58 : 0.65);
+          const desiredDiameterWorld = minDimPx * pxToWorld * (isMobile ? 0.66 : vw <= 1024 ? 0.6 : 0.65);
           baseObjectScale = desiredDiameterWorld / 2.24;
           renderedSpanPx = desiredDiameterWorld / pxToWorld;
           fadeScale = useTimeline ? 1.0 : 0.6 + slot.opacity * 0.4;

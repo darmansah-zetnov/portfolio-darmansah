@@ -32,11 +32,18 @@ export function ReadingProgressHairline() {
     updateProgress();
     window.addEventListener('scroll', scheduleUpdate, { passive: true });
     window.addEventListener('resize', scheduleUpdate, { passive: true });
+    window.visualViewport?.addEventListener('resize', scheduleUpdate, { passive: true });
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleUpdate) : null;
+    resizeObserver?.observe(document.documentElement);
 
     return () => {
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', scheduleUpdate);
       window.removeEventListener('resize', scheduleUpdate);
+      window.visualViewport?.removeEventListener('resize', scheduleUpdate);
+      resizeObserver?.disconnect();
     };
   }, []);
 

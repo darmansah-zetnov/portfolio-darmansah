@@ -28,25 +28,9 @@
     scroll-behavior: smooth;
     color-scheme: dark;
     overflow-x: clip;
-  }
-
-  html[data-book-scroll="true"] {
-    scrollbar-color: rgba(112, 39, 232, 0.6) transparent;
-    scrollbar-width: thin;
-  }
-
-  html[data-book-scroll="true"]::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  html[data-book-scroll="true"]::-webkit-scrollbar-thumb {
-    background: rgba(112, 39, 232, 0.6);
-    border-radius: 4px;
-  }
-
-  html[data-book-scroll="true"]::-webkit-scrollbar-thumb:hover,
-  html[data-book-scroll="true"]::-webkit-scrollbar-thumb:active {
-    background: rgba(112, 39, 232, 0.8);
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
 
   body {
@@ -54,8 +38,24 @@
     color: #f4f1f8;
     min-height: 100vh;
     overflow-x: clip;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
     font-feature-settings: "ss01" on, "cv01" on;
     letter-spacing: 0.008em;
+  }
+
+  /* Cross-browser hidden scrollbar (Chrome, Safari, iOS, Android, Brave) */
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar,
+  html[data-book-scroll="true"]::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  html[data-book-scroll="true"] {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
 
   h1,
@@ -71,25 +71,6 @@
   :focus-visible {
     outline: 1.5px solid #c7a2f2;
     outline-offset: 3px;
-  }
-
-  /* Custom subtle dark scrollbar */
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-
-  ::-webkit-scrollbar-track {
-    background: #000000;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background: #231f2b;
-    border-radius: 4px;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background: #5223b5;
   }
 }
 
@@ -109,9 +90,11 @@
   font-feature-settings: "cv02" on, "cv03" on, "cv04" on, "cv11" on;
 }
 
-.philosophy-heading {
-  font-family: var(--font-philosophy);
-  font-weight: var(--font-heading-weight, 300);
+@layer components {
+  .philosophy-heading {
+    font-family: var(--font-philosophy);
+    font-weight: var(--font-heading-weight, 300);
+  }
 }
 
 .philosophy-numeral {
@@ -126,11 +109,13 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-.philosophy-display-numeral {
-  font-family: var(--font-principle-numeral);
-  font-weight: 300;
-  font-variant-numeric: tabular-nums lining-nums;
-  line-height: 0.84;
+@layer components {
+  .philosophy-display-numeral {
+    font-family: var(--font-principle-numeral);
+    font-weight: 300;
+    font-variant-numeric: tabular-nums lining-nums;
+    line-height: 0.84;
+  }
 }
 
 .philosophy-italic {
@@ -143,10 +128,22 @@
   font-family: var(--font-instrument-serif);
   font-style: italic;
   font-weight: 400;
-  font-size: clamp(1.2rem, 4.5vw, 1.45rem);
+  font-size: 1.375rem;
   line-height: 1.28;
   letter-spacing: 0.01em;
   color: #c084fc;
+}
+
+@media (min-width: 768px) and (max-width: 1024px) {
+  .philosophy-subtitle {
+    font-size: 1.75rem;
+  }
+}
+
+@media (min-width: 1025px) {
+  .philosophy-subtitle {
+    font-size: 1.45rem;
+  }
 }
 
 .philosophy-subtitle-text {

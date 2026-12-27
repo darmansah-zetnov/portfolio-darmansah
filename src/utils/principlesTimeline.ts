@@ -205,20 +205,20 @@ export function computePrincipleSculptureCue(
     stageHeightFrac = 0.68;
     settledScale = 1.0;
   } else if (profile.isTabletPortrait) {
-    // Tablet (768px - 1024px): 430px (44vh) container height
-    const tabletStageH = Math.max(430, profile.height * 0.44);
+    // Tablet (768px - 1024px): 460px (45dvh) container height
+    const tabletStageH = Math.max(460, profile.height * 0.45);
     centerXFrac = 0.5;
     centerYFrac = 0.43;
-    stageWidthFrac = 0.78;
-    stageHeightFrac = clamp(tabletStageH / Math.max(profile.height, 1), 0.4, 0.5);
+    stageWidthFrac = 0.82;
+    stageHeightFrac = clamp(tabletStageH / Math.max(profile.height, 1), 0.42, 0.52);
     settledScale = 1.0;
   } else {
-    // Mobile (< 768px): 330px (40vh) container height
-    const mobileStageH = Math.max(330, profile.height * 0.4);
+    // Mobile (< 768px): 360px (42dvh) container height
+    const mobileStageH = Math.max(360, profile.height * 0.42);
     centerXFrac = 0.5;
     centerYFrac = 0.44;
-    stageWidthFrac = 0.84;
-    stageHeightFrac = clamp(mobileStageH / Math.max(profile.height, 1), 0.34, 0.44);
+    stageWidthFrac = 0.88;
+    stageHeightFrac = clamp(mobileStageH / Math.max(profile.height, 1), 0.36, 0.46);
     settledScale = 1.0;
   }
 

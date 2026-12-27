@@ -1110,7 +1110,7 @@ export const PrinciplesCinematicStage = forwardRef<
             const headingSubtitle = principle.subtitleEn ?? pendingCopy.subtitlePending;
 
             const reflectionTypographyClass =
-              'reflection-text max-w-none text-[12.25px] font-light leading-[1.54] text-[#C8C5CE] [@media(max-height:700px)]:text-[11.5px] [@media(max-height:700px)]:leading-[1.48] sm:max-w-[48ch] sm:text-[13.75px] sm:leading-[1.64] lg:max-w-[52ch] lg:text-[14.5px] lg:leading-[1.68]';
+              'reflection-text max-w-none text-[1rem] font-light leading-[1.72] text-[#D4D4D8] [@media(max-height:700px)]:text-[0.875rem] [@media(max-height:700px)]:leading-[1.52] md:max-w-[640px] md:text-[1.125rem] md:leading-[1.75] md:text-[#D4D4D8] min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]';
 
             return (
               <article
@@ -1134,22 +1134,23 @@ export const PrinciplesCinematicStage = forwardRef<
                       domRefs.current[idx].fallback = el;
                     }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-1/2 top-[44%] h-[330px] max-h-[40vh] w-[330px] max-w-[82vw] -translate-x-1/2 -translate-y-1/2 md:h-[430px] md:max-h-[44vh] md:w-[430px] lg:left-[72%] lg:top-1/2 lg:h-[62vh] lg:min-h-[560px] lg:max-h-none lg:w-[540px] lg:max-w-[44vw]"
+                    className="pointer-events-none absolute left-1/2 top-[44%] h-[360px] max-h-[42dvh] w-[360px] max-w-[82vw] -translate-x-1/2 -translate-y-1/2 md:h-[460px] md:max-h-[45dvh] md:w-[460px] min-[1025px]:left-[72%] min-[1025px]:top-1/2 min-[1025px]:h-[62vh] min-[1025px]:min-h-[560px] min-[1025px]:max-h-none min-[1025px]:w-[540px] min-[1025px]:max-w-[44vw]"
                   >
                     <SculptureFallbackSvg index={idx} accentHex={principle.accentHex} />
                   </div>
                 )}
 
-                <div className="philosophy-container flex h-full flex-col justify-between pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-4 [@media(max-height:700px)]:pt-3 sm:pb-8 sm:pt-7 lg:grid lg:grid-cols-12 lg:items-center lg:gap-12 lg:py-10">
+                <div className="mx-auto flex h-full w-full max-w-7xl flex-col justify-between px-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-4 [@media(max-height:700px)]:pt-3 md:px-10 md:pb-8 md:pt-7 min-[1025px]:grid min-[1025px]:grid-cols-12 min-[1025px]:items-center min-[1025px]:gap-12 min-[1025px]:px-20 min-[1025px]:py-10">
                   {/* Text column: full vertical flex on mobile/tablet portrait (header top, reflection bottom),
+                      centered max-w-[640px] column on tablet (768-1024px),
                       clean left editorial column (max-width: 520px) on desktop (> 1024px) */}
-                  <div className="flex h-full flex-col justify-between lg:col-span-6 lg:col-start-1 lg:h-auto lg:max-w-[520px] lg:justify-center">
+                  <div className="flex h-full flex-col justify-between md:mx-auto md:w-full md:max-w-[640px] min-[1025px]:col-span-6 min-[1025px]:col-start-1 min-[1025px]:mx-0 min-[1025px]:h-auto min-[1025px]:max-w-[520px] min-[1025px]:justify-center">
                     {/* Phase A: Display Numeral + Indonesian Title + Bright Lavender Italic Subtitle */}
                     <div
                       ref={(el) => {
                         domRefs.current[idx].header = el;
                       }}
-                      className="space-y-2 sm:space-y-3 lg:space-y-5"
+                      className="space-y-0 md:space-y-1 min-[1025px]:space-y-5"
                     >
                       <p
                         ref={(el) => {
@@ -1157,12 +1158,12 @@ export const PrinciplesCinematicStage = forwardRef<
                         }}
                         aria-label={principle.number}
                         style={isSemesta ? { opacity: 0 } : undefined}
-                        className="philosophy-display-numeral whitespace-nowrap text-[clamp(3.35rem,14vw,4.25rem)] tracking-[0.02em] text-[#F4F1F8] [@media(max-height:700px)]:text-[clamp(2.9rem,12vw,3.4rem)] sm:text-[clamp(4.25rem,9vw,5rem)] lg:text-[clamp(4.85rem,6.2vw,5.75rem)]"
+                        className="philosophy-display-numeral whitespace-nowrap text-[4rem] leading-[0.95] tracking-[0.02em] text-[#F4F1F8] [@media(max-height:700px)]:text-[3.25rem] md:text-[5.25rem] md:leading-[0.95] min-[1025px]:text-[clamp(4.85rem,6.2vw,5.75rem)] min-[1025px]:leading-[0.84]"
                       >
                         {principle.number}
                       </p>
 
-                      <div className="space-y-0.5 sm:space-y-1.5">
+                      <div className="space-y-1 md:space-y-1.5">
                         <h3
                           ref={(el) => {
                             domRefs.current[idx].title = el;
@@ -1170,8 +1171,8 @@ export const PrinciplesCinematicStage = forwardRef<
                           style={isSemesta ? { opacity: 0 } : undefined}
                           className={
                             isSemesta
-                              ? 'philosophy-heading text-[clamp(1.75rem,5vw,2.5rem)] leading-[1.08] tracking-tight text-white lg:text-[clamp(2.25rem,3.4vw,3rem)]'
-                              : 'philosophy-heading text-[clamp(1.75rem,4.6vw,3.1rem)] leading-[1.08] tracking-[-0.025em] text-[#F4F1F8]'
+                              ? 'philosophy-heading mt-2 text-[2rem] font-normal leading-[1.08] tracking-tight text-white md:text-[2.625rem] md:font-normal min-[1025px]:mt-0 min-[1025px]:text-[clamp(2.25rem,3.4vw,3rem)] min-[1025px]:font-light'
+                              : 'philosophy-heading mt-2 text-[2rem] font-normal leading-[1.08] tracking-[-0.025em] text-[#F4F1F8] md:text-[2.625rem] md:font-normal min-[1025px]:mt-0 min-[1025px]:text-[clamp(1.75rem,4.6vw,3.1rem)] min-[1025px]:font-light'
                           }
                         >
                           {headingTitle}
@@ -1190,7 +1191,7 @@ export const PrinciplesCinematicStage = forwardRef<
                     </div>
 
                     {/* Phase B: Eyebrow + Complete Approved Reflection with Continuous L→R Blur-to-Sharp Wipe */}
-                    <div className="mt-auto lg:mt-8">
+                    <div className="mt-auto min-[1025px]:mt-8">
                       <p
                         ref={(el) => {
                           domRefs.current[idx].eyebrow = el;
@@ -1198,8 +1199,8 @@ export const PrinciplesCinematicStage = forwardRef<
                         style={{ opacity: 0 }}
                         className={
                           isSemesta
-                            ? 'mb-2 text-[10px] uppercase tracking-[0.25em] text-zinc-500 sm:mb-2.5'
-                            : 'mb-2 text-[11px] font-medium uppercase tracking-[0.18em] text-[#A5A0AD] sm:mb-2.5'
+                            ? 'mb-[0.65rem] text-[0.75rem] uppercase tracking-[0.18em] text-zinc-500 min-[1025px]:mb-2.5 min-[1025px]:text-[10px] min-[1025px]:tracking-[0.25em]'
+                            : 'mb-[0.65rem] text-[0.75rem] font-medium uppercase tracking-[0.18em] text-[#A5A0AD] min-[1025px]:mb-2.5 min-[1025px]:text-[11px]'
                         }
                       >
                         {pendingCopy.reflectionLabel}
