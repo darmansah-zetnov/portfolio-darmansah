@@ -215,56 +215,24 @@ export function SiteHeader() {
             {PHILOSOPHY_HERO.eyebrow}
           </span>
         ) : isHomeRoute ? (
-          <div
-            role="group"
-            aria-label="Color theme"
-            className={`philosophy-type inline-flex min-h-[44px] items-center gap-3 text-[14px] font-light leading-none tracking-[-0.03em] transition-[transform,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
+          <button
+            type="button"
+            onClick={() => {
+              if (menuOpen) closeMenu();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className={`philosophy-type inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[14px] font-light leading-none tracking-[-0.03em] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
+              useLightHeaderInk
+                ? 'text-[#0D0F14] hover:text-[#4A5260]'
+                : 'text-[#F0EEF2] hover:text-[#AAA7AF]'
+            } ${
               navVisible && !menuOpen
                 ? 'pointer-events-auto translate-y-0 opacity-100'
                 : 'pointer-events-none -translate-y-full opacity-0'
             }`}
           >
-            <button
-              type="button"
-              onClick={() => setTheme('dark')}
-              aria-pressed={theme === 'dark'}
-              className={`min-h-[44px] cursor-pointer whitespace-nowrap bg-transparent px-0.5 transition-colors duration-200 ${
-                theme === 'dark'
-                  ? useLightHeaderInk
-                    ? 'text-[#0D0F14]'
-                    : 'text-[#F0EEF2]'
-                  : useLightHeaderInk
-                    ? 'text-[#0D0F14]/45 hover:text-[#0D0F14]/80'
-                    : 'text-[#F0EEF2]/45 hover:text-[#F0EEF2]/80'
-              }`}
-            >
-              Dark
-            </button>
-            <span
-              aria-hidden="true"
-              className={`select-none text-[12px] ${
-                useLightHeaderInk ? 'text-[#0D0F14]/25' : 'text-[#F0EEF2]/25'
-              }`}
-            >
-              /
-            </span>
-            <button
-              type="button"
-              onClick={() => setTheme('light')}
-              aria-pressed={theme === 'light'}
-              className={`min-h-[44px] cursor-pointer whitespace-nowrap bg-transparent px-0.5 transition-colors duration-200 ${
-                theme === 'light'
-                  ? useLightHeaderInk
-                    ? 'text-[#0D0F14]'
-                    : 'text-[#F0EEF2]'
-                  : useLightHeaderInk
-                    ? 'text-[#0D0F14]/45 hover:text-[#0D0F14]/80'
-                    : 'text-[#F0EEF2]/45 hover:text-[#F0EEF2]/80'
-              }`}
-            >
-              Light
-            </button>
-          </div>
+            Jamaludin Darmansah
+          </button>
         ) : (
           <span aria-hidden="true" />
         )}
@@ -346,15 +314,43 @@ export function SiteHeader() {
               menuOpen ? '' : 'pointer-events-none'
             }`}
           >
-            <LanguageSelector
-              language={language}
-              onChange={setLanguage}
-              label="Site reading language"
-              tabIndex={menuOpen ? 0 : -1}
-              showDivider={false}
-              showUnderline={false}
-              neutral={true}
-            />
+            <div className="flex items-center gap-6 sm:gap-8">
+              <LanguageSelector
+                language={language}
+                onChange={setLanguage}
+                label="Site reading language"
+                tabIndex={menuOpen ? 0 : -1}
+                showDivider={false}
+                showUnderline={false}
+                neutral={true}
+              />
+              {isHomeRoute && (
+                <div role="group" aria-label="Homepage color theme" className="inline-flex items-center gap-3 text-[13.5px] font-light leading-none tracking-[-0.02em]">
+                  <button
+                    type="button"
+                    tabIndex={menuOpen ? 0 : -1}
+                    onClick={() => setTheme('dark')}
+                    aria-pressed={theme === 'dark'}
+                    className={`min-h-[44px] cursor-pointer bg-transparent px-0.5 transition-colors duration-200 ${
+                      theme === 'dark' ? 'text-[#F0EEF2]' : 'text-[#F0EEF2]/42 hover:text-[#F0EEF2]/78'
+                    }`}
+                  >
+                    Dark
+                  </button>
+                  <button
+                    type="button"
+                    tabIndex={menuOpen ? 0 : -1}
+                    onClick={() => setTheme('light')}
+                    aria-pressed={theme === 'light'}
+                    className={`min-h-[44px] cursor-pointer bg-transparent px-0.5 transition-colors duration-200 ${
+                      theme === 'light' ? 'text-[#F0EEF2]' : 'text-[#F0EEF2]/42 hover:text-[#F0EEF2]/78'
+                    }`}
+                  >
+                    Light
+                  </button>
+                </div>
+              )}
+            </div>
             {/* Structural clearance slot aligned with the fixed Close text control */}
             <div className="h-11 w-14 shrink-0" aria-hidden="true" />
           </div>

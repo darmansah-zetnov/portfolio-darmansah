@@ -28,6 +28,13 @@ import {
   getWorldReadingFraming,
   getWorldStationPosition,
 } from './principlesTimeline';
+import { ACHIEVEMENT_ITEMS, ARCHIVE_CATEGORY_NAV } from '../data/achievements';
+import {
+  computeGalleryPanelPose,
+  computeShortestCircularDelta,
+  getGalleryWaveConfig,
+  wrapCircularOffset,
+} from './certificateGallery';
 
 test('normalizePathname cleans trailing slashes and root', () => {
   assert.equal(normalizePathname(''), '/');
@@ -558,4 +565,104 @@ test('Directional Zoom-In Arrival isolates 10 off-frame entries, gates Phase D r
     }
   }
 });
+
+test('ACHIEVEMENT_ITEMS contains only verified authentic certificates with zero Philosophy slide and no decorative separators', () => {
+  assert.equal(ACHIEVEMENT_ITEMS.length, 3);
+
+  const routes = ACHIEVEMENT_ITEMS.map((item) => item.route);
+  assert.deepEqual(routes, ['/leadership', '/innovation', '/innovation']);
+
+  const decorativeChars = /[·•/—–×→]/;
+  for (const cert of ACHIEVEMENT_ITEMS) {
+    assert.ok(cert.imageSrc.startsWith('/assets/aistudio/SERTIFIKAT_'));
+    assert.ok(cert.imageAlt.en.length > 20 && cert.imageAlt.id.length > 20);
+    assert.ok(cert.aspectRatio > 1.35 && cert.aspectRatio < 1.5);
+    assert.notEqual(cert.route, '/philosophy');
+    assert.notEqual(cert.route, '/engineering');
+
+    // UI display text must avoid decorative separators
+    assert.equal(decorativeChars.test(cert.categoryLabel.en), false);
+    assert.equal(decorativeChars.test(cert.categoryLabel.id), false);
+    assert.equal(decorativeChars.test(cert.yearLabel), false);
+    assert.equal(decorativeChars.test(cert.title.en), false);
+    assert.equal(decorativeChars.test(cert.title.id), false);
+    assert.equal(decorativeChars.test(cert.institution.en), false);
+    assert.equal(decorativeChars.test(cert.institution.id), false);
+    assert.equal(decorativeChars.test(cert.ctaLabel.en), false);
+    assert.equal(decorativeChars.test(cert.ctaLabel.id), false);
+  }
+
+  // Category nav auto-derives strictly from real certificates present
+  assert.deepEqual(
+    ARCHIVE_CATEGORY_NAV.map((c) => c.label),
+    ['Leadership', 'Innovation']
+  );
+  for (const entry of ARCHIVE_CATEGORY_NAV) {
+    assert.equal(ACHIEVEMENT_ITEMS[entry.targetIndex]?.category, entry.category);
+  }
+});
+
+test('computeGalleryPanelPose drives a deterministic 3D Spatial Wave trajectory that settles flat and sharp across viewports', () => {
+  const viewports: Array<[number, number]> = [
+    [360, 640],
+    [390, 844],
+    [844, 390],
+    [768, 1024],
+    [1440, 900],
+    [1920, 1080],
+  ];
+  const total = ACHIEVEMENT_ITEMS.length;
+
+  assert.equal(wrapCircularOffset(2, total), -1);
+  assert.equal(wrapCircularOffset(-2, total), 1);
+  assert.equal(computeShortestCircularDelta(2, 0, total), 1);
+  assert.equal(computeShortestCircularDelta(0, 2, total), -1);
+
+  for (const [width, height] of viewports) {
+    const config = getGalleryWaveConfig(width, height);
+
+    for (let activeIdx = 0; activeIdx < total; activeIdx += 1) {
+      const focused = computeGalleryPanelPose(activeIdx, activeIdx, config, total);
+      assert.equal(focused.xPx, 0);
+      assert.equal(focused.yPx, 0);
+      assert.equal(focused.zPx, 0);
+      assert.equal(focused.scale, 1);
+      assert.equal(focused.rotateYDeg, 0);
+      assert.equal(focused.rotateZDeg, 0);
+      assert.equal(focused.opacity, 1);
+      assert.equal(focused.blurPx, 0);
+      assert.equal(focused.zIndex, 100);
+
+      // Symmetrical flanking wave neighbors on 3-panel circular loop
+      const nextIdx = (activeIdx + 1) % total;
+      const prevIdx = (activeIdx - 1 + total) % total;
+      const next = computeGalleryPanelPose(nextIdx, activeIdx, config, total);
+      const prev = computeGalleryPanelPose(prevIdx, activeIdx, config, total);
+
+      assert.ok(next.xPx > config.panelWidthPx * 0.72);
+      assert.ok(prev.xPx < -config.panelWidthPx * 0.72);
+      assert.ok(next.zPx < -40 && prev.zPx < -40, 'Adjacent panels must recede deeper along Z axis');
+      assert.ok(Math.abs(next.zPx - prev.zPx) < 1e-6);
+      assert.equal(next.yPx, 0, 'Settled neighbor wave crest must return to 0');
+      assert.equal(prev.yPx, 0, 'Settled neighbor wave crest must return to 0');
+      assert.equal(next.rotateZDeg, 0, 'Settled neighbor banking roll must return to 0');
+      assert.equal(prev.rotateZDeg, 0, 'Settled neighbor banking roll must return to 0');
+      assert.ok(next.rotateYDeg < 0 && prev.rotateYDeg > 0);
+      assert.ok(next.scale < 0.8 && next.opacity > 0.3 && next.opacity < 0.5);
+      assert.ok(next.blurPx > 1.0 && prev.blurPx > 1.0);
+      assert.ok(next.zIndex < focused.zIndex && prev.zIndex < focused.zIndex);
+
+      // Mid-transit wave crest and gentle banking roll
+      const midWave = computeGalleryPanelPose(nextIdx, activeIdx + 0.5, config, total);
+      assert.ok(Math.abs(midWave.yPx) > 10, 'Expected clear wave crest vertically during transit');
+      assert.ok(Math.abs(midWave.rotateZDeg) > 0.5, 'Expected subtle banking roll during transit');
+
+      // Reverse-direction determinism
+      computeGalleryPanelPose(activeIdx, activeIdx + 1.45, config, total);
+      const revFocused = computeGalleryPanelPose(activeIdx, activeIdx, config, total);
+      assert.deepEqual(revFocused, focused);
+    }
+  }
+});
+
 

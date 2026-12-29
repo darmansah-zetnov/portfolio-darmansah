@@ -11,6 +11,7 @@ interface ImmersivePortraitProps {
   theme: ThemeMode;
   scrollTriggerRef: RefObject<HTMLElement | null>;
   alt: string;
+  variant?: 'hero' | 'editorial';
 }
 
 interface GlitchSlice {
@@ -35,7 +36,12 @@ const REVEAL_SLICES: GlitchSlice[] = [
   { id: 'slice-6', top: 69, bottom: 21, initialX: 16, delay: 0.14, duration: 0.66 },
 ];
 
-export function ImmersivePortrait({ theme, scrollTriggerRef, alt }: ImmersivePortraitProps) {
+export function ImmersivePortrait({
+  theme,
+  scrollTriggerRef,
+  alt,
+  variant = 'hero',
+}: ImmersivePortraitProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const scrollLayerRef = useRef<HTMLDivElement | null>(null);
   const tiltLayerRef = useRef<HTMLDivElement | null>(null);
@@ -117,16 +123,16 @@ export function ImmersivePortrait({ theme, scrollTriggerRef, alt }: ImmersivePor
       if (triggerEl) {
         gsap.fromTo(
           scrollLayer,
-          { yPercent: 0, scale: 1, opacity: 1 },
+          { yPercent: 0, scale: 1, opacity: variant === 'editorial' ? 0.92 : 1 },
           {
-            yPercent: 7,
-            scale: 1.065,
-            opacity: 0.42,
+            yPercent: variant === 'editorial' ? -3 : 7,
+            scale: variant === 'editorial' ? 1.035 : 1.065,
+            opacity: variant === 'editorial' ? 1 : 0.42,
             ease: 'none',
             scrollTrigger: {
               trigger: triggerEl,
-              start: 'top top',
-              end: 'bottom top',
+              start: variant === 'editorial' ? 'top bottom' : 'top top',
+              end: variant === 'editorial' ? 'bottom top' : 'bottom top',
               scrub: 0.65,
               invalidateOnRefresh: true,
             },
@@ -138,7 +144,7 @@ export function ImmersivePortrait({ theme, scrollTriggerRef, alt }: ImmersivePor
     return () => {
       ctx.revert();
     };
-  }, [scrollTriggerRef]);
+  }, [scrollTriggerRef, variant]);
 
   // Phase B (desktop only): damped pointer parallax & perspective tilt via gsap.quickTo
   useEffect(() => {
@@ -188,12 +194,13 @@ export function ImmersivePortrait({ theme, scrollTriggerRef, alt }: ImmersivePor
   }, [scrollTriggerRef]);
 
   const activeSrc = theme === 'dark' ? portraitDark : portraitLight;
+  const sizingClass =
+    variant === 'editorial'
+      ? 'mx-auto aspect-[3/4] w-full max-w-[340px] sm:max-w-[390px] lg:mx-0 lg:max-w-[420px]'
+      : 'mx-auto aspect-[3/4] w-full max-w-[340px] sm:max-w-[420px] md:max-w-[460px] lg:mx-0 lg:ml-auto lg:h-[min(82svh,760px)] lg:w-auto lg:max-w-full';
 
   return (
-    <div
-      ref={stageRef}
-      className="relative mx-auto aspect-[3/4] w-full max-w-[340px] select-none overflow-hidden sm:max-w-[420px] md:max-w-[460px] lg:mx-0 lg:ml-auto lg:h-[min(82svh,760px)] lg:w-auto lg:max-w-full"
-    >
+    <div ref={stageRef} className={`relative select-none overflow-hidden ${sizingClass}`}>
       <div ref={scrollLayerRef} className="relative h-full w-full will-change-transform">
         <div ref={tiltLayerRef} className="relative h-full w-full will-change-transform">
           <div ref={breatheLayerRef} className="relative h-full w-full will-change-transform">

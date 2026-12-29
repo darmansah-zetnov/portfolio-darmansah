@@ -12,7 +12,8 @@ interface SiteLayoutProps {
 export function SiteLayout({ children }: SiteLayoutProps) {
   const { pathname } = useLocation();
   const { theme } = useTheme();
-  const isHomeLight = pathname === '/' && theme === 'light';
+  const isHomeRoute = pathname === '/';
+  const isHomeLight = isHomeRoute && theme === 'light';
 
   useEffect(() => {
     applyRouteMeta(pathname);
@@ -28,7 +29,7 @@ export function SiteLayout({ children }: SiteLayoutProps) {
   return (
     <div
       className={`flex min-h-screen flex-col transition-colors duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        isHomeLight ? 'bg-[#EFF4F8] text-[#0D0F14]' : 'bg-[#000000] text-[#F4F1F8]'
+        isHomeLight ? 'bg-[#F2F4F7] text-[#0D0F14]' : 'bg-[#000000] text-[#F4F1F8]'
       }`}
     >
       <a
@@ -41,7 +42,7 @@ export function SiteLayout({ children }: SiteLayoutProps) {
       <main id="main-content" className="flex-1">
         {children}
       </main>
-      <SiteFooter />
+      {!isHomeRoute && <SiteFooter />}
     </div>
   );
 }

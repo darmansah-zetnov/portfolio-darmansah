@@ -657,6 +657,34 @@
   }
 }
 
+@keyframes frame-light-sweep {
+  0% {
+    transform: translate3d(0%, 0, 0);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(300%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes frame-light-sweep-reverse {
+  0% {
+    transform: translate3d(0%, 0, 0);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-300%, 0, 0);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
