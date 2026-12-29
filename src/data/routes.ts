@@ -29,22 +29,24 @@ export interface PlaceholderPageContent {
 export const SITE_NAME = 'Jamaludin Darmansah';
 export const PORTFOLIO_TITLE = 'Jamaludin Darmansah — Personal Portfolio';
 export const CONTACT_EMAIL = 'hello@jamaludindarmansah.me';
-export const CONTACT_EMAIL_MAILTO_ACTIVE = false;
+export const CONTACT_EMAIL_MAILTO_ACTIVE = true;
 
 export interface SocialLinkConfig {
-  id: 'linkedin' | 'instagram' | 'github';
+  id: 'linkedin' | 'instagram' | 'github' | 'hackthebox' | 'tryhackme';
   label: string;
   href: string;
 }
 
 /**
- * Fullscreen navigation social channels in editorial order.
+ * Fullscreen navigation social & cybersecurity channels in editorial order.
  * Keep unconfigured URLs empty until verified profile links are provided; never use "#" or fabricated usernames.
  */
 export const NAV_SOCIAL_LINKS: SocialLinkConfig[] = [
   { id: 'linkedin', label: 'LinkedIn', href: '' },
   { id: 'instagram', label: 'Instagram', href: '' },
   { id: 'github', label: 'GitHub', href: '' },
+  { id: 'hackthebox', label: 'Hack The Box', href: '' },
+  { id: 'tryhackme', label: 'TryHackMe', href: '' },
 ];
 
 export function isValidExternalUrl(url: string): boolean {

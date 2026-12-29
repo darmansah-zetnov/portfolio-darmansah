@@ -34,7 +34,6 @@ export function SiteHeader() {
   const [isAtTop, setIsAtTop] = useState(true);
   const [ripples, setRipples] = useState<NavRipple[]>([]);
   const [pressedPath, setPressedPath] = useState<string | null>(null);
-  const [emailCopied, setEmailCopied] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const isPhilosophyRoute = location.pathname === '/philosophy';
@@ -47,7 +46,6 @@ export function SiteHeader() {
   const isAtTopRef = useRef(true);
   const menuOpenRef = useRef(false);
   const closeTimerRef = useRef<number | null>(null);
-  const copyTimerRef = useRef<number | null>(null);
   const rippleSeqRef = useRef(0);
   const rippleTimersRef = useRef<number[]>([]);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -154,50 +152,10 @@ export function SiteHeader() {
     closeMenu(targetPath);
   };
 
-  const handleCopyEmail = async () => {
-    let copied = false;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(CONTACT_EMAIL);
-        copied = true;
-      }
-    } catch {
-      copied = false;
-    }
-    if (!copied && typeof document !== 'undefined') {
-      try {
-        const temp = document.createElement('textarea');
-        temp.value = CONTACT_EMAIL;
-        temp.setAttribute('readonly', '');
-        temp.style.position = 'fixed';
-        temp.style.opacity = '0';
-        temp.style.pointerEvents = 'none';
-        document.body.appendChild(temp);
-        temp.select();
-        copied = document.execCommand('copy');
-        document.body.removeChild(temp);
-      } catch {
-        copied = false;
-      }
-    }
-    if (!copied) return;
-    setEmailCopied(true);
-    if (copyTimerRef.current !== null) {
-      window.clearTimeout(copyTimerRef.current);
-    }
-    copyTimerRef.current = window.setTimeout(() => {
-      copyTimerRef.current = null;
-      setEmailCopied(false);
-    }, 1800);
-  };
-
   useEffect(() => {
     return () => {
       if (closeTimerRef.current !== null) {
         window.clearTimeout(closeTimerRef.current);
-      }
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
       }
       for (const timer of rippleTimersRef.current) {
         window.clearTimeout(timer);
@@ -331,7 +289,7 @@ export function SiteHeader() {
           aria-controls="site-navigation-overlay"
           aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           data-nav-visible={navVisible ? 'true' : 'false'}
-          className={`site-nav-trigger philosophy-type inline-grid min-h-[44px] min-w-[44px] cursor-pointer items-center justify-items-end bg-transparent px-1 text-[16px] font-light leading-none tracking-[-0.04em] text-[#F0EEF2] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#AAA7AF] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
+          className={`site-nav-trigger philosophy-type inline-grid min-h-[44px] min-w-[44px] cursor-pointer items-center justify-items-end bg-transparent px-1 py-0 text-[14px] font-light leading-none tracking-[-0.04em] text-[#F0EEF2] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#AAA7AF] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
             navVisible
               ? 'pointer-events-auto translate-y-0 opacity-100'
               : 'pointer-events-none -translate-y-full opacity-0'
@@ -408,9 +366,9 @@ export function SiteHeader() {
           {/* Primary editorial navigation — pure Inter Light 300 neutral typography, balanced slightly upward via Flexbox */}
           <nav
             aria-label="Primary navigation"
-            className="philosophy-type mt-[clamp(2rem,8.5svh,5.75rem)] w-full shrink-0 pb-[clamp(1.75rem,4svh,3rem)]"
+            className="philosophy-type mt-[clamp(2rem,8.5svh,5.75rem)] w-full shrink-0 pb-[clamp(1.5rem,3.5svh,2.5rem)]"
           >
-            <ul className="flex flex-col items-start gap-[clamp(0.2rem,1.15svh,0.7rem)]">
+            <ul className="flex flex-col items-start gap-[clamp(0.2rem,0.55svh,0.35rem)]">
               {ROUTES.map((route, idx) => {
                 const openDelayMs = 40 + idx * 56;
                 const closeDelayMs = (ROUTES.length - 1 - idx) * 44;
@@ -447,7 +405,7 @@ export function SiteHeader() {
                       onPointerLeave={clearPressedState}
                       onClick={(event) => handleNavItemClick(event, route.path)}
                       className={({ isActive }) =>
-                        `site-nav-link relative -ml-3 inline-flex max-w-full touch-manipulation items-center overflow-hidden rounded-[8px] py-1.5 pl-3 pr-5 text-left text-[#F0EEF2] transition-opacity duration-200 ease-out ${
+                        `site-nav-link relative -ml-3 inline-flex min-h-[44px] max-w-full touch-manipulation items-center overflow-hidden rounded-[8px] py-0.5 pl-3 pr-5 text-left text-[#F0EEF2] transition-opacity duration-200 ease-out ${
                           isActive ? 'opacity-100' : 'opacity-[0.82] hover:opacity-100'
                         }`
                       }
@@ -496,25 +454,25 @@ export function SiteHeader() {
             className="philosophy-type mt-auto flex shrink-0 flex-col items-start pt-6 motion-reduce:!transform-none motion-reduce:!filter-none motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms]"
           >
             <nav aria-label="Social links" className="w-full">
-              <ul className="flex flex-col items-start gap-y-0.5 md:flex-row md:items-center md:gap-x-7 md:gap-y-0">
+              <ul className="flex flex-col items-start gap-y-1.5 md:flex-row md:flex-wrap md:items-center md:gap-x-7 md:gap-y-1.5">
                 {NAV_SOCIAL_LINKS.map((item) => {
                   const hasValidUrl = isValidExternalUrl(item.href);
                   return (
-                    <li key={item.id}>
+                    <li key={item.id} className="m-0 p-0 leading-none">
                       {hasValidUrl ? (
                         <a
                           href={item.href}
                           target="_blank"
                           rel="noopener noreferrer"
                           tabIndex={menuOpen ? 0 : -1}
-                          className="inline-flex min-h-[44px] touch-manipulation items-center font-light text-[15px] leading-none tracking-[-0.01em] text-[#AAA7AF] transition-[color] duration-200 hover:text-[#F0EEF2]"
+                          className="inline-flex touch-manipulation items-center font-light text-[14px] leading-[1.25] tracking-[-0.01em] text-[#AAA7AF] transition-[color] duration-200 hover:text-[#F0EEF2] md:text-[14.5px]"
                         >
                           {item.label}
                         </a>
                       ) : (
                         <span
                           aria-disabled="true"
-                          className="inline-flex min-h-[40px] select-none items-center font-light text-[15px] leading-none tracking-[-0.01em] text-[#AAA7AF]"
+                          className="inline-flex select-none items-center font-light text-[14px] leading-[1.25] tracking-[-0.01em] text-[#8E8B94] md:text-[14.5px]"
                         >
                           {item.label}
                         </span>
@@ -525,40 +483,22 @@ export function SiteHeader() {
               </ul>
             </nav>
 
-            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 md:mt-3">
+            <div className="mt-5 flex items-center md:mt-4">
               {CONTACT_EMAIL_MAILTO_ACTIVE ? (
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
                   tabIndex={menuOpen ? 0 : -1}
-                  className="inline-flex min-h-[44px] items-center font-light text-[14px] tracking-[0.01em] text-[#77747C] transition-[color] duration-200 hover:text-[#F0EEF2] sm:text-[15px]"
+                  className="inline-flex min-h-[44px] touch-manipulation items-center font-light text-[14px] tracking-[0.01em] text-[#77747C] transition-[color] duration-200 hover:text-[#F0EEF2] sm:text-[15px]"
                 >
-                  {CONTACT_EMAIL}
+                  <span className="underline decoration-current decoration-[0.6px] underline-offset-[2.5px]">
+                    {CONTACT_EMAIL}
+                  </span>
                 </a>
               ) : (
-                <button
-                  type="button"
-                  tabIndex={menuOpen ? 0 : -1}
-                  onClick={handleCopyEmail}
-                  aria-label={
-                    language === 'id'
-                      ? `Salin email ${CONTACT_EMAIL}`
-                      : `Copy email ${CONTACT_EMAIL}`
-                  }
-                  className="inline-flex min-h-[44px] cursor-pointer touch-manipulation items-center bg-transparent p-0 text-left font-light text-[14px] tracking-[0.01em] text-[#77747C] transition-[color] duration-200 hover:text-[#F0EEF2] active:text-[#F0EEF2] sm:text-[15px]"
-                >
+                <span className="inline-flex min-h-[44px] items-center font-light text-[14px] tracking-[0.01em] text-[#77747C] sm:text-[15px]">
                   {CONTACT_EMAIL}
-                </button>
+                </span>
               )}
-
-              <span
-                role="status"
-                aria-live="polite"
-                className={`font-light text-[12px] tracking-[0.02em] text-[#77747C] transition-opacity duration-200 ${
-                  emailCopied ? 'opacity-100' : 'pointer-events-none opacity-0'
-                }`}
-              >
-                {emailCopied ? (language === 'id' ? 'Disalin' : 'Copied') : ''}
-              </span>
             </div>
           </div>
         </div>

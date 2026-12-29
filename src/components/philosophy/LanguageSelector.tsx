@@ -28,8 +28,8 @@ export function LanguageSelector({
     <div
       role="group"
       aria-label={label}
-      className={`philosophy-type inline-flex items-center text-[16px] font-light leading-none tracking-[-0.065em] sm:text-[17px] ${
-        showDivider ? 'gap-2' : 'gap-4'
+      className={`philosophy-type inline-flex items-center text-[14px] font-light leading-none tracking-[-0.065em] ${
+        showDivider ? 'gap-2' : 'gap-3'
       }`}
     >
       <button
@@ -40,7 +40,7 @@ export function LanguageSelector({
           onChange('en');
         }}
         aria-pressed={language === 'en'}
-        className={`relative inline-flex min-h-[44px] cursor-pointer items-center bg-transparent font-light transition-[color] duration-200 ${
+        className={`relative inline-flex min-h-[44px] cursor-pointer items-center justify-start bg-transparent p-0 font-light leading-none transition-[color] duration-200 ${
           language === 'en' ? activeClass : inactiveClass
         }`}
       >
@@ -72,7 +72,7 @@ export function LanguageSelector({
           onChange('id');
         }}
         aria-pressed={language === 'id'}
-        className={`relative inline-flex min-h-[44px] cursor-pointer items-center bg-transparent font-light transition-[color] duration-200 ${
+        className={`relative inline-flex min-h-[44px] cursor-pointer items-center justify-start bg-transparent p-0 font-light leading-none transition-[color] duration-200 ${
           language === 'id' ? activeClass : inactiveClass
         }`}
       >
