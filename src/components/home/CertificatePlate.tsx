@@ -166,7 +166,7 @@ function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
                 src={useDarkDoc ? logo.srcDarkBg : logo.srcLightBg}
                 alt={logo.name}
                 draggable={false}
-                decoding="async"
+                decoding="sync"
                 loading="eager"
                 onError={(event) => {
                   event.currentTarget.style.visibility = 'hidden';
@@ -193,7 +193,7 @@ function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
                 src={useDarkDoc ? logo.srcDarkBg : logo.srcLightBg}
                 alt={logo.name}
                 draggable={false}
-                decoding="async"
+                decoding="sync"
                 loading="eager"
                 onError={(event) => {
                   event.currentTarget.style.visibility = 'hidden';
@@ -229,7 +229,9 @@ export function CertificatePlate({ item, language, theme, isActive }: Certificat
 
   return (
     <div
-      className={`relative aspect-[1414/1000] w-full overflow-hidden transition-shadow duration-500 ${shadowClass}`}
+      className={`relative aspect-[1414/1000] w-full overflow-hidden transition-shadow duration-500 ${
+        isLight ? 'bg-[#E9ECF1]' : 'bg-[#0C0E12]'
+      } ${shadowClass}`}
     >
       {isEditorial ? (
         <EngineeringEditorialSurface theme={theme} />
@@ -237,9 +239,12 @@ export function CertificatePlate({ item, language, theme, isActive }: Certificat
         <img
           src={item.imageSrc}
           alt={getAchievementText(item.imageAlt, language)}
+          width={1200}
+          height={849}
           draggable={false}
-          decoding="async"
+          decoding="sync"
           loading="eager"
+          fetchPriority="high"
           className="block h-full w-full select-none object-contain"
         />
       )}

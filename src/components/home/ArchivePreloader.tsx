@@ -67,7 +67,7 @@ function preloadImage(src: string): Promise<void> {
 
     img.onload = decodeAndFinish;
     img.onerror = finish;
-    img.decoding = 'async';
+    img.decoding = 'sync';
     img.src = src;
 
     if (img.complete && img.naturalWidth > 0) {

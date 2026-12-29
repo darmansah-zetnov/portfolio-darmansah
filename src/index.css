@@ -59,6 +59,15 @@
     -ms-overflow-style: none;
   }
 
+  /* Strict viewport lock on the Home route: blocks vertical scroll, overscroll bounce, and toolbar resize shifts */
+  html[data-home-lock="true"],
+  html[data-home-lock="true"] body {
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+    height: 100svh !important;
+    max-height: 100svh !important;
+  }
+
   h1,
   h2,
   h3 {

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ACHIEVEMENT_ITEMS } from '../data/achievements';
 import { useTheme } from '../context/ThemeContext';
 import {
@@ -49,10 +49,19 @@ export function HomePage() {
         : 'done';
   const ready = introStage === 'complete';
 
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-home-lock', 'true');
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    return () => {
+      root.removeAttribute('data-home-lock');
+    };
+  }, []);
+
   return (
     <div
       data-home-theme={theme}
-      className={`philosophy-type min-h-screen w-full overflow-x-clip transition-colors duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`philosophy-type fixed inset-0 h-full w-full overflow-hidden overscroll-none transition-colors duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
         theme === 'light' ? 'bg-[#F2F4F7] text-[#0D0F14]' : 'bg-[#000000] text-[#F4F1F8]'
       }`}
     >

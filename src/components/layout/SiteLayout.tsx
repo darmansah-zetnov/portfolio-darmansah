@@ -28,7 +28,11 @@ export function SiteLayout({ children }: SiteLayoutProps) {
 
   return (
     <div
-      className={`flex min-h-screen flex-col transition-colors duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`flex flex-col transition-colors duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        isHomeRoute
+          ? 'h-[100svh] max-h-[100svh] overflow-hidden overscroll-none'
+          : 'min-h-screen'
+      } ${
         isHomeLight ? 'bg-[#F2F4F7] text-[#0D0F14]' : 'bg-[#000000] text-[#F4F1F8]'
       }`}
     >
@@ -39,7 +43,7 @@ export function SiteLayout({ children }: SiteLayoutProps) {
         Skip to content
       </a>
       <SiteHeader />
-      <main id="main-content" className="flex-1">
+      <main id="main-content" className={isHomeRoute ? 'h-full flex-1 overflow-hidden' : 'flex-1'}>
         {children}
       </main>
       {!isHomeRoute && <SiteFooter />}

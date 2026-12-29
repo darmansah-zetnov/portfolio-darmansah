@@ -62,7 +62,7 @@ export const ACHIEVEMENT_ITEMS: AchievementItem[] = [
       en: 'Explore Leadership',
       id: 'Jelajahi Leadership',
     },
-    imageSrc: '/assets/aistudio/SERTIFIKAT_PENGHARGAAN_JCL_page-0001_e5e03978.jpg',
+    imageSrc: '/assets/certificates/jcl-best-outlet-head.webp',
     imageAlt: {
       en: 'Certificate awarded to Jamaludin Darmansah by Jakarta Coin Laundry for Best Outlet Head KPI Achievement, June 2026.',
       id: 'Sertifikat penghargaan untuk Jamaludin Darmansah dari Jakarta Coin Laundry atas pencapaian KPI Kepala Outlet terbaik periode Juni 2026.',
@@ -88,7 +88,7 @@ export const ACHIEVEMENT_ITEMS: AchievementItem[] = [
       en: 'Explore Innovation',
       id: 'Jelajahi Innovation',
     },
-    imageSrc: '/assets/aistudio/SERTIFIKAT_PENGHARGAAN_AI_TALENT_HUB_page-0001_7b1b7084.jpg',
+    imageSrc: '/assets/certificates/ai-talent-hub-finalist.webp',
     imageAlt: {
       en: 'Finalist certificate awarded to Jamaludin Darmansah for AI Talent Hub 2025 by Universitas Indonesia and PT Pertamina (Persero).',
       id: 'Sertifikat finalis untuk Jamaludin Darmansah program AI Talent Hub 2025 oleh Universitas Indonesia bersama PT Pertamina (Persero).',
@@ -114,8 +114,7 @@ export const ACHIEVEMENT_ITEMS: AchievementItem[] = [
       en: 'Explore Innovation',
       id: 'Jelajahi Innovation',
     },
-    imageSrc:
-      '/assets/aistudio/SERTIFIKAT_AI_TALENT_HUB_PROGRAM_TELKOM_CORPORATE_UNIVERSITY_page-0001_41f0073b.jpg',
+    imageSrc: '/assets/certificates/telkom-ai-talent-hub.webp',
     imageAlt: {
       en: 'Certificate of Completion awarded to Jamaludin Darmansah for the AI Talent Hub Program by Telkom Corporate University myDigiLearn, 08 September 2025.',
       id: 'Sertifikat penyelesaian untuk Jamaludin Darmansah pada AI Talent Hub Program dari Telkom Corporate University myDigiLearn, 08 September 2025.',

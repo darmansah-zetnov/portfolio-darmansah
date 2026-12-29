@@ -578,7 +578,6 @@ export function CertificateGallery({
       el.style.transform = `translate3d(-50%, -50%, 0) translate3d(${pose.xPx.toFixed(2)}px, 0px, 0px) scale(${pose.scale.toFixed(4)})`;
       el.style.opacity = pose.opacity.toFixed(3);
       el.style.zIndex = String(pose.zIndex);
-      el.style.filter = pose.blurPx > 0.05 ? `blur(${pose.blurPx.toFixed(2)}px)` : 'none';
       el.style.pointerEvents = pose.opacity > 0.2 ? 'auto' : 'none';
     }
 
@@ -1138,7 +1137,7 @@ export function CertificateGallery({
       <section
         aria-label={language === 'id' ? 'Showcase Pencapaian' : 'Achievement Showcase'}
         onKeyDown={handleKeyDown}
-        className={`relative isolate z-0 flex min-h-[100svh] w-full flex-col justify-between pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] sm:pb-7 sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
+        className={`relative isolate z-0 flex h-full w-full flex-col justify-between overflow-hidden overscroll-none pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] sm:pb-7 sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
           isStageVisible ? 'opacity-100' : 'opacity-0'
         }`}
       >
@@ -1191,7 +1190,7 @@ export function CertificateGallery({
       aria-label={language === 'id' ? 'Showcase Pencapaian' : 'Achievement Showcase'}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className={`relative isolate z-0 flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] focus:outline-none sm:pb-7 sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
+      className={`relative isolate z-0 flex h-full w-full flex-col justify-between overflow-hidden overscroll-none pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] focus:outline-none sm:pb-7 sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
         frameOverlayActive ? '' : 'transition-opacity duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
       } ${isStageVisible ? 'opacity-100' : 'opacity-0'}`}
     >
@@ -1206,7 +1205,7 @@ export function CertificateGallery({
           onPointerUp={finishDrag}
           onPointerCancel={finishDrag}
           className="relative flex w-full cursor-grab select-none items-center justify-center overflow-x-clip active:cursor-grabbing"
-          style={{ touchAction: 'pan-y' }}
+          style={{ touchAction: 'none' }}
         >
           <div
             className="relative w-full"
@@ -1224,53 +1223,48 @@ export function CertificateGallery({
                   ref={(el) => {
                     panelRefs.current[idx] = el;
                   }}
-                  className="absolute left-1/2 top-1/2 will-change-[transform,opacity,filter]"
+                  className="absolute left-1/2 top-1/2 will-change-[transform,opacity]"
                   style={{
                     width: `${panelWidthPx}px`,
                     maxWidth: '100%',
                     transform: 'translate3d(-50%, -50%, 0)',
                   }}
                 >
-                  {isActive ? (
-                    <Link
-                      to={item.route}
-                      draggable={false}
-                      onClick={(event) => {
-                        if (didDragRef.current) {
-                          event.preventDefault();
-                        }
-                      }}
-                      aria-label={`${ariaTitle} ${getAchievementText(item.ctaLabel, language)}`}
-                      className="block cursor-pointer focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 focus-visible:outline-[#C7A2F2]"
-                    >
-                      <CertificatePlate
-                        item={item}
-                        language={language}
-                        theme={theme}
-                        isActive={true}
+                  {/* Keep CertificatePlate persistently mounted so images never unmount or re-decode mid-transition */}
+                  <div className="relative">
+                    <CertificatePlate
+                      item={item}
+                      language={language}
+                      theme={theme}
+                      isActive={isActive}
+                    />
+                    {isActive ? (
+                      <Link
+                        to={item.route}
+                        draggable={false}
+                        onClick={(event) => {
+                          if (didDragRef.current) {
+                            event.preventDefault();
+                          }
+                        }}
+                        aria-label={`${ariaTitle} ${getAchievementText(item.ctaLabel, language)}`}
+                        className="absolute inset-0 z-10 block cursor-pointer focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 focus-visible:outline-[#C7A2F2]"
                       />
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (didDragRef.current) return;
-                        navigateToIndex(idx, {
-                          duration: MANUAL_TRANSITION_SEC,
-                          ease: 'power3.out',
-                        });
-                      }}
-                      aria-label={ariaTitle}
-                      className="block w-full cursor-pointer border-0 bg-transparent p-0 text-left focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 focus-visible:outline-[#C7A2F2]"
-                    >
-                      <CertificatePlate
-                        item={item}
-                        language={language}
-                        theme={theme}
-                        isActive={false}
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (didDragRef.current) return;
+                          navigateToIndex(idx, {
+                            duration: MANUAL_TRANSITION_SEC,
+                            ease: 'power3.out',
+                          });
+                        }}
+                        aria-label={ariaTitle}
+                        className="absolute inset-0 z-10 block w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 focus-visible:outline-[#C7A2F2]"
                       />
-                    </button>
-                  )}
+                    )}
+                  </div>
                 </div>
               );
             })}

@@ -600,7 +600,7 @@ test('ACHIEVEMENT_ITEMS covers strictly 3 categories (LEADERSHIP 2026, INNOVATIO
     assert.ok(item.aspectRatio > 1.35 && item.aspectRatio < 1.5);
 
     if (item.plateKind === 'certificate') {
-      assert.ok(item.imageSrc && item.imageSrc.startsWith('/assets/aistudio/SERTIFIKAT_'));
+      assert.ok(item.imageSrc && item.imageSrc.startsWith('/assets/certificates/'));
     } else {
       assert.equal(item.plateKind, 'editorial-engineering');
       assert.equal(item.imageSrc, undefined, 'Engineering editorial plate must not fabricate a certificate scan');

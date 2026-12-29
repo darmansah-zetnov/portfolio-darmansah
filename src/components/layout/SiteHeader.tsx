@@ -246,6 +246,15 @@ export function SiteHeader() {
   // - Hamburger button: global scroll-direction auto-hide with threshold hysteresis
   // - Philosophy label: strict absolute-top visibility (hide > 8px, show only <= 3px)
   useEffect(() => {
+    if (isHomeRoute) {
+      visibleRef.current = true;
+      setVisible(true);
+      isAtTopRef.current = true;
+      setIsAtTop(true);
+      lastScrollYRef.current = 0;
+      return;
+    }
+
     let rafId = 0;
     const LABEL_HIDE_Y = 8;
     const LABEL_SHOW_Y = 3;
@@ -290,7 +299,7 @@ export function SiteHeader() {
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', handleScroll);
     };
-  }, []);
+  }, [isHomeRoute]);
 
   return (
     <>
