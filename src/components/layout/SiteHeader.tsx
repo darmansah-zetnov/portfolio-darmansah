@@ -33,7 +33,18 @@ export function SiteHeader() {
   const labelVisible = isPhilosophyRoute && isAtTop && !menuOpen;
   const { language, setLanguage } = useLanguage();
   const { theme, toggleTheme } = useTheme();
-  const useLightHeaderInk = isHomeRoute && theme === 'light' && !menuOpen;
+  const useLightOverlay = isHomeRoute && theme === 'light';
+  const useLightHeaderInk = useLightOverlay;
+
+  const [settledOverlayTheme, setSettledOverlayTheme] = useState<'dark' | 'light'>(theme);
+  const [themeWave, setThemeWave] = useState<{
+    id: number;
+    targetTheme: 'dark' | 'light';
+    x: number;
+    y: number;
+    radius: number;
+    expanded: boolean;
+  } | null>(null);
 
   const lastScrollYRef = useRef(0);
   const visibleRef = useRef(true);
@@ -41,6 +52,11 @@ export function SiteHeader() {
   const menuOpenRef = useRef(false);
   const closeTimerRef = useRef<number | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const lightsButtonRef = useRef<HTMLButtonElement | null>(null);
+  const waveIdRef = useRef(0);
+  const waveTimerRef = useRef<number | null>(null);
+  const waveRafRef = useRef<number | null>(null);
+  const waveRaf2Ref = useRef<number | null>(null);
 
   const openMenu = () => {
     if (closeTimerRef.current !== null) {
@@ -97,10 +113,92 @@ export function SiteHeader() {
     closeMenu(targetPath);
   };
 
+  const handleLightsToggle = () => {
+    const nextTheme: 'dark' | 'light' = theme === 'light' ? 'dark' : 'light';
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (waveTimerRef.current !== null) {
+      window.clearTimeout(waveTimerRef.current);
+      waveTimerRef.current = null;
+    }
+    if (waveRafRef.current !== null) {
+      window.cancelAnimationFrame(waveRafRef.current);
+      waveRafRef.current = null;
+    }
+    if (waveRaf2Ref.current !== null) {
+      window.cancelAnimationFrame(waveRaf2Ref.current);
+      waveRaf2Ref.current = null;
+    }
+
+    if (prefersReducedMotion || !menuOpen || !isHomeRoute) {
+      setThemeWave(null);
+      setSettledOverlayTheme(nextTheme);
+      toggleTheme();
+      return;
+    }
+
+    const buttonRect = lightsButtonRef.current?.getBoundingClientRect();
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+    const originX = buttonRect ? buttonRect.left + buttonRect.width / 2 : 48;
+    const originY = buttonRect ? buttonRect.top + buttonRect.height / 2 : vh - 96;
+    const maxRadius = Math.ceil(
+      Math.hypot(Math.max(originX, vw - originX), Math.max(originY, vh - originY)) + 32
+    );
+
+    const waveId = waveIdRef.current + 1;
+    waveIdRef.current = waveId;
+
+    // Keep base overlay at the current color while the new color expands outward from the button
+    setSettledOverlayTheme(theme);
+    setThemeWave({
+      id: waveId,
+      targetTheme: nextTheme,
+      x: originX,
+      y: originY,
+      radius: maxRadius,
+      expanded: false,
+    });
+    toggleTheme();
+
+    waveRafRef.current = window.requestAnimationFrame(() => {
+      waveRafRef.current = null;
+      waveRaf2Ref.current = window.requestAnimationFrame(() => {
+        waveRaf2Ref.current = null;
+        if (waveIdRef.current !== waveId) return;
+        setThemeWave((prev) => (prev && prev.id === waveId ? { ...prev, expanded: true } : prev));
+      });
+    });
+
+    waveTimerRef.current = window.setTimeout(() => {
+      waveTimerRef.current = null;
+      if (waveIdRef.current !== waveId) return;
+      setSettledOverlayTheme(nextTheme);
+      setThemeWave(null);
+    }, 840);
+  };
+
+  useEffect(() => {
+    if (!themeWave) {
+      setSettledOverlayTheme(theme);
+    }
+  }, [theme, themeWave]);
+
   useEffect(() => {
     return () => {
       if (closeTimerRef.current !== null) {
         window.clearTimeout(closeTimerRef.current);
+      }
+      if (waveTimerRef.current !== null) {
+        window.clearTimeout(waveTimerRef.current);
+      }
+      if (waveRafRef.current !== null) {
+        window.cancelAnimationFrame(waveRafRef.current);
+      }
+      if (waveRaf2Ref.current !== null) {
+        window.cancelAnimationFrame(waveRaf2Ref.current);
       }
     };
   }, []);
@@ -201,40 +299,59 @@ export function SiteHeader() {
         className="pointer-events-none fixed inset-x-0 top-0 z-50 flex items-center justify-between px-4 pt-[calc(0.25rem+env(safe-area-inset-top,0px))] sm:px-7 sm:pt-[calc(0.5rem+env(safe-area-inset-top,0px))]"
       >
         {isPhilosophyRoute ? (
-          <span
-            aria-hidden={!labelVisible}
-            data-label-visible={labelVisible ? 'true' : 'false'}
-            className={`philosophy-type inline-flex min-h-[44px] items-center text-[14px] font-light leading-none tracking-[-0.04em] text-[#F0EEF2] transition-[transform,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
-              !isAtTop
-                ? '-translate-y-full opacity-0'
-                : menuOpen
-                  ? 'translate-y-0 opacity-0'
-                  : 'translate-y-0 opacity-100'
-            }`}
-          >
-            {PHILOSOPHY_HERO.eyebrow}
-          </span>
-        ) : isHomeRoute ? (
+          <div className="inline-grid items-center justify-items-start">
+            <span
+              aria-hidden={!labelVisible}
+              data-label-visible={labelVisible ? 'true' : 'false'}
+              className={`philosophy-type col-start-1 row-start-1 inline-flex min-h-[44px] items-center text-[14px] font-light leading-none tracking-[-0.04em] text-[#F0EEF2] transition-[transform,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
+                !isAtTop
+                  ? '-translate-y-full opacity-0'
+                  : menuOpen
+                    ? 'translate-y-0 opacity-0'
+                    : 'translate-y-0 opacity-100'
+              }`}
+            >
+              {PHILOSOPHY_HERO.eyebrow}
+            </span>
+            <button
+              type="button"
+              tabIndex={menuOpen ? 0 : -1}
+              onClick={() => closeMenu('/')}
+              className={`philosophy-type col-start-1 row-start-1 inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[11.5px] font-light uppercase leading-none tracking-[0.08em] text-[#F0EEF2] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#AAA7AF] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[12px] ${
+                menuOpen
+                  ? 'pointer-events-auto translate-y-0 opacity-100'
+                  : 'pointer-events-none translate-y-1 opacity-0'
+              }`}
+            >
+              JN DARMANSAH
+            </button>
+          </div>
+        ) : (
           <button
             type="button"
+            tabIndex={isHomeRoute || menuOpen ? 0 : -1}
             onClick={() => {
-              if (menuOpen) closeMenu();
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              if (isHomeRoute) {
+                if (menuOpen) closeMenu();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              } else {
+                closeMenu('/');
+              }
             }}
-            className={`philosophy-type inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[11.5px] font-light uppercase leading-none tracking-[0.08em] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[12px] ${
+            className={`philosophy-type inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[11.5px] font-light uppercase leading-none tracking-[0.08em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[12px] ${
+              themeWave ? 'delay-[140ms]' : ''
+            } ${
               useLightHeaderInk
                 ? 'text-[#0D0F14] hover:text-[#4A5260]'
                 : 'text-[#F0EEF2] hover:text-[#AAA7AF]'
             } ${
-              navVisible && !menuOpen
+              (isHomeRoute && navVisible) || menuOpen
                 ? 'pointer-events-auto translate-y-0 opacity-100'
                 : 'pointer-events-none -translate-y-full opacity-0'
             }`}
           >
             JN DARMANSAH
           </button>
-        ) : (
-          <span aria-hidden="true" />
         )}
 
         <button
@@ -249,7 +366,9 @@ export function SiteHeader() {
           aria-controls="site-navigation-overlay"
           aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           data-nav-visible={navVisible ? 'true' : 'false'}
-          className={`site-nav-trigger philosophy-type inline-grid min-h-[44px] min-w-[44px] cursor-pointer items-center justify-items-end bg-transparent pl-2 pr-0 py-0 text-[11.5px] font-light uppercase leading-none tracking-[0.08em] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[12px] ${
+          className={`site-nav-trigger philosophy-type inline-grid min-h-[44px] min-w-[44px] cursor-pointer items-center justify-items-end bg-transparent pl-2 pr-0 py-0 text-[11.5px] font-light uppercase leading-none tracking-[0.08em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[12px] ${
+            themeWave ? 'delay-[140ms]' : ''
+          } ${
             useLightHeaderInk
               ? 'text-[#0D0F14] hover:text-[#4A5260]'
               : 'text-[#F0EEF2] hover:text-[#AAA7AF]'
@@ -278,13 +397,14 @@ export function SiteHeader() {
         </button>
       </div>
 
-      {/* Full-screen minimal OLED editorial navigation overlay with vertical curtain transition */}
+      {/* Full-screen minimal editorial navigation overlay with vertical curtain transition and radial theme ripple */}
       <div
         id="site-navigation-overlay"
         role="dialog"
         aria-modal="true"
         aria-label="Site navigation"
         aria-hidden={!menuOpen}
+        data-overlay-theme={useLightOverlay ? 'light' : 'dark'}
         style={{
           clipPath: menuOpen ? 'inset(0% 0% 0% 0%)' : 'inset(0% 0% 100% 0%)',
           transition: menuOpen
@@ -292,17 +412,36 @@ export function SiteHeader() {
             : 'clip-path 560ms cubic-bezier(0.65, 0, 0.35, 1) 80ms, opacity 220ms cubic-bezier(0.4, 0, 0.2, 1) 460ms, visibility 0ms linear 680ms',
           willChange: menuOpen || isClosing ? 'clip-path, opacity' : 'auto',
         }}
-        className={`fixed inset-0 z-40 overflow-x-clip overflow-y-auto bg-[#000000] motion-reduce:![clip-path:none] motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms] ${
+        className={`fixed inset-0 z-40 overflow-x-clip overflow-y-auto motion-reduce:![clip-path:none] motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms] ${
+          isHomeRoute && settledOverlayTheme === 'light' ? 'bg-[#F2F4F7]' : 'bg-[#000000]'
+        } ${
           menuOpen ? 'visible opacity-100' : 'invisible pointer-events-none opacity-0'
         }`}
       >
-        <div className="philosophy-container flex min-h-full flex-col pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-[calc(0.25rem+env(safe-area-inset-top,0px))] sm:pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:pt-[calc(0.5rem+env(safe-area-inset-top,0px))]">
-          {/* Top utility row: empty editorial breathing room on left, Close clearance aligned right */}
+        {isHomeRoute && themeWave && (
           <div
-            className="philosophy-type flex min-h-[44px] w-full shrink-0 items-center justify-end"
+            key={themeWave.id}
+            aria-hidden="true"
+            style={{
+              clipPath: themeWave.expanded
+                ? `circle(${themeWave.radius}px at ${themeWave.x}px ${themeWave.y}px)`
+                : `circle(0px at ${themeWave.x}px ${themeWave.y}px)`,
+              transition: 'clip-path 780ms cubic-bezier(0.22, 1, 0.36, 1)',
+              willChange: 'clip-path',
+            }}
+            className={`pointer-events-none fixed inset-0 z-0 motion-reduce:hidden ${
+              themeWave.targetTheme === 'light' ? 'bg-[#F2F4F7]' : 'bg-[#000000]'
+            }`}
+          />
+        )}
+
+        <div className="philosophy-container relative z-10 flex min-h-full flex-col pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-[calc(0.25rem+env(safe-area-inset-top,0px))] sm:pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:pt-[calc(0.5rem+env(safe-area-inset-top,0px))]">
+          {/* Top utility row: structural clearance aligned with fixed JN DARMANSAH and CLOSE controls */}
+          <div
+            className="philosophy-type flex min-h-[44px] w-full shrink-0 items-center justify-between"
             aria-hidden="true"
           >
-            {/* Structural clearance slot aligned with the fixed Close text control */}
+            <div className="h-11 w-28 shrink-0" />
             <div className="h-11 w-14 shrink-0" />
           </div>
 
@@ -342,8 +481,12 @@ export function SiteHeader() {
                       tabIndex={menuOpen ? 0 : -1}
                       onClick={(event) => handleNavItemClick(event, route.path)}
                       className={({ isActive }) =>
-                        `site-nav-link relative -ml-3 inline-flex min-h-[44px] max-w-full touch-manipulation items-center overflow-hidden rounded-[8px] py-0.5 pl-3 pr-5 text-left text-[#F0EEF2] transition-opacity duration-200 ease-out ${
-                          isActive ? 'opacity-100' : 'opacity-[0.82] hover:opacity-100'
+                        `site-nav-link relative -ml-3 inline-flex min-h-[44px] max-w-full touch-manipulation items-center overflow-hidden rounded-[8px] py-0.5 pl-3 pr-5 text-left transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                          themeWave ? 'delay-[75ms]' : ''
+                        } ${
+                          useLightOverlay ? 'text-[#0D0F14]' : 'text-[#F0EEF2]'
+                        } ${
+                          isActive ? 'opacity-100' : 'opacity-[0.78] hover:opacity-100'
                         }`
                       }
                     >
@@ -372,7 +515,7 @@ export function SiteHeader() {
             }}
             className="philosophy-type mt-auto flex shrink-0 flex-col items-start pb-1 pt-4 sm:pb-2 motion-reduce:!transform-none motion-reduce:!filter-none motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms]"
           >
-            <nav aria-label="Social links" className="mb-5 w-full sm:mb-6">
+            <nav aria-label="Social links" className="mb-[clamp(2.5rem,7svh,4.5rem)] w-full">
               <ul className="flex flex-col items-start gap-y-1.5 md:flex-row md:flex-wrap md:items-center md:gap-x-7 md:gap-y-1.5">
                 {NAV_SOCIAL_LINKS.map((item) => {
                   const hasValidUrl = isValidExternalUrl(item.href);
@@ -384,14 +527,18 @@ export function SiteHeader() {
                           target="_blank"
                           rel="noopener noreferrer"
                           tabIndex={menuOpen ? 0 : -1}
-                          className="inline-flex touch-manipulation items-center font-light text-[14px] leading-[1.25] tracking-[-0.01em] text-[#F0EEF2] opacity-[0.82] transition-opacity duration-200 hover:opacity-100 md:text-[14.5px]"
+                          className={`inline-flex touch-manipulation items-center font-light text-[14px] leading-[1.25] tracking-[-0.01em] opacity-[0.82] transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 md:text-[14.5px] ${
+                            useLightOverlay ? 'text-[#0D0F14]' : 'text-[#F0EEF2]'
+                          }`}
                         >
                           {item.label}
                         </a>
                       ) : (
                         <span
                           aria-disabled="true"
-                          className="inline-flex select-none items-center font-light text-[14px] leading-[1.25] tracking-[-0.01em] text-[#F0EEF2] opacity-[0.82] md:text-[14.5px]"
+                          className={`inline-flex select-none items-center font-light text-[14px] leading-[1.25] tracking-[-0.01em] opacity-[0.82] transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] md:text-[14.5px] ${
+                            useLightOverlay ? 'text-[#0D0F14]' : 'text-[#F0EEF2]'
+                          }`}
                         >
                           {item.label}
                         </span>
@@ -402,7 +549,7 @@ export function SiteHeader() {
               </ul>
             </nav>
 
-            <div className="flex flex-col items-start gap-0.5 whitespace-nowrap">
+            <div className="flex flex-col items-start gap-1 whitespace-nowrap">
               <LanguageSelector
                 language={language}
                 onChange={setLanguage}
@@ -411,28 +558,38 @@ export function SiteHeader() {
                 showDivider={false}
                 showUnderline={false}
                 neutral={true}
+                light={useLightOverlay}
               />
               {isHomeRoute && (
                 <button
+                  ref={lightsButtonRef}
                   type="button"
                   tabIndex={menuOpen ? 0 : -1}
-                  onClick={toggleTheme}
+                  onClick={handleLightsToggle}
                   aria-pressed={theme === 'light'}
                   aria-label={
                     theme === 'light'
                       ? 'Lights on (light theme). Turn lights off for dark theme.'
                       : 'Lights off (dark theme). Turn lights on for light theme.'
                   }
-                  className="philosophy-type group inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 bg-transparent px-0 text-[13.5px] font-light leading-none tracking-[0.02em] transition-colors duration-200 sm:text-[14px]"
+                  className="philosophy-type group inline-flex cursor-pointer items-center gap-1.5 bg-transparent px-0 py-1 text-[11.5px] font-light leading-[1.25] tracking-[0.04em] transition-colors duration-300 sm:text-[12px]"
                 >
-                  <span className="text-[#F0EEF2]/78 transition-colors duration-200 group-hover:text-[#F0EEF2]">
+                  <span
+                    className={`transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      useLightOverlay
+                        ? 'text-[#0D0F14]/75 group-hover:text-[#0D0F14]'
+                        : 'text-[#F0EEF2]/78 group-hover:text-[#F0EEF2]'
+                    }`}
+                  >
                     LIGHTS
                   </span>
                   <span
-                    className={`inline-block min-w-[2.25em] text-left transition-colors duration-200 ${
-                      theme === 'light'
-                        ? 'text-[#F0EEF2]'
-                        : 'text-[#77747C] group-hover:text-[#AAA7AF]'
+                    className={`inline-block min-w-[2.25em] text-left transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      useLightOverlay
+                        ? 'text-[#0D0F14]'
+                        : theme === 'light'
+                          ? 'text-[#F0EEF2]'
+                          : 'text-[#77747C] group-hover:text-[#AAA7AF]'
                     }`}
                   >
                     {theme === 'light' ? 'ON' : 'OFF'}
@@ -441,19 +598,25 @@ export function SiteHeader() {
               )}
             </div>
 
-            <div className="mt-2 flex items-center sm:mt-2.5">
+            <div className="mt-4 flex items-center sm:mt-5">
               {CONTACT_EMAIL_MAILTO_ACTIVE ? (
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
                   tabIndex={menuOpen ? 0 : -1}
-                  className="inline-flex min-h-[44px] touch-manipulation items-center font-light text-[14px] tracking-[0.01em] text-[#F0EEF2] opacity-[0.82] transition-opacity duration-200 hover:opacity-100 sm:text-[15px]"
+                  className={`inline-flex min-h-[44px] touch-manipulation items-center font-light text-[14px] tracking-[0.01em] opacity-[0.82] transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 sm:text-[15px] ${
+                    useLightOverlay ? 'text-[#0D0F14]' : 'text-[#F0EEF2]'
+                  }`}
                 >
                   <span className="underline decoration-current decoration-[0.6px] underline-offset-[2.5px]">
                     {CONTACT_EMAIL}
                   </span>
                 </a>
               ) : (
-                <span className="inline-flex min-h-[44px] items-center font-light text-[14px] tracking-[0.01em] text-[#F0EEF2] opacity-[0.82] sm:text-[15px]">
+                <span
+                  className={`inline-flex min-h-[44px] items-center font-light text-[14px] tracking-[0.01em] opacity-[0.82] transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:text-[15px] ${
+                    useLightOverlay ? 'text-[#0D0F14]' : 'text-[#F0EEF2]'
+                  }`}
+                >
                   {CONTACT_EMAIL}
                 </span>
               )}

@@ -1138,11 +1138,11 @@ export function CertificateGallery({
       <section
         aria-label={language === 'id' ? 'Showcase Pencapaian' : 'Achievement Showcase'}
         onKeyDown={handleKeyDown}
-        className={`relative isolate z-0 flex min-h-[100svh] w-full flex-col justify-center pb-[max(2rem,calc(env(safe-area-inset-bottom,0px)+2rem))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] sm:pb-[clamp(2.5rem,6svh,4.5rem)] sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
+        className={`relative isolate z-0 flex min-h-[100svh] w-full flex-col justify-between pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] sm:pb-7 sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
           isStageVisible ? 'opacity-100' : 'opacity-0'
         }`}
       >
-        <div className="my-auto flex w-full flex-col pb-[clamp(1.5rem,5svh,3.5rem)]">
+        <div className="flex w-full flex-1 flex-col justify-center pb-[clamp(1.25rem,4svh,3rem)]">
           <div className="flex w-full flex-col items-center px-4 sm:px-7">
             <div
               ref={setFrameAnchorNode}
@@ -1169,16 +1169,17 @@ export function CertificateGallery({
             </div>
           </div>
 
-          <div className="mt-[clamp(1.75rem,4svh,3rem)] w-full shrink-0 px-4 sm:px-7">
-            <div className="mb-[clamp(1.5rem,3.6svh,2.5rem)] text-left">
+          <div className="mt-[clamp(1.5rem,3.5svh,2.5rem)] w-full shrink-0 px-4 sm:px-7">
+            <div className="text-left">
               {renderCaption(
                 `philosophy-heading text-[15.5px] font-light leading-[1.24] tracking-[-0.025em] sm:text-[18px] ${primaryText}`,
                 `mt-1.5 max-w-[54ch] text-[12.5px] font-light leading-[1.52] tracking-[-0.005em] sm:text-[13.5px] ${mutedText}`
               )}
             </div>
-            {renderEditorialIndex()}
           </div>
         </div>
+
+        <div className="relative z-20 w-full shrink-0 px-4 sm:px-7">{renderEditorialIndex()}</div>
       </section>
     );
   }
@@ -1190,12 +1191,12 @@ export function CertificateGallery({
       aria-label={language === 'id' ? 'Showcase Pencapaian' : 'Achievement Showcase'}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className={`relative isolate z-0 flex min-h-[100svh] w-full flex-col justify-center overflow-x-clip pb-[max(2rem,calc(env(safe-area-inset-bottom,0px)+2rem))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] focus:outline-none sm:pb-[clamp(2.5rem,6svh,4.5rem)] sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
+      className={`relative isolate z-0 flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] focus:outline-none sm:pb-7 sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
         frameOverlayActive ? '' : 'transition-opacity duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
       } ${isStageVisible ? 'opacity-100' : 'opacity-0'}`}
     >
-      {/* Unified upper-balanced gallery stack: certificate -> structured caption -> editorial index */}
-      <div className="my-auto flex w-full flex-col pb-[clamp(1.5rem,5svh,3.5rem)]">
+      {/* Unified upper-center gallery group: certificate -> structured caption */}
+      <div className="flex w-full flex-1 flex-col justify-center pb-[clamp(1.25rem,4svh,3rem)]">
         {/* Center Stage: stationary 4-corner bracket frame */}
         <div className="flex w-full flex-col items-center">
         <div
@@ -1291,17 +1292,19 @@ export function CertificateGallery({
         </div>
         </div>
 
-        {/* Bottom Editorial Band: caption + index/progress indicator flush with navbar left/right edges */}
-        <div className="relative z-20 mt-[clamp(1.75rem,4svh,3rem)] w-full shrink-0 px-4 sm:px-7">
-          <div className="mb-[clamp(1.5rem,3.6svh,2.5rem)] text-left">
+        {/* Structured caption flush with navbar left edge */}
+        <div className="relative z-20 mt-[clamp(1.5rem,3.5svh,2.5rem)] w-full shrink-0 px-4 sm:px-7">
+          <div className="text-left">
             {renderCaption(
               `philosophy-heading text-[15.5px] font-light leading-[1.24] tracking-[-0.025em] transition-colors duration-500 sm:text-[18px] ${primaryText}`,
               `mt-1.5 max-w-[54ch] text-[12.5px] font-light leading-[1.52] tracking-[-0.005em] transition-colors duration-500 sm:text-[13.5px] ${mutedText}`
             )}
           </div>
-          {renderEditorialIndex()}
         </div>
       </div>
+
+      {/* Bottom Editorial Index & barcode loading indicator lowered cleanly near bottom margin */}
+      <div className="relative z-20 w-full shrink-0 px-4 sm:px-7">{renderEditorialIndex()}</div>
     </section>
   );
 }

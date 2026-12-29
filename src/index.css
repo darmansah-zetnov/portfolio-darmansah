@@ -191,6 +191,11 @@
   outline-offset: 4px;
 }
 
+#site-navigation-overlay[data-overlay-theme="light"] :focus-visible {
+  outline: 1.5px solid #4a5260;
+  outline-offset: 4px;
+}
+
 /* Choreographed one-time editorial scroll-reveal for /philosophy typography blocks */
 [data-editorial-reveal] {
   opacity: 0;
