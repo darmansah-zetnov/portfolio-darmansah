@@ -5,6 +5,9 @@ interface LanguageSelectorProps {
   onChange: (language: LanguageCode) => void;
   label?: string;
   tabIndex?: number;
+  showDivider?: boolean;
+  showUnderline?: boolean;
+  neutral?: boolean;
 }
 
 export function LanguageSelector({
@@ -12,12 +15,22 @@ export function LanguageSelector({
   onChange,
   label = 'Select reading language',
   tabIndex,
+  showDivider = true,
+  showUnderline = true,
+  neutral = false,
 }: LanguageSelectorProps) {
+  const activeClass = neutral ? 'text-[#F0EEF2]' : 'text-[#F4F1F8]';
+  const inactiveClass = neutral
+    ? 'text-[#77747C] hover:text-[#AAA7AF]'
+    : 'text-[#8C8794] hover:text-[#C7A2F2]';
+
   return (
     <div
       role="group"
       aria-label={label}
-      className="philosophy-type inline-flex items-center gap-2 text-[16px] font-light leading-none tracking-[-0.065em] sm:text-[17px]"
+      className={`philosophy-type inline-flex items-center text-[16px] font-light leading-none tracking-[-0.065em] sm:text-[17px] ${
+        showDivider ? 'gap-2' : 'gap-4'
+      }`}
     >
       <button
         type="button"
@@ -27,25 +40,29 @@ export function LanguageSelector({
           onChange('en');
         }}
         aria-pressed={language === 'en'}
-        className={`relative inline-flex min-h-[44px] cursor-pointer items-center bg-transparent transition-colors duration-200 ${
-          language === 'en' ? 'text-[#F4F1F8]' : 'text-[#8C8794] hover:text-[#C7A2F2]'
+        className={`relative inline-flex min-h-[44px] cursor-pointer items-center bg-transparent font-light transition-[color] duration-200 ${
+          language === 'en' ? activeClass : inactiveClass
         }`}
       >
         <span className="relative">
           EN
-          <span
-            aria-hidden="true"
-            className={`absolute inset-x-0 -bottom-1.5 h-[1px] bg-[#C7A2F2]/90 transition-opacity duration-200 ${
-              language === 'en' ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
+          {showUnderline && (
+            <span
+              aria-hidden="true"
+              className={`absolute inset-x-0 -bottom-1.5 h-[1px] bg-[#C7A2F2]/90 transition-opacity duration-200 ${
+                language === 'en' ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          )}
         </span>
       </button>
 
-      <span
-        aria-hidden="true"
-        className="h-3.5 w-px bg-[rgba(180,180,190,0.32)]"
-      />
+      {showDivider && (
+        <span
+          aria-hidden="true"
+          className="h-3.5 w-px bg-[rgba(180,180,190,0.32)]"
+        />
+      )}
 
       <button
         type="button"
@@ -55,18 +72,20 @@ export function LanguageSelector({
           onChange('id');
         }}
         aria-pressed={language === 'id'}
-        className={`relative inline-flex min-h-[44px] cursor-pointer items-center bg-transparent transition-colors duration-200 ${
-          language === 'id' ? 'text-[#F4F1F8]' : 'text-[#8C8794] hover:text-[#C7A2F2]'
+        className={`relative inline-flex min-h-[44px] cursor-pointer items-center bg-transparent font-light transition-[color] duration-200 ${
+          language === 'id' ? activeClass : inactiveClass
         }`}
       >
         <span className="relative">
           ID
-          <span
-            aria-hidden="true"
-            className={`absolute inset-x-0 -bottom-1.5 h-[1px] bg-[#C7A2F2]/90 transition-opacity duration-200 ${
-              language === 'id' ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
+          {showUnderline && (
+            <span
+              aria-hidden="true"
+              className={`absolute inset-x-0 -bottom-1.5 h-[1px] bg-[#C7A2F2]/90 transition-opacity duration-200 ${
+                language === 'id' ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          )}
         </span>
       </button>
     </div>

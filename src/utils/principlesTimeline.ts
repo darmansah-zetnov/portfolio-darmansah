@@ -137,8 +137,29 @@ export function computeTimelineScrollDistancePx(
 }
 
 /**
+ * Strict non-overlapping Sequential Cinematic Depth Handoff timing windows (localT in [0, 1]).
+ * Across every boundary i -> i+1:
+ *  - Phase A (Object Exit):       i: [0.860, 0.985] (span 0.125 ≈ 43.1% of transition)
+ *  - Phase B (Central Handoff):   i: (0.985, 1.000] + i+1: [0.000, 0.025) (span 0.040 ≈ 13.8%)
+ *  - Phase C (Object Emergence):  i+1: [0.025, 0.150] (span 0.125 ≈ 43.1% of transition)
+ */
+export const HANDOFF_TIMING = {
+  firstEnterStart: 0.34,
+  firstEnterEnd: 0.5,
+  enterStart: 0.025,
+  enterEnd: 0.15,
+  exitStart: 0.86,
+  exitEnd: 0.985,
+  lastExitStart: 0.63,
+  lastExitEnd: 0.78,
+  minDepthScale: 0.88,
+  maxDepthRecessZ: -0.85,
+} as const;
+
+/**
  * Computes deterministic, smoothly reversible 3D sculpture choreography cue for one principle
- * given its normalized local timeline progress `t` (allowed outside [0, 1] during cross-handoffs).
+ * given its normalized local timeline progress `t`. Guarantees mathematically zero overlap
+ * between adjacent principles so at most ONE sculpture is ever visible on any frame.
  */
 export function computePrincipleSculptureCue(
   principle: PrincipleEntry,
@@ -150,33 +171,31 @@ export function computePrincipleSculptureCue(
   const isFirst = index === 0;
   const isLast = index === total - 1;
   const isSemesta = principle.sculptureKey === 'p01';
-  const isTextLeft = principle.desktopAlign === 'text-left';
 
-  // Strictly delay Principle 01's 3D visual until after:
-  // 01 reveal -> Semesta reveal -> Subtitle reveal -> Typography Hold (localT 0.00 -> 0.34).
-  // Principles 02–10 share a symmetric centered cross-dissolve overlap (-0.14..0.18 / 0.82..1.14)
-  // so both forward and reverse scrolling cross smoothly at ~0.38 / 0.38 with zero black flash.
-  const enterStart = isFirst ? 0.34 : -0.14;
-  const enterEnd = isFirst ? 0.52 : 0.18;
-  const exitStart = isLast ? 0.63 : 0.82;
-  const exitEnd = isLast ? 0.78 : 1.14;
+  const enterStart = isFirst ? HANDOFF_TIMING.firstEnterStart : HANDOFF_TIMING.enterStart;
+  const enterEnd = isFirst ? HANDOFF_TIMING.firstEnterEnd : HANDOFF_TIMING.enterEnd;
+  const exitStart = isLast ? HANDOFF_TIMING.lastExitStart : HANDOFF_TIMING.exitStart;
+  const exitEnd = isLast ? HANDOFF_TIMING.lastExitEnd : HANDOFF_TIMING.exitEnd;
 
-  const enterAlpha = isFirst && localT <= enterStart ? 0 : smootherstep(enterStart, enterEnd, localT);
-  // For Principle 10, container-level blur + opacity drives the unified optical dissolve so
-  // opacity stays synchronized cleanly while depth scale still recedes gracefully.
-  const exitAlpha = isLast ? 0 : smootherstep(exitStart, exitEnd, localT);
-  const exitDepthAlpha = smootherstep(exitStart, exitEnd, localT);
-  const opacity = clamp01(enterAlpha * (1 - exitAlpha));
+  // Hard zero outside [enterStart, exitEnd] so Phase B central handoff is always strictly opacity 0
+  let opacity = 0;
+  let depthPresence = 0;
+  if (localT > enterStart && localT < exitEnd) {
+    const enterAlpha = smootherstep(enterStart, enterEnd, localT);
+    const exitAlpha = smootherstep(exitStart, exitEnd, localT);
+    // Principle 10 keeps container-level optical dissolve sync while depth scale still recedes cleanly
+    const opacityExit = isLast ? 0 : exitAlpha;
+    opacity = clamp01(enterAlpha * (1 - opacityExit));
+    depthPresence = clamp01(enterAlpha * (1 - exitAlpha));
+  }
 
-  // Monotonic Center-Depth Emergence presence: 0 -> 1 on reveal, 1 -> 0 on exit (zero overshoot).
-  const depthPresence = clamp01(enterAlpha * (1 - exitDepthAlpha));
-
-  // Subtle calm progress curve strictly for ambient scroll-linked tilt during reading
+  // Subtle calm progress curve strictly for ambient scroll-linked tilt during hold/reading;
+  // saturates smoothly to 0 derivative before exit completes so rotation decelerates with zero snap.
   const moveT = isFirst
-    ? easeInOutCubic(clamp01((localT - 0.40) / 0.48))
+    ? smootherstep(0.4, 0.86, localT)
     : isLast
-      ? easeInOutCubic(clamp01((localT - 0.08) / 0.32))
-      : easeInOutCubic(clamp01((localT - 0.14) / 0.56));
+      ? smootherstep(0.06, 0.48, localT)
+      : smootherstep(0.08, 0.86, localT);
 
   let centerXFrac: number;
   let centerYFrac: number;
@@ -222,19 +241,19 @@ export function computePrincipleSculptureCue(
     settledScale = 1.0;
   }
 
-  // Exact Center-Depth Emergence scale: 0.60x -> 1.00x -> 0.60x (zero overshoot)
-  const scaleMul = settledScale * lerp(0.6, 1.0, depthPresence);
+  // Sequential Depth Handoff scale: 0.88x -> 1.00x -> 0.88x (restrained, zero overshoot, zero horizontal slide)
+  const scaleMul = settledScale * lerp(HANDOFF_TIMING.minDepthScale, 1.0, depthPresence);
 
-  // Subtle scroll-linked rotation & gyroscopic viewpoint shift offsets
+  // Subtle deterministic scroll-linked rotation & viewpoint shift (zero random spin-in)
   const dir = index % 2 === 0 ? 1 : -1;
-  const rotOffsetX = isSemesta ? lerp(-0.12, 0.12, moveT) : lerp(-0.1, 0.08, moveT);
+  const rotOffsetX = isSemesta ? lerp(-0.1, 0.1, moveT) : lerp(-0.08, 0.08, moveT);
   const rotOffsetY = isSemesta
-    ? lerp(-0.32, 0.32, moveT)
-    : lerp(-0.28 * dir, 0.28 * dir, clamp01(localT));
-  const rotOffsetZ = isSemesta ? lerp(-0.075, 0.075, moveT) : lerp(-0.07 * dir, 0.07 * dir, moveT);
+    ? lerp(-0.26, 0.26, moveT)
+    : lerp(-0.24 * dir, 0.24 * dir, moveT);
+  const rotOffsetZ = isSemesta ? lerp(-0.06, 0.06, moveT) : lerp(-0.055 * dir, 0.055 * dir, moveT);
 
-  // Smooth Z-axis depth emergence synchronized directly with opacity and scale
-  const zOffset = lerp(-1.75, 0.0, depthPresence);
+  // Gentle Z-axis depth recession synchronized directly with scale and opacity
+  const zOffset = lerp(HANDOFF_TIMING.maxDepthRecessZ, 0.0, depthPresence);
 
   return {
     opacity,

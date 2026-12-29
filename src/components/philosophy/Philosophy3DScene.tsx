@@ -564,6 +564,31 @@ export function Philosophy3DScene({
       frameId = window.setTimeout(poll, 7);
     };
 
+    // Helper: guarantee complete visibility and material state reset on every handoff
+    const resetObjectMaterials = (targetObj: BuiltPrincipleObject) => {
+      for (let pm = 0; pm < targetObj.physicalMaterials.length; pm++) {
+        const pMat = targetObj.physicalMaterials[pm];
+        const baseEnv = (pMat.userData.baseEnvMapIntensity as number | undefined) ?? 2.6;
+        pMat.transparent = false;
+        pMat.opacity = 0;
+        pMat.emissiveIntensity = 0;
+        pMat.envMapIntensity = baseEnv;
+      }
+      for (let sm = 0; sm < targetObj.shaderMaterials.length; sm++) {
+        targetObj.shaderMaterials[sm].uniforms.uOpacity.value = 0;
+      }
+      for (let pu = 0; pu < targetObj.physicalUniforms.length; pu++) {
+        targetObj.physicalUniforms[pu].uOpacity.value = 0;
+      }
+      for (let m = 0; m < targetObj.extraMaterials.length; m++) {
+        const mat = targetObj.extraMaterials[m];
+        if ('opacity' in mat) {
+          mat.transparent = true;
+          mat.opacity = 0;
+        }
+      }
+    };
+
     const tick = () => {
       if (disposed) return;
 
@@ -617,6 +642,7 @@ export function Philosophy3DScene({
             slot.opacity = 0;
             slot.positioned = false;
             slot.obj.group.visible = false;
+            resetObjectMaterials(slot.obj);
           });
           renderer.clear();
           wasStageVisible = false;
@@ -790,6 +816,16 @@ export function Philosophy3DScene({
       let activeLightY = 0;
       let foundActiveLightAnchor = false;
 
+      // In timeline mode, lock exclusively to ONE single active cue key (zero dual-object frames)
+      let activeTimelineCueKey: PrincipleSculptureKey | null = null;
+      if (useTimeline && tlState) {
+        const candidateKey = SCULPTURE_KEYS[tlState.activeIndex];
+        const candidateCue = candidateKey ? tlState.cues[candidateKey] : undefined;
+        if (candidateKey && candidateCue && candidateCue.opacity > 0.001) {
+          activeTimelineCueKey = candidateKey;
+        }
+      }
+
       for (let i = 0; i < SCULPTURE_KEYS.length; i++) {
         const key = SCULPTURE_KEYS[i];
         let centerX: number;
@@ -806,47 +842,19 @@ export function Philosophy3DScene({
         let cueZOffset: number | null = null;
 
         if (useTimeline && tlState) {
-          const cue = tlState.cues[key];
-          if (!cue || cue.opacity < 0.005) {
+          const cue = key === activeTimelineCueKey ? tlState.cues[key] : undefined;
+          if (!cue || cue.opacity <= 0.001) {
+            // Sequential Cinematic Depth Handoff: strictly zero visibility & zero damping tail
+            // for every non-active sculpture so two models can NEVER render simultaneously.
             const existing = slots.get(key);
-            if (existing && existing.obj.group.visible) {
-              // Immediately clear non-adjacent sculptures after programmatic jumps / fast scrubs
-              // so an outgoing model never ghosts behind a distant destination sculpture.
-              const isNonAdjacent = Math.abs(tlState.activeIndex - i) > 1;
-              existing.opacity = isNonAdjacent
-                ? 0
-                : THREE.MathUtils.damp(existing.opacity, 0, dampRate * 2.2, dt);
-              if (existing.opacity < 0.01) {
-                existing.opacity = 0;
-                existing.positioned = false;
-                existing.obj.group.visible = false;
-              } else {
-                const { obj: fadeObj } = existing;
-                for (let pm = 0; pm < fadeObj.physicalMaterials.length; pm++) {
-                  const pMat = fadeObj.physicalMaterials[pm];
-                  const baseAlpha = (pMat.userData.baseAlpha as number | undefined) ?? 1;
-                  const baseEmissiveIntensity =
-                    (pMat.userData.baseEmissiveIntensity as number | undefined) ?? 0;
-                  if (!pMat.transparent) pMat.transparent = true;
-                  pMat.opacity = THREE.MathUtils.clamp(existing.opacity * baseAlpha, 0, 1);
-                  if (baseEmissiveIntensity > 0) {
-                    pMat.emissiveIntensity = baseEmissiveIntensity * existing.opacity;
-                  }
-                }
-                for (let sm = 0; sm < fadeObj.shaderMaterials.length; sm++) {
-                  fadeObj.shaderMaterials[sm].uniforms.uOpacity.value = existing.opacity;
-                }
-                for (let pu = 0; pu < fadeObj.physicalUniforms.length; pu++) {
-                  fadeObj.physicalUniforms[pu].uOpacity.value = existing.opacity;
-                }
-                for (let m = 0; m < fadeObj.extraMaterials.length; m++) {
-                  const mat = fadeObj.extraMaterials[m];
-                  if ('opacity' in mat) {
-                    mat.transparent = true;
-                    mat.opacity = existing.opacity * (mat instanceof THREE.LineBasicMaterial ? 0.44 : 1);
-                  }
-                }
-              }
+            if (existing && (existing.obj.group.visible || existing.opacity > 0 || existing.positioned)) {
+              existing.opacity = 0;
+              existing.positioned = false;
+              existing.ringPitch = 0;
+              existing.planetYaw = 0;
+              existing.ringRoll = 0;
+              existing.obj.group.visible = false;
+              resetObjectMaterials(existing.obj);
             }
             continue;
           }
@@ -892,14 +900,18 @@ export function Philosophy3DScene({
         const slot = ensureSlot(key);
         const { obj } = slot;
 
-        // Smooth coordinated opacity fade (exact 1:1 sync during Principle 10's closing dissolve)
-        if (useTimeline && closingExit > 0.002 && key === 'p10') {
+        // In timeline mode, derive opacity directly from scroll progress (zero async damping lag
+        // and perfect reverse-scroll / rapid-jump determinism). Reduced-motion fallback keeps damp.
+        if (useTimeline) {
           slot.opacity = targetOpacity;
         } else {
-          slot.opacity = THREE.MathUtils.damp(slot.opacity, targetOpacity, useTimeline ? dampRate * 1.55 : dampRate, dt);
+          slot.opacity = THREE.MathUtils.damp(slot.opacity, targetOpacity, dampRate, dt);
         }
-        if (slot.opacity < 0.01 && targetOpacity < 0.01) {
+        if (slot.opacity <= 0.001) {
+          slot.opacity = 0;
+          slot.positioned = false;
           obj.group.visible = false;
+          resetObjectMaterials(obj);
           continue;
         }
 
@@ -1010,15 +1022,28 @@ export function Philosophy3DScene({
         const targetScale = baseObjectScale * fadeScale * cueScaleMul;
         const targetZ = cueZOffset !== null ? cueZOffset : (slot.opacity - 1) * 1.75;
 
-        // Initialize directly at exact visual center on first reveal (zero horizontal slide-in)
-        if (!slot.positioned || (slot.opacity < 0.04 && targetOpacity >= 0.02)) {
+        // Lock directly to central anchor & scroll-driven depth scale in timeline mode
+        // (zero horizontal slide-in, zero delayed tail after rapid jumps or reverse scroll).
+        if (useTimeline || !slot.positioned || (slot.opacity < 0.04 && targetOpacity >= 0.02)) {
+          if (!slot.positioned && useTimeline && obj.scrollTiltNode && obj.scrollTiltBase) {
+            // Reset stale orientation at the moment of Phase B -> C handoff
+            slot.ringPitch = THREE.MathUtils.clamp(cueRotX, -0.14, 0.14);
+            slot.planetYaw = THREE.MathUtils.clamp(cueRotY, -0.36, 0.36);
+            slot.ringRoll = THREE.MathUtils.clamp(cueRotZ, -0.09, 0.09);
+            semestaInteract.rotX = 0;
+            semestaInteract.rotY = 0;
+            semestaInteract.targetRotX = 0;
+            semestaInteract.targetRotY = 0;
+            semestaInteract.velX = 0;
+            semestaInteract.velY = 0;
+          }
           slot.posX = targetWorldX;
           slot.posY = targetWorldY;
           slot.posZ = targetZ;
           slot.scale = targetScale;
           slot.positioned = true;
         } else {
-          const posRate = useTimeline ? dampRate * 1.75 : dampRate * 1.4;
+          const posRate = dampRate * 1.4;
           slot.posX = THREE.MathUtils.damp(slot.posX, targetWorldX, posRate, dt);
           slot.posY = THREE.MathUtils.damp(slot.posY, targetWorldY, posRate, dt);
           slot.posZ = THREE.MathUtils.damp(slot.posZ, targetZ, posRate, dt);
@@ -1114,13 +1139,15 @@ export function Philosophy3DScene({
           u.uPointer.value.set(pointer.x, pointer.y);
         }
 
-        // Update MeshPhysicalMaterial opacity cleanly (opaque when settled for crisp depth sorting)
+        // Update MeshPhysicalMaterial opacity, controlled reflection dimming & emissive sync
         for (let pm = 0; pm < obj.physicalMaterials.length; pm++) {
           const pMat = obj.physicalMaterials[pm];
           const baseAlpha = (pMat.userData.baseAlpha as number | undefined) ?? 1;
           const alwaysTransparent = Boolean(pMat.userData.alwaysTransparent);
           const baseEmissiveIntensity =
             (pMat.userData.baseEmissiveIntensity as number | undefined) ?? 0;
+          const baseEnvMapIntensity =
+            (pMat.userData.baseEnvMapIntensity as number | undefined) ?? 2.6;
           const needsTransparency = alwaysTransparent || slot.opacity < 0.995;
           if (pMat.transparent !== needsTransparency) {
             pMat.transparent = needsTransparency;
@@ -1128,6 +1155,8 @@ export function Philosophy3DScene({
           pMat.opacity = needsTransparency
             ? THREE.MathUtils.clamp(slot.opacity * baseAlpha, 0, 1)
             : 1;
+          // Restrained reflection dimming during Phase A exit & gradual emergence during Phase C
+          pMat.envMapIntensity = baseEnvMapIntensity * THREE.MathUtils.lerp(0.72, 1.0, slot.opacity);
           if (baseEmissiveIntensity > 0) {
             const emissivePulse = prefersReducedMotion
               ? 1

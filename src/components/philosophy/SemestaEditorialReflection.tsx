@@ -77,7 +77,7 @@ export function SemestaEditorialReflection({
       data-expanded={isExpanded ? 'true' : 'false'}
       className="w-full max-w-none max-[1024px]:md:max-w-2xl min-[1025px]:max-w-[52ch]"
     >
-      <p className="mb-2 text-[0.75rem] font-medium uppercase tracking-[0.18em] text-[#A5A0AD] min-[1025px]:mb-2.5 min-[1025px]:text-[11px] min-[1025px]:tracking-[0.2em]">
+      <p className="mb-2 text-[0.75rem] font-medium uppercase tracking-[0.18em] text-[#A79EC2] min-[1025px]:mb-2.5 min-[1025px]:text-[11px] min-[1025px]:tracking-[0.2em]">
         {reflectionLabel}
       </p>
 
@@ -87,7 +87,7 @@ export function SemestaEditorialReflection({
         className="philosophy-body-justify overflow-visible text-[clamp(0.84rem,0.8rem+0.2vw,0.98rem)] font-light leading-[1.54] text-[#D4D4D8] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]"
       >
         <p className="m-0">
-          <span>{excerptParagraph}</span>
+          <span className="reflection-gradient-text">{excerptParagraph}</span>
           {hasMore && !isExpanded && (
             <>
               {' '}
@@ -123,7 +123,7 @@ export function SemestaEditorialReflection({
                   const isLast = index === extraParagraphs.length - 1;
                   return (
                     <p key={`${language}-extra-${index}`} className="m-0">
-                      {paragraph}
+                      <span className="reflection-gradient-text">{paragraph}</span>
                       {isLast && (
                         <>
                           {' '}

@@ -894,6 +894,12 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
             const isJustifiedLine =
               lineIdx < lines.length - 1 && line.trim().includes(' ');
             const alignClass = isJustifiedLine ? 'closing-editorial-line' : '';
+            const gradientSliceStyle = {
+              backgroundSize: `100% ${lines.length * 100}%`,
+              backgroundPosition: `0% ${
+                lines.length > 1 ? (lineIdx / (lines.length - 1)) * 100 : 0
+              }%`,
+            };
 
             return (
               <span
@@ -910,8 +916,9 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
                   style={{
                     opacity: reducedMotion ? 0 : MUTED_OPACITY,
                     filter: `blur(${MUTED_BLUR_PX}px)`,
+                    ...gradientSliceStyle,
                   }}
-                  className={`block ${alignClass}`}
+                  className={`reflection-gradient-text block ${alignClass}`}
                 >
                   {line}
                 </span>
@@ -923,8 +930,9 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
                   style={{
                     opacity: 0,
                     filter: `blur(${EDGE_BLUR_PX}px)`,
+                    ...gradientSliceStyle,
                   }}
-                  className={`pointer-events-none absolute inset-0 block select-none ${alignClass}`}
+                  className={`reflection-gradient-text pointer-events-none absolute inset-0 block select-none ${alignClass}`}
                 >
                   {line}
                 </span>
@@ -933,8 +941,8 @@ export function ClosingReflection({ language }: ClosingReflectionProps) {
                   ref={(el) => {
                     paraRef.current.sharps[lineIdx] = el;
                   }}
-                  style={{ opacity: reducedMotion ? 1 : 0 }}
-                  className={`pointer-events-none absolute inset-0 block ${alignClass}`}
+                  style={{ opacity: reducedMotion ? 1 : 0, ...gradientSliceStyle }}
+                  className={`reflection-gradient-text pointer-events-none absolute inset-0 block ${alignClass}`}
                 >
                   {line}
                 </span>

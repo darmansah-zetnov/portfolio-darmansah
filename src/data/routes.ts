@@ -28,6 +28,30 @@ export interface PlaceholderPageContent {
 
 export const SITE_NAME = 'Jamaludin Darmansah';
 export const PORTFOLIO_TITLE = 'Jamaludin Darmansah — Personal Portfolio';
+export const CONTACT_EMAIL = 'hello@jamaludindarmansah.me';
+export const CONTACT_EMAIL_MAILTO_ACTIVE = false;
+
+export interface SocialLinkConfig {
+  id: 'linkedin' | 'instagram' | 'github';
+  label: string;
+  href: string;
+}
+
+/**
+ * Fullscreen navigation social channels in editorial order.
+ * Keep unconfigured URLs empty until verified profile links are provided; never use "#" or fabricated usernames.
+ */
+export const NAV_SOCIAL_LINKS: SocialLinkConfig[] = [
+  { id: 'linkedin', label: 'LinkedIn', href: '' },
+  { id: 'instagram', label: 'Instagram', href: '' },
+  { id: 'github', label: 'GitHub', href: '' },
+];
+
+export function isValidExternalUrl(url: string): boolean {
+  const value = url.trim();
+  if (!value || value === '#') return false;
+  return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(value);
+}
 
 export const ROUTES: RouteMetaConfig[] = [
   {

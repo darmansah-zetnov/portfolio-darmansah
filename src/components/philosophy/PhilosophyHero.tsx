@@ -668,6 +668,36 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
     syncFromScroll();
   }, [stage2Lines, stage3Words, stage4Words, syncFromScroll]);
 
+  // Keep Stage 03 & Stage 04 word-by-word spans aligned to one continuous vertical gradient
+  useLayoutEffect(() => {
+    const syncWordGradients = () => {
+      const pairs: Array<[HTMLParagraphElement | null, Array<HTMLSpanElement | null>]> = [
+        [stage3TextRef.current, stage3WordRefs.current],
+        [stage4TextRef.current, stage4WordRefs.current],
+      ];
+      for (const [paragraphEl, wordEls] of pairs) {
+        if (!paragraphEl) continue;
+        const pRect = paragraphEl.getBoundingClientRect();
+        const totalH = Math.max(pRect.height, 1);
+        for (const wordEl of wordEls) {
+          if (!wordEl) continue;
+          const relTop = wordEl.getBoundingClientRect().top - pRect.top;
+          wordEl.style.backgroundSize = `100% ${totalH}px`;
+          wordEl.style.backgroundPosition = `0px ${-relTop}px`;
+        }
+      }
+    };
+
+    syncWordGradients();
+    const ro = new ResizeObserver(syncWordGradients);
+    if (stage3TextRef.current) ro.observe(stage3TextRef.current);
+    if (stage4TextRef.current) ro.observe(stage4TextRef.current);
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(syncWordGradients);
+    }
+    return () => ro.disconnect();
+  }, [stage3Words, stage4Words]);
+
   const handleCanvasFallback = useCallback(() => {
     usingFallbackRef.current = true;
     syncFromScroll();
@@ -885,38 +915,47 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 w-full text-left text-[clamp(1.22rem,5.2vw,1.62rem)] font-light leading-[1.24] tracking-[-0.02em] text-[#EDEAF4] sm:text-[clamp(1.55rem,3.3vw,2.05rem)] sm:leading-[1.2] lg:text-[clamp(1.6rem,min(2.45vw,3.9vh),2.45rem)] lg:leading-[1.18]"
               >
-                {stage2Lines.map((line, idx) => (
-                  <span
-                    key={`${language}-l2-${idx}`}
-                    ref={(el) => {
-                      stage2LineWrapRefs.current[idx] = el;
-                    }}
-                    className="relative block whitespace-nowrap"
-                    style={{ transform: `translate3d(0, ${STAGE2_LINE_LIFT_PX}px, 0)` }}
-                  >
+                {stage2Lines.map((line, idx) => {
+                  const gradientSliceStyle = {
+                    backgroundSize: `100% ${stage2Lines.length * 100}%`,
+                    backgroundPosition: `0% ${
+                      stage2Lines.length > 1 ? (idx / (stage2Lines.length - 1)) * 100 : 0
+                    }%`,
+                  };
+                  return (
                     <span
+                      key={`${language}-l2-${idx}`}
                       ref={(el) => {
-                        stage2LineSharpRefs.current[idx] = el;
+                        stage2LineWrapRefs.current[idx] = el;
                       }}
-                      className="block"
-                      style={{ opacity: 0 }}
+                      className="relative block whitespace-nowrap"
+                      style={{ transform: `translate3d(0, ${STAGE2_LINE_LIFT_PX}px, 0)` }}
                     >
-                      {line}
+                      <span
+                        ref={(el) => {
+                          stage2LineSharpRefs.current[idx] = el;
+                        }}
+                        className="reflection-gradient-text block"
+                        style={{ opacity: 0, ...gradientSliceStyle }}
+                      >
+                        {line}
+                      </span>
+                      <span
+                        ref={(el) => {
+                          stage2LineEdgeRefs.current[idx] = el;
+                        }}
+                        className="reflection-gradient-text pointer-events-none absolute inset-0 block"
+                        style={{
+                          opacity: 0,
+                          filter: `blur(${STAGE2_EDGE_BLUR_PX}px)`,
+                          ...gradientSliceStyle,
+                        }}
+                      >
+                        {line}
+                      </span>
                     </span>
-                    <span
-                      ref={(el) => {
-                        stage2LineEdgeRefs.current[idx] = el;
-                      }}
-                      className="pointer-events-none absolute inset-0 block"
-                      style={{
-                        opacity: 0,
-                        filter: `blur(${STAGE2_EDGE_BLUR_PX}px)`,
-                      }}
-                    >
-                      {line}
-                    </span>
-                  </span>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -938,7 +977,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
                 ref={(el) => {
                   stage3WordRefs.current[idx] = el;
                 }}
-                className="inline-block"
+                className="reflection-gradient-text inline-block"
                 style={{
                   opacity: STAGE3_WORD_BASE_OPACITY,
                   filter: `blur(${STAGE3_WORD_BLUR_MAX_PX}px)`,
@@ -967,7 +1006,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
                 ref={(el) => {
                   stage4WordRefs.current[idx] = el;
                 }}
-                className="inline-block"
+                className="reflection-gradient-text inline-block"
                 style={{
                   opacity: STAGE3_WORD_BASE_OPACITY,
                   filter: `blur(${STAGE3_WORD_BLUR_MAX_PX}px)`,

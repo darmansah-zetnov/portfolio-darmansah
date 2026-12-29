@@ -11,6 +11,12 @@ import {
 } from './philosophyState';
 import { PHILOSOPHY_CHAPTERS, PHILOSOPHY_PRINCIPLES, PHILOSOPHY_PREFACE, PHILOSOPHY_CLOSING } from '../data/philosophy';
 import { computeAnchorOpacity, computeAutoHideVisibility } from './navigation';
+import {
+  HANDOFF_TIMING,
+  buildPrincipleTimelineSegments,
+  computePrincipleSculptureCue,
+  getLayoutProfile,
+} from './principlesTimeline';
 
 test('normalizePathname cleans trailing slashes and root', () => {
   assert.equal(normalizePathname(''), '/');
@@ -178,4 +184,68 @@ test('all ten principle anchor IDs match stable principle-* identifiers and reso
     assert.equal(getPrincipleBySlug(`#${canonical}`)?.id, principle.id);
     assert.equal(getPrincipleBySlug(legacy)?.id, principle.id);
   });
+});
+
+test('Sequential Cinematic Depth Handoff never shows two principles simultaneously across entire timeline', () => {
+  const profiles = [
+    getLayoutProfile(390, 844),
+    getLayoutProfile(768, 1024),
+    getLayoutProfile(844, 390),
+    getLayoutProfile(1440, 900),
+  ];
+
+  for (const lang of ['en', 'id'] as const) {
+    const segs = buildPrincipleTimelineSegments(PHILOSOPHY_PRINCIPLES, lang);
+    for (const profile of profiles) {
+      // Sample 1000 points across [0, 1] including every boundary
+      for (let step = 0; step <= 1000; step += 1) {
+        const p = step / 1000;
+        let visibleCount = 0;
+        for (let i = 0; i < segs.length; i += 1) {
+          const localT = (p - segs[i].start) / segs[i].span;
+          const cue = computePrincipleSculptureCue(segs[i].principle, i, segs.length, localT, profile);
+          if (cue.opacity > 0.0001) {
+            visibleCount += 1;
+          }
+          assert.ok(
+            cue.scaleMul >= HANDOFF_TIMING.minDepthScale - 1e-6 && cue.scaleMul <= 1.0 + 1e-6,
+            `scaleMul ${cue.scaleMul} out of [${HANDOFF_TIMING.minDepthScale}, 1.0] for principle ${i + 1}`
+          );
+        }
+        assert.ok(
+          visibleCount <= 1,
+          `Expected <= 1 visible object at progress ${p} (${lang}, ${profile.width}x${profile.height}), got ${visibleCount}`
+        );
+      }
+
+      // Verify exact Phase B zero-opacity central handoff gap at every boundary i -> i+1
+      for (let i = 0; i < segs.length - 1; i += 1) {
+        const prevEnd = computePrincipleSculptureCue(segs[i].principle, i, segs.length, 0.99, profile);
+        const boundaryPrev = computePrincipleSculptureCue(segs[i].principle, i, segs.length, 1.0, profile);
+        const boundaryNext = computePrincipleSculptureCue(segs[i + 1].principle, i + 1, segs.length, 0.0, profile);
+        const nextEarly = computePrincipleSculptureCue(segs[i + 1].principle, i + 1, segs.length, 0.02, profile);
+        assert.equal(prevEnd.opacity, 0);
+        assert.equal(boundaryPrev.opacity, 0);
+        assert.equal(boundaryNext.opacity, 0);
+        assert.equal(nextEarly.opacity, 0);
+      }
+
+      // Verify readable hold sits at exact 1.0 opacity & 1.0 scale, and identical central anchor across all 10
+      const baseAnchorX = computePrincipleSculptureCue(segs[0].principle, 0, segs.length, 0.7, profile).centerXFrac;
+      const baseAnchorY = computePrincipleSculptureCue(segs[0].principle, 0, segs.length, 0.7, profile).centerYFrac;
+      for (let i = 0; i < segs.length; i += 1) {
+        const readLocal = (segs[i].readProgress - segs[i].start) / segs[i].span;
+        const holdCue = computePrincipleSculptureCue(segs[i].principle, i, segs.length, readLocal, profile);
+        assert.equal(holdCue.opacity, 1);
+        assert.equal(holdCue.scaleMul, 1);
+        assert.equal(holdCue.zOffset, 0);
+        assert.equal(holdCue.centerXFrac, baseAnchorX);
+        assert.equal(holdCue.centerYFrac, baseAnchorY);
+
+        // Reverse-scroll determinism: identical evaluation regardless of call history
+        const revCue = computePrincipleSculptureCue(segs[i].principle, i, segs.length, readLocal, profile);
+        assert.deepEqual(revCue, holdCue);
+      }
+    }
+  }
 });

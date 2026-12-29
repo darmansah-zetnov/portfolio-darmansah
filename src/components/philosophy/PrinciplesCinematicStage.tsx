@@ -580,8 +580,8 @@ export const PrinciplesCinematicStage = forwardRef<
         const isLast = i === count - 1;
         const localT = (progress - seg.start) / seg.span;
 
-        // Publish 3D sculpture cues ONLY when the 3D stage is legally active
-        if (is3DStageActive) {
+        // Publish AT MOST ONE 3D sculpture cue (strictly activeIndex) when the 3D stage is active
+        if (is3DStageActive && i === activeIndex) {
           const cue = computePrincipleSculptureCue(seg.principle, i, count, localT, profile);
           if (cue.opacity > 0.001) {
             tlState.cues[seg.principle.sculptureKey] = cue;
@@ -1221,7 +1221,7 @@ export const PrinciplesCinematicStage = forwardRef<
                           domRefs.current[idx].eyebrow = el;
                         }}
                         style={{ opacity: 0 }}
-                        className="mb-2 text-[0.75rem] font-medium uppercase tracking-[0.18em] text-[#A5A0AD] min-[1025px]:mb-2.5 min-[1025px]:text-[11px] min-[1025px]:tracking-[0.2em]"
+                        className="mb-2 text-[0.75rem] font-medium uppercase tracking-[0.18em] text-[#A79EC2] min-[1025px]:mb-2.5 min-[1025px]:text-[11px] min-[1025px]:tracking-[0.2em]"
                       >
                         {pendingCopy.reflectionLabel}
                       </p>
@@ -1260,6 +1260,12 @@ export const PrinciplesCinematicStage = forwardRef<
                             const lineAlignClass = isLastLine
                               ? 'philosophy-body-justify-line-last'
                               : 'philosophy-body-justify-line';
+                            const gradientSliceStyle = {
+                              backgroundSize: `100% ${lines.length * 100}%`,
+                              backgroundPosition: `0% ${
+                                lines.length > 1 ? (lineIdx / (lines.length - 1)) * 100 : 0
+                              }%`,
+                            };
 
                             return (
                               <span
@@ -1274,8 +1280,8 @@ export const PrinciplesCinematicStage = forwardRef<
                                   ref={(el) => {
                                     domRefs.current[idx].lineSharps[lineIdx] = el;
                                   }}
-                                  style={{ opacity: 0 }}
-                                  className={`block ${lineAlignClass}`}
+                                  style={{ opacity: 0, ...gradientSliceStyle }}
+                                  className={`reflection-gradient-text block ${lineAlignClass}`}
                                 >
                                   {line}
                                 </span>
@@ -1288,8 +1294,9 @@ export const PrinciplesCinematicStage = forwardRef<
                                   style={{
                                     opacity: 0,
                                     filter: `blur(${WIPE_EDGE_BLUR_PX}px)`,
+                                    ...gradientSliceStyle,
                                   }}
-                                  className={`pointer-events-none absolute inset-0 block select-none ${lineAlignClass}`}
+                                  className={`reflection-gradient-text pointer-events-none absolute inset-0 block select-none ${lineAlignClass}`}
                                 >
                                   {line}
                                 </span>

@@ -137,7 +137,7 @@ export function PrincipleSection({
             >
               <div className="overflow-visible">
                 {!isSemesta && (
-                  <p className="mb-2 text-[0.75rem] font-medium uppercase tracking-[0.18em] text-[#A5A0AD] min-[1025px]:mb-2.5 min-[1025px]:text-[11px] min-[1025px]:tracking-[0.2em]">
+                  <p className="mb-2 text-[0.75rem] font-medium uppercase tracking-[0.18em] text-[#A79EC2] min-[1025px]:mb-2.5 min-[1025px]:text-[11px] min-[1025px]:tracking-[0.2em]">
                     {pendingCopy.reflectionLabel}
                   </p>
                 )}
@@ -153,7 +153,7 @@ export function PrincipleSection({
                     <p
                       key={`${principle.id}-${language}`}
                       lang={language}
-                      className="philosophy-body-justify max-w-none overflow-visible text-[clamp(0.84rem,0.8rem+0.2vw,0.98rem)] font-light leading-[1.54] text-[#D4D4D8] min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]"
+                      className="philosophy-body-justify reflection-gradient-text max-w-none overflow-visible text-[clamp(0.84rem,0.8rem+0.2vw,0.98rem)] font-light leading-[1.54] text-[#D4D4D8] min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]"
                     >
                       {paragraphs.join(' ')}
                     </p>
@@ -161,7 +161,7 @@ export function PrincipleSection({
                 ) : (
                   <p
                     lang={language}
-                    className="philosophy-body-justify max-w-none overflow-visible text-[clamp(0.84rem,0.8rem+0.2vw,0.98rem)] font-light leading-[1.54] text-[#D4D4D8]/80 min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]/80"
+                    className="philosophy-body-justify reflection-gradient-text max-w-none overflow-visible text-[clamp(0.84rem,0.8rem+0.2vw,0.98rem)] font-light leading-[1.54] text-[#D4D4D8]/80 min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]/80"
                   >
                     {pendingCopy.reflectionPending}
                   </p>

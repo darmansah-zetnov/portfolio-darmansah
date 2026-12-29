@@ -1539,6 +1539,7 @@ export function buildPrincipleObject(
     sharedMat.userData.baseAlpha = 1;
     sharedMat.userData.alwaysTransparent = false;
     sharedMat.userData.baseEmissiveIntensity = 0.08;
+    sharedMat.userData.baseEnvMapIntensity = HERO_OBSIDIAN_MATERIAL_CONFIG.envMapIntensity;
 
     const built = buildRibbonSculpture(key as PrincipleSculptureKey, sharedMat);
     built.group.rotation.set(built.baseRot.x, built.baseRot.y, built.baseRot.z);
