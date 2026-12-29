@@ -25,6 +25,8 @@ export interface HeroChoreographyState {
   camElDeltaDeg: number;
   /** Coordinated continuous Y-axis turn in radians (0 at Stage 01 opening pose). */
   scrollTurn: number;
+  /** Coordinated continuous view-axis depth roll in radians (0 at Stage 01 opening pose). */
+  scrollRollZ?: number;
 }
 
 interface ElectricObsidianCanvasProps {
@@ -57,6 +59,7 @@ const _camDir = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
 const _qDragX = new THREE.Quaternion();
 const _qDragY = new THREE.Quaternion();
+const _qRollZ = new THREE.Quaternion();
 
 function setCameraDirection(azRad: number, elRad: number, out: THREE.Vector3): THREE.Vector3 {
   const cosEl = Math.cos(elRad);
@@ -255,6 +258,7 @@ export function ElectricObsidianCanvas({
     let smAzDelta = choreoRef.current.camAzDeltaDeg;
     let smElDelta = choreoRef.current.camElDeltaDeg;
     let smScrollTurn = choreoRef.current.scrollTurn;
+    let smScrollRollZ = choreoRef.current.scrollRollZ ?? 0;
     let currentRotX = 0;
     let currentRotY = 0;
     let idleMix = 1;
@@ -331,6 +335,7 @@ export function ElectricObsidianCanvas({
       smAzDelta = THREE.MathUtils.damp(smAzDelta, target.camAzDeltaDeg, dampLambda, dt);
       smElDelta = THREE.MathUtils.damp(smElDelta, target.camElDeltaDeg, dampLambda, dt);
       smScrollTurn = THREE.MathUtils.damp(smScrollTurn, target.scrollTurn, dampLambda, dt);
+      smScrollRollZ = THREE.MathUtils.damp(smScrollRollZ, target.scrollRollZ ?? 0, dampLambda, dt);
 
       // ±90° drag inertia with smooth spring settle back to the active stage orientation
       const drag = orbDragRef.current;
@@ -371,7 +376,8 @@ export function ElectricObsidianCanvas({
       rig.group.position.set(0, floatY, 0);
       _qDragX.setFromAxisAngle(_camRight, currentRotX + idleRotX);
       _qDragY.setFromAxisAngle(WORLD_UP, currentRotY + idleRotY + smScrollTurn);
-      rig.group.quaternion.copy(_qDragX).multiply(_qDragY);
+      _qRollZ.setFromAxisAngle(_camDir, prefersReducedMotion ? 0 : smScrollRollZ);
+      rig.group.quaternion.copy(_qRollZ).multiply(_qDragX).multiply(_qDragY);
 
       // Native DPR WebGL scaling
       rig.group.scale.setScalar(smScale);
