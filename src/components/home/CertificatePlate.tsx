@@ -87,22 +87,36 @@ const ENGINEERING_ECOSYSTEM_LOGOS: readonly EngineeringLogoItem[] = [
     name: 'Hack The Box',
     srcLightBg: '/assets/logos/hackthebox.png',
     srcDarkBg: '/assets/logos/hackthebox-light.svg',
-    heightLightBgClass: 'h-[6.1cqw]',
-    heightDarkBgClass: 'h-[5.75cqw]',
+    heightLightBgClass: 'h-[4.4cqw]',
+    heightDarkBgClass: 'h-[4.1cqw]',
   },
   {
     name: 'TryHackMe',
-    srcLightBg: '/assets/logos/tryhackme.svg',
+    srcLightBg: '/assets/logos/tryhackme-full.svg',
     srcDarkBg: '/assets/logos/tryhackme-light.svg',
-    heightLightBgClass: 'h-[11.4cqw]',
-    heightDarkBgClass: 'h-[10.4cqw]',
+    heightLightBgClass: 'h-[9.6cqw]',
+    heightDarkBgClass: 'h-[9.6cqw]',
   },
   {
     name: 'Linux',
     srcLightBg: '/assets/logos/linux.svg',
     srcDarkBg: '/assets/logos/linux.svg',
-    heightLightBgClass: 'h-[11.1cqw]',
-    heightDarkBgClass: 'h-[11.1cqw]',
+    heightLightBgClass: 'h-[8.8cqw]',
+    heightDarkBgClass: 'h-[8.8cqw]',
+  },
+  {
+    name: 'Kali Linux',
+    srcLightBg: '/assets/logos/kali-linux.svg',
+    srcDarkBg: '/assets/logos/kali-linux.svg',
+    heightLightBgClass: 'h-[8.0cqw]',
+    heightDarkBgClass: 'h-[8.0cqw]',
+  },
+  {
+    name: 'Parrot OS',
+    srcLightBg: '/assets/logos/parrot-os.svg',
+    srcDarkBg: '/assets/logos/parrot-os-light.svg',
+    heightLightBgClass: 'h-[4.7cqw]',
+    heightDarkBgClass: 'h-[4.7cqw]',
   },
 ];
 
@@ -179,14 +193,14 @@ function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
           </div>
         </div>
 
-        {/* Learning Ecosystem: 3 official platform & ecosystem logos */}
+        {/* Learning Ecosystem: 5 official platform & OS logos */}
         <div className="min-w-0">
           <span
             className={`block whitespace-nowrap text-[2.45cqw] font-semibold uppercase leading-none tracking-[0.07em] transition-colors duration-500 ${sectionLabelColorClass}`}
           >
             LEARNING ECOSYSTEM
           </span>
-          <div className="mt-[1.6cqw] flex h-[11.4cqw] items-center gap-[6.2cqw]">
+          <div className="mt-[1.6cqw] flex h-[10.0cqw] items-center gap-[3.0cqw]">
             {ENGINEERING_ECOSYSTEM_LOGOS.map((logo) => (
               <img
                 key={logo.name}
