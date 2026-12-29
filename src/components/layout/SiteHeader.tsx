@@ -8,6 +8,7 @@ import {
   isValidExternalUrl,
 } from '../../data/routes';
 import { useLanguage } from '../../context/LanguageContext';
+import { useTheme } from '../../context/ThemeContext';
 import { LanguageSelector } from '../philosophy/LanguageSelector';
 import { computeAutoHideVisibility } from '../../utils/navigation';
 import { PHILOSOPHY_HERO } from '../../data/philosophy';
@@ -27,9 +28,12 @@ export function SiteHeader() {
   const location = useLocation();
   const navigate = useNavigate();
   const isPhilosophyRoute = location.pathname === '/philosophy';
+  const isHomeRoute = location.pathname === '/';
   const navVisible = visible || menuOpen;
   const labelVisible = isPhilosophyRoute && isAtTop && !menuOpen;
   const { language, setLanguage } = useLanguage();
+  const { theme, setTheme } = useTheme();
+  const useLightHeaderInk = isHomeRoute && theme === 'light' && !menuOpen;
 
   const lastScrollYRef = useRef(0);
   const visibleRef = useRef(true);
@@ -210,6 +214,57 @@ export function SiteHeader() {
           >
             {PHILOSOPHY_HERO.eyebrow}
           </span>
+        ) : isHomeRoute ? (
+          <div
+            role="group"
+            aria-label="Color theme"
+            className={`philosophy-type inline-flex min-h-[44px] items-center gap-3 text-[14px] font-light leading-none tracking-[-0.03em] transition-[transform,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
+              navVisible && !menuOpen
+                ? 'pointer-events-auto translate-y-0 opacity-100'
+                : 'pointer-events-none -translate-y-full opacity-0'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setTheme('dark')}
+              aria-pressed={theme === 'dark'}
+              className={`min-h-[44px] cursor-pointer whitespace-nowrap bg-transparent px-0.5 transition-colors duration-200 ${
+                theme === 'dark'
+                  ? useLightHeaderInk
+                    ? 'text-[#0D0F14]'
+                    : 'text-[#F0EEF2]'
+                  : useLightHeaderInk
+                    ? 'text-[#0D0F14]/45 hover:text-[#0D0F14]/80'
+                    : 'text-[#F0EEF2]/45 hover:text-[#F0EEF2]/80'
+              }`}
+            >
+              Dark
+            </button>
+            <span
+              aria-hidden="true"
+              className={`select-none text-[12px] ${
+                useLightHeaderInk ? 'text-[#0D0F14]/25' : 'text-[#F0EEF2]/25'
+              }`}
+            >
+              /
+            </span>
+            <button
+              type="button"
+              onClick={() => setTheme('light')}
+              aria-pressed={theme === 'light'}
+              className={`min-h-[44px] cursor-pointer whitespace-nowrap bg-transparent px-0.5 transition-colors duration-200 ${
+                theme === 'light'
+                  ? useLightHeaderInk
+                    ? 'text-[#0D0F14]'
+                    : 'text-[#F0EEF2]'
+                  : useLightHeaderInk
+                    ? 'text-[#0D0F14]/45 hover:text-[#0D0F14]/80'
+                    : 'text-[#F0EEF2]/45 hover:text-[#F0EEF2]/80'
+              }`}
+            >
+              Light
+            </button>
+          </div>
         ) : (
           <span aria-hidden="true" />
         )}
@@ -226,7 +281,11 @@ export function SiteHeader() {
           aria-controls="site-navigation-overlay"
           aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           data-nav-visible={navVisible ? 'true' : 'false'}
-          className={`site-nav-trigger philosophy-type inline-grid min-h-[44px] min-w-[44px] cursor-pointer items-center justify-items-end bg-transparent px-1 py-0 text-[14px] font-light leading-none tracking-[-0.04em] text-[#F0EEF2] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#AAA7AF] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
+          className={`site-nav-trigger philosophy-type inline-grid min-h-[44px] min-w-[44px] cursor-pointer items-center justify-items-end bg-transparent px-1 py-0 text-[14px] font-light leading-none tracking-[-0.04em] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
+            useLightHeaderInk
+              ? 'text-[#0D0F14] hover:text-[#4A5260]'
+              : 'text-[#F0EEF2] hover:text-[#AAA7AF]'
+          } ${
             navVisible
               ? 'pointer-events-auto translate-y-0 opacity-100'
               : 'pointer-events-none -translate-y-full opacity-0'

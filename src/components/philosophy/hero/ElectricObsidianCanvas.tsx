@@ -353,7 +353,7 @@ export function ElectricObsidianCanvas({
       smPortal = THREE.MathUtils.damp(
         smPortal,
         target.portalProgress ?? 0,
-        prefersReducedMotion ? 16 : isSoftwareGl ? 10 : 7.5,
+        prefersReducedMotion ? 18 : isSoftwareGl ? 12 : 11,
         dt
       );
       if (smPortal < 0.0005 && (target.portalProgress ?? 0) === 0) {
@@ -361,15 +361,18 @@ export function ElectricObsidianCanvas({
       }
 
       const isMobileNarrow = camera.aspect < 0.72;
+      // Align camera early onto the true aperture normal while approaching
       const portalAlignT = prefersReducedMotion
         ? 0
-        : smootherstep01((smPortal - 0.08) / 0.44);
+        : smootherstep01((smPortal - 0.02) / 0.36);
+      // Full uninterrupted dolly through the opening and well behind the ring edges
       const portalDollyT = prefersReducedMotion
         ? 0
-        : smootherstep01((smPortal - 0.14) / 0.68);
+        : smootherstep01((smPortal - 0.05) / 0.85);
+      // Hold full chrome luminance during the entire fly-through; only hand off to OLED #000000 once past the ring
       const portalFadeT = prefersReducedMotion
-        ? smootherstep01((smPortal - 0.2) / 0.65)
-        : smootherstep01((smPortal - 0.76) / 0.22);
+        ? smootherstep01((smPortal - 0.25) / 0.65)
+        : smootherstep01((smPortal - 0.88) / 0.12);
 
       // ±90° drag inertia with smooth spring settle back to the active stage orientation
       // (auto-settles to 0 as portal alignment engages so aperture path stays safely clear)
@@ -436,7 +439,7 @@ export function ElectricObsidianCanvas({
         handleEl.style.pointerEvents = hidden || smPortal > 0.1 ? 'none' : 'auto';
       }
 
-      // Smooth brightness dip while passing behind text and dark OLED spatial exit
+      // Smooth brightness dip while passing behind text; keep full chrome richness through the aperture
       const effBrightness = smBrightness * outOpacity;
       rimLeft.intensity = baseRimLeft * effBrightness;
       rimRight.intensity = baseRimRight * effBrightness;
@@ -469,21 +472,21 @@ export function ElectricObsidianCanvas({
         // Smoothly align viewing vector onto the true aperture normal
         _portalDir.copy(_camDir).lerp(_apertureNormal, portalAlignT).normalize();
 
-        // Authored organic S-curve approach (right -> left -> dead-center safely before the throat)
-        const sNorm = Math.min(portalDollyT / 0.82, 1);
+        // Authored organic S-curve approach (decays strictly to dead-center before entering the throat)
+        const sNorm = Math.min(portalDollyT / 0.68, 1);
         const swayEnv = Math.sin(sNorm * Math.PI);
-        const swayDecay = 1 - smootherstep01((portalDollyT - 0.42) / 0.3);
-        const swayAmpX = (isMobileNarrow ? 0.22 : 0.38) * swayDecay;
-        const swayAmpY = (isMobileNarrow ? 0.08 : 0.14) * swayDecay;
+        const swayDecay = 1 - smootherstep01((portalDollyT - 0.32) / 0.28);
+        const swayAmpX = (isMobileNarrow ? 0.24 : 0.44) * swayDecay;
+        const swayAmpY = (isMobileNarrow ? 0.09 : 0.16) * swayDecay;
         const swayX = Math.sin(sNorm * Math.PI * 2) * swayAmpX * swayEnv;
         const swayY = swayEnv * swayAmpY;
 
         _portalRight.crossVectors(WORLD_UP, _portalDir).normalize();
         _portalUp.crossVectors(_portalDir, _portalRight).normalize();
 
-        // True perspective fly-through: baseCamDist -> 0 (center of hole) -> -2.25 past aperture
-        const passT = Math.pow(portalDollyT, 1.32);
-        const camDist = THREE.MathUtils.lerp(baseCamDist, -2.25, passT);
+        // Physical fly-through: baseCamDist -> 0 (center of hole) -> -4.8 (chrome passes edges behind lens)
+        const passT = Math.pow(portalDollyT, 1.24);
+        const camDist = THREE.MathUtils.lerp(baseCamDist, -4.8, passT);
 
         camera.position
           .copy(_portalDir)
@@ -491,9 +494,9 @@ export function ElectricObsidianCanvas({
           .addScaledVector(_portalRight, swayX)
           .addScaledVector(_portalUp, swayY);
 
-        // Look straight ahead through the opening so crossing camDist = 0 has zero flip/singularity
-        _lookTarget.copy(_portalDir).multiplyScalar(-4.0);
-        const lookBlend = smootherstep01((smPortal - 0.22) / 0.3);
+        // Look straight ahead along the exit axis so crossing camDist = 0 has zero flip/singularity
+        _lookTarget.copy(_portalDir).multiplyScalar(-8.0);
+        const lookBlend = smootherstep01((smPortal - 0.16) / 0.3);
         _finalTarget.lerpVectors(DEFAULT_CAMERA_TARGET, _lookTarget, lookBlend);
         camera.lookAt(_finalTarget);
       }

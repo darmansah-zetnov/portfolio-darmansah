@@ -1,7 +1,8 @@
 import { ArrowUpRight } from 'lucide-react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { ROUTES, SITE_NAME, type RoutePath } from '../../data/routes';
 import { useLanguage } from '../../context/LanguageContext';
+import { useTheme } from '../../context/ThemeContext';
 import type { LanguageCode } from '../../data/philosophy';
 
 interface ContactLinkConfig {
@@ -87,26 +88,45 @@ const FOOTER_COPY: Record<LanguageCode, FooterCopy> = {
 
 export function SiteFooter() {
   const { language } = useLanguage();
+  const { theme } = useTheme();
+  const { pathname } = useLocation();
+  const isLight = pathname === '/' && theme === 'light';
   const copy = FOOTER_COPY[language];
   const visibleContacts = CONTACT_LINKS.filter(
     (item) => item.id !== 'email' || isValidContactHref(item)
   );
 
+  const footerSurface = isLight
+    ? 'border-t border-[#0D0F14]/12 bg-[#EFF4F8] text-[#0D0F14]'
+    : 'bg-[#000000] text-[#F4F1F8]';
+  const primaryText = isLight ? 'text-[#0D0F14]' : 'text-[#F4F1F8]';
+  const mutedText = isLight ? 'text-[#4A5260]' : 'text-[#A5A0AD]';
+  const subtleText = isLight ? 'text-[#5C6472]' : 'text-[#A5A0AD]/75';
+  const contactText = isLight ? 'text-[#4A5260]' : 'text-[#B8B8B8]';
+
   return (
-    <footer className="philosophy-type relative z-20 bg-[#000000] text-[#F4F1F8]">
+    <footer
+      className={`philosophy-type relative z-20 transition-colors duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${footerSurface}`}
+    >
       <div className="philosophy-container mx-auto max-w-[1440px] pb-[max(clamp(2.5rem,5svh,3.5rem),calc(2rem+env(safe-area-inset-bottom,0px)))] pt-[clamp(3.5rem,7svh,5.5rem)]">
         {/* Top editorial metadata line */}
-        <p className="whitespace-nowrap text-[11px] font-medium leading-none tracking-[0.14em] text-[#A5A0AD] tabular-nums">
+        <p
+          className={`whitespace-nowrap text-[11px] font-medium leading-none tracking-[0.14em] tabular-nums transition-colors duration-[620ms] ${mutedText}`}
+        >
           {copy.editionLabel}
         </p>
 
         {/* Preserved personal identity area */}
         <div className="mt-6 sm:mt-7 md:mt-8">
-          <p className="philosophy-heading text-[clamp(2.5rem,5.2vw,4.5rem)] font-light leading-[0.98] tracking-[-0.035em] text-[#F4F1F8]">
+          <p
+            className={`philosophy-heading text-[clamp(2.5rem,5.2vw,4.5rem)] font-light leading-[0.98] tracking-[-0.035em] transition-colors duration-[620ms] ${primaryText}`}
+          >
             <span className="block">Jamaludin</span>
             <span className="block">Darmansah</span>
           </p>
-          <p className="mt-5 max-w-[42ch] text-[clamp(0.875rem,0.16vw+0.84rem,0.9375rem)] font-light leading-[1.65] tracking-[-0.006em] text-[#A5A0AD] sm:mt-6">
+          <p
+            className={`mt-5 max-w-[42ch] text-[clamp(0.875rem,0.16vw+0.84rem,0.9375rem)] font-light leading-[1.65] tracking-[-0.006em] transition-colors duration-[620ms] sm:mt-6 ${mutedText}`}
+          >
             {copy.description}
           </p>
         </div>
@@ -115,7 +135,9 @@ export function SiteFooter() {
         <div className="mt-12 grid grid-cols-1 gap-y-10 min-[400px]:grid-cols-2 min-[400px]:gap-x-6 sm:mt-14 sm:gap-x-12 md:mt-16 md:grid-cols-12 md:items-start md:gap-x-12 lg:gap-x-16">
           {/* Left column: vertical publication Index */}
           <div className="md:col-span-6 lg:col-span-5">
-            <p className="philosophy-heading text-[clamp(1.25rem,1.2vw,1.5rem)] font-light leading-[1.15] tracking-[-0.02em] text-[#F4F1F8]">
+            <p
+              className={`philosophy-heading text-[clamp(1.25rem,1.2vw,1.5rem)] font-light leading-[1.15] tracking-[-0.02em] transition-colors duration-[620ms] ${primaryText}`}
+            >
               {copy.indexHeading}
             </p>
 
@@ -130,10 +152,18 @@ export function SiteFooter() {
                         end={route.path === '/'}
                         aria-label={`${route.chapterIndex} ${label}`}
                         className={({ isActive }) =>
-                          `group inline-grid min-h-[36px] touch-manipulation grid-cols-[1.5rem_auto] items-baseline gap-x-3.5 py-1 transition-colors duration-200 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[#C7A2F2] sm:grid-cols-[1.75rem_auto] sm:gap-x-4 ${
-                            isActive
-                              ? 'text-[#C7A2F2]'
-                              : 'text-[#F4F1F8] hover:text-[#C7A2F2] active:text-[#7027E8]'
+                          `group inline-grid min-h-[36px] touch-manipulation grid-cols-[1.5rem_auto] items-baseline gap-x-3.5 py-1 transition-colors duration-200 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 sm:grid-cols-[1.75rem_auto] sm:gap-x-4 ${
+                            isLight
+                              ? `focus-visible:outline-[#0D0F14] ${
+                                  isActive
+                                    ? 'text-[#0D0F14] font-normal'
+                                    : 'text-[#4A5260] hover:text-[#0D0F14]'
+                                }`
+                              : `focus-visible:outline-[#C7A2F2] ${
+                                  isActive
+                                    ? 'text-[#C7A2F2]'
+                                    : 'text-[#F4F1F8] hover:text-[#C7A2F2] active:text-[#7027E8]'
+                                }`
                           }`
                         }
                       >
@@ -141,9 +171,13 @@ export function SiteFooter() {
                           <>
                             <span
                               className={`font-numeral text-[12px] leading-none tracking-[0.06em] transition-colors duration-200 ${
-                                isActive
-                                  ? 'text-[#C7A2F2]/90'
-                                  : 'text-[#A5A0AD]/75 group-hover:text-[#C7A2F2]/90 group-active:text-[#7027E8]'
+                                isLight
+                                  ? isActive
+                                    ? 'text-[#0D0F14]/80'
+                                    : 'text-[#5C6472] group-hover:text-[#0D0F14]/80'
+                                  : isActive
+                                    ? 'text-[#C7A2F2]/90'
+                                    : 'text-[#A5A0AD]/75 group-hover:text-[#C7A2F2]/90 group-active:text-[#7027E8]'
                               }`}
                             >
                               {route.chapterIndex}
@@ -163,7 +197,9 @@ export function SiteFooter() {
 
           {/* Right column: editorial Contact list */}
           <div className="md:col-span-6 lg:col-span-5">
-            <p className="philosophy-heading text-[clamp(1.25rem,1.2vw,1.5rem)] font-light leading-[1.15] tracking-[-0.02em] text-[#F4F1F8]">
+            <p
+              className={`philosophy-heading text-[clamp(1.25rem,1.2vw,1.5rem)] font-light leading-[1.15] tracking-[-0.02em] transition-colors duration-[620ms] ${primaryText}`}
+            >
               {copy.contactHeading}
             </p>
 
@@ -181,19 +217,27 @@ export function SiteFooter() {
                           aria-label={
                             item.external ? `${item.label} (${copy.externalLinkHint})` : item.label
                           }
-                          className="group inline-flex min-h-[36px] touch-manipulation items-center gap-1.5 py-1 text-[clamp(0.9375rem,0.18vw+0.88rem,1.0625rem)] font-light leading-[1.3] tracking-[-0.012em] text-[#B8B8B8] opacity-100 transition-colors duration-200 hover:text-[#C7A2F2] focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[#C7A2F2] active:text-[#7027E8]"
+                          className={`group inline-flex min-h-[36px] touch-manipulation items-center gap-1.5 py-1 text-[clamp(0.9375rem,0.18vw+0.88rem,1.0625rem)] font-light leading-[1.3] tracking-[-0.012em] opacity-100 transition-colors duration-200 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 ${
+                            isLight
+                              ? 'text-[#4A5260] hover:text-[#0D0F14] focus-visible:outline-[#0D0F14]'
+                              : 'text-[#B8B8B8] hover:text-[#C7A2F2] focus-visible:outline-[#C7A2F2] active:text-[#7027E8]'
+                          }`}
                         >
                           <span className="whitespace-nowrap">{item.label}</span>
                           <ArrowUpRight
                             aria-hidden="true"
                             strokeWidth={1.5}
-                            className="h-3.5 w-3.5 shrink-0 text-[#B8B8B8] opacity-100 transition-colors duration-200 group-hover:text-[#C7A2F2] group-active:text-[#7027E8]"
+                            className={`h-3.5 w-3.5 shrink-0 opacity-100 transition-colors duration-200 ${
+                              isLight
+                                ? 'text-[#4A5260] group-hover:text-[#0D0F14]'
+                                : 'text-[#B8B8B8] group-hover:text-[#C7A2F2] group-active:text-[#7027E8]'
+                            }`}
                           />
                         </a>
                       ) : (
                         <span
                           aria-disabled="true"
-                          className="inline-flex min-h-[36px] select-none items-center py-1 text-[clamp(0.9375rem,0.18vw+0.88rem,1.0625rem)] font-light leading-[1.3] tracking-[-0.012em] text-[#B8B8B8] opacity-100"
+                          className={`inline-flex min-h-[36px] select-none items-center py-1 text-[clamp(0.9375rem,0.18vw+0.88rem,1.0625rem)] font-light leading-[1.3] tracking-[-0.012em] opacity-100 transition-colors duration-[620ms] ${contactText}`}
                         >
                           {item.label}
                         </span>
@@ -207,7 +251,9 @@ export function SiteFooter() {
         </div>
 
         {/* Bottom colophon copyright */}
-        <p className="mt-12 text-[12px] font-light leading-none tracking-[0.01em] text-[#A5A0AD]/75 sm:mt-14 md:mt-16 lg:mt-20">
+        <p
+          className={`mt-12 text-[12px] font-light leading-none tracking-[0.01em] transition-colors duration-[620ms] sm:mt-14 md:mt-16 lg:mt-20 ${subtleText}`}
+        >
           {copy.copyright}
         </p>
       </div>

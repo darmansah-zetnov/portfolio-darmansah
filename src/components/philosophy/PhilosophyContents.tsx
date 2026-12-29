@@ -14,6 +14,25 @@ interface PhilosophyContentsProps {
   onExpandedChange?: (expanded: boolean) => void;
 }
 
+interface ChapterSpatialVector {
+  x: number;
+  y: number;
+  z: number;
+  rotX: number;
+  rotY: number;
+  blur: number;
+  start: number;
+  span: number;
+}
+
+const CHAPTER_SPATIAL_VECTORS: readonly ChapterSpatialVector[] = [
+  { x: 26, y: 20, z: -36, rotX: 3.0, rotY: -4.2, blur: 3.4, start: 0.22, span: 0.36 },
+  { x: -24, y: 18, z: -32, rotX: 2.5, rotY: 3.8, blur: 3.0, start: 0.3, span: 0.36 },
+  { x: 18, y: 24, z: -42, rotX: 3.4, rotY: -3.2, blur: 3.6, start: 0.38, span: 0.36 },
+  { x: -22, y: 18, z: -30, rotX: 2.5, rotY: 3.5, blur: 3.0, start: 0.46, span: 0.36 },
+  { x: 0, y: 26, z: -46, rotX: 4.2, rotY: 0.0, blur: 3.8, start: 0.54, span: 0.36 },
+];
+
 export function PhilosophyContents({
   activeChapterId,
   activePrincipleId,
@@ -27,8 +46,11 @@ export function PhilosophyContents({
   const sectionRef = useRef<HTMLElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   const taglineRef = useRef<HTMLParagraphElement | null>(null);
+  const indexPlaneRef = useRef<HTMLElement | null>(null);
   const chapterItemRefs = useRef<Array<HTMLLIElement | null>>([]);
   const pendingJumpIdRef = useRef<string | null>(null);
+  const expandedIdRef = useRef<string | null>(null);
+  expandedIdRef.current = expandedChapterId;
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -40,93 +62,124 @@ export function PhilosophyContents({
     const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
     const smootherstep = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
+    const resetFlat = (el: HTMLElement | null) => {
+      if (!el) return;
+      el.style.opacity = '1';
+      el.style.filter = 'none';
+      el.style.transform = 'none';
+      el.style.willChange = 'auto';
+    };
+
     const applyEmergence = () => {
       const header = headerRef.current;
       const tagline = taglineRef.current;
+      const indexPlane = indexPlaneRef.current;
       const items = chapterItemRefs.current;
 
       if (mq.matches) {
-        if (header) {
-          header.style.opacity = '1';
-          header.style.filter = 'none';
-          header.style.transform = 'none';
-          header.style.willChange = 'auto';
-        }
-        if (tagline) {
-          tagline.style.opacity = '1';
-          tagline.style.filter = 'none';
-          tagline.style.transform = 'none';
-          tagline.style.willChange = 'auto';
-        }
-        for (const li of items) {
-          if (!li) continue;
-          li.style.opacity = '1';
-          li.style.transform = 'none';
-          li.style.willChange = 'auto';
-        }
+        resetFlat(header);
+        resetFlat(tagline);
+        resetFlat(indexPlane);
+        for (const li of items) resetFlat(li);
         return;
       }
 
       const vh = Math.max(window.innerHeight, 480);
       const vw = Math.max(window.innerWidth, 320);
       const isCompact = vw < 768 || vh < 560;
+      const isTablet = vw >= 768 && vw <= 1024;
+      const moveScale = isCompact ? 0.36 : isTablet ? 0.65 : 1.0;
+      const tiltScale = isCompact ? 0.42 : isTablet ? 0.68 : 1.0;
+      const blurScale = isCompact ? 0.62 : 1.0;
+
       const rect = section.getBoundingClientRect();
       // 0 when #contents enters bottom of viewport, 1 once comfortably settled at top
       const p = clamp01((vh * 0.96 - rect.top) / (vh * 0.88));
+      // True perspective depth approach of the entire Contents plane from deep -Z space -> flat reading plane -> forward fly-past
+      const approachT = smootherstep(clamp01(p));
+      const exitRaw =
+        expandedIdRef.current !== null ? 0 : clamp01((-rect.top - vh * 0.08) / (vh * 0.68));
+      const exitT = smootherstep(exitRaw);
 
       if (header) {
-        const hT = smootherstep(clamp01(p / 0.62));
-        const maxTilt = isCompact ? 3.2 : 5.5;
-        const opacity = 0.18 + 0.82 * hT;
-        const scale = 0.94 + 0.06 * hT;
-        const blur = (1 - hT) * 4.0;
-        const rotX = (1 - hT) * maxTilt;
-        const shiftY = (1 - hT) * (isCompact ? 16 : 24);
-        if (hT >= 0.998) {
-          header.style.opacity = '1';
-          header.style.filter = 'none';
-          header.style.transform = 'none';
-          header.style.willChange = 'auto';
+        const hT = smootherstep(clamp01(p / 0.68));
+        const maxTilt = isCompact ? 6.0 : 12.0;
+        const opacity = (0.1 + 0.9 * hT) * (1 - exitT * 0.65);
+        const zDepth = -(1 - hT) * (isCompact ? 130 : 340) + exitT * (isCompact ? 55 : 150);
+        const rotX = (1 - hT) * maxTilt - exitT * (isCompact ? 3.0 : 6.0);
+        const shiftY = (1 - hT) * (isCompact ? 22 : 34) - exitT * (isCompact ? 14 : 28);
+        const blur = (1 - hT) * 4.5 + exitT * 2.8;
+        if (hT >= 0.998 && exitT <= 0.002) {
+          resetFlat(header);
         } else {
           header.style.opacity = opacity.toFixed(3);
           header.style.filter = blur > 0.08 ? `blur(${blur.toFixed(2)}px)` : 'none';
-          header.style.transform = `perspective(960px) translate3d(0, ${shiftY.toFixed(2)}px, 0) scale(${scale.toFixed(4)}) rotateX(${rotX.toFixed(2)}deg)`;
+          header.style.transform = `perspective(1100px) translate3d(0, ${shiftY.toFixed(2)}px, ${zDepth.toFixed(1)}px) rotateX(${rotX.toFixed(2)}deg)`;
           header.style.willChange = 'transform, opacity, filter';
         }
       }
 
       if (tagline) {
-        const tT = smootherstep(clamp01((p - 0.12) / 0.56));
+        const tT = smootherstep(clamp01((p - 0.14) / 0.56));
         if (tT >= 0.998) {
-          tagline.style.opacity = '1';
-          tagline.style.filter = 'none';
-          tagline.style.transform = 'none';
-          tagline.style.willChange = 'auto';
+          resetFlat(tagline);
         } else {
-          const blur = (1 - tT) * 2.4;
-          const shiftY = (1 - tT) * 12;
-          tagline.style.opacity = (0.12 + 0.88 * tT).toFixed(3);
+          const blur = (1 - tT) * 2.8;
+          const shiftY = (1 - tT) * 14;
+          tagline.style.opacity = (0.08 + 0.92 * tT).toFixed(3);
           tagline.style.filter = blur > 0.08 ? `blur(${blur.toFixed(2)}px)` : 'none';
           tagline.style.transform = `translate3d(0, ${shiftY.toFixed(2)}px, 0)`;
           tagline.style.willChange = 'transform, opacity, filter';
         }
       }
 
-      // Chapter list stays strictly flat (zero perspective tilt), cascading cleanly in order
+      // Entire index spatial plane approaches physically from deep -Z space (scale/perspective from real Z depth),
+      // stabilizes strictly flat for reading/interaction, then glides forward past the viewer into the Principles world.
+      if (indexPlane) {
+        if (approachT >= 0.998 && exitT <= 0.002) {
+          resetFlat(indexPlane);
+        } else if (expandedIdRef.current !== null) {
+          resetFlat(indexPlane);
+        } else {
+          const zShift = -(1 - approachT) * (isCompact ? 110 : 320) + exitT * (isCompact ? 65 : 185);
+          const rotX = (1 - approachT) * (isCompact ? 4.5 : 9.0) - exitT * (isCompact ? 2.5 : 5.0);
+          const yShift = (1 - approachT) * (isCompact ? 18 : 30) - exitT * (isCompact ? 12 : 24);
+          const opacity = clamp01((0.15 + 0.85 * approachT) * (1 - exitT * 0.72));
+          indexPlane.style.opacity = opacity.toFixed(3);
+          indexPlane.style.transform = `perspective(1200px) translate3d(0, ${yShift.toFixed(2)}px, ${zShift.toFixed(1)}px) rotateX(${rotX.toFixed(2)}deg)`;
+          indexPlane.style.willChange = 'transform, opacity';
+        }
+      }
+
+      // Five thematic chapters settle along subtle staggered planes from depth into the flat index
       for (let i = 0; i < items.length; i += 1) {
         const li = items[i];
         if (!li) continue;
-        const start = 0.28 + i * 0.085;
-        const cT = smootherstep(clamp01((p - start) / 0.34));
+        const vec = CHAPTER_SPATIAL_VECTORS[i] ?? CHAPTER_SPATIAL_VECTORS[0];
+        const isCurrentExpanded = expandedIdRef.current === PHILOSOPHY_CHAPTERS[i]?.id;
+
+        if (isCurrentExpanded) {
+          resetFlat(li);
+          continue;
+        }
+
+        const cT = smootherstep(clamp01((p - vec.start) / vec.span));
         if (cT >= 0.998) {
-          li.style.opacity = '1';
-          li.style.transform = 'none';
-          li.style.willChange = 'auto';
+          resetFlat(li);
         } else {
-          const shiftY = (1 - cT) * 14;
-          li.style.opacity = cT.toFixed(3);
-          li.style.transform = `translate3d(0, ${shiftY.toFixed(2)}px, 0)`;
-          li.style.willChange = 'transform, opacity';
+          const inv = 1 - cT;
+          const tx = inv * vec.x * 1.45 * moveScale;
+          const ty = inv * vec.y * moveScale;
+          const tz = inv * vec.z * 2.4 * moveScale;
+          const rx = inv * vec.rotX * tiltScale;
+          const ry = inv * vec.rotY * 1.4 * tiltScale;
+          const blur = inv * vec.blur * blurScale;
+          const opacity = 0.06 + 0.94 * cT;
+
+          li.style.opacity = opacity.toFixed(3);
+          li.style.filter = blur > 0.08 ? `blur(${blur.toFixed(2)}px)` : 'none';
+          li.style.transform = `perspective(1200px) translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, ${tz.toFixed(1)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+          li.style.willChange = 'transform, opacity, filter';
         }
       }
     };
@@ -151,7 +204,7 @@ export function PhilosophyContents({
       window.removeEventListener('orientationchange', schedule);
       mq.removeEventListener?.('change', schedule);
     };
-  }, [language]);
+  }, [language, expandedChapterId]);
 
   useEffect(() => {
     onExpandedChange?.(expandedChapterId !== null);
@@ -236,10 +289,11 @@ export function PhilosophyContents({
           </p>
         </header>
 
-        {/* Chapter Index: unified 3-column editorial grid on OLED black */}
+        {/* Chapter Index: floating editorial spatial index on pure OLED black (zero cards) */}
         <nav
+          ref={indexPlaneRef}
           aria-label="Chapter contents"
-          className="philosophy-type mt-14 w-full sm:mt-16 lg:mt-20"
+          className="philosophy-type mt-14 w-full origin-center sm:mt-16 lg:mt-24"
         >
           <ol className="divide-y divide-[var(--philo-divider-color)] border-y border-[var(--philo-divider-color)]">
             {PHILOSOPHY_CHAPTERS.map((chapter, chapterIdx) => {
@@ -261,6 +315,7 @@ export function PhilosophyContents({
                     chapterItemRefs.current[chapterIdx] = el;
                   }}
                   data-chapter-active={isActive ? 'true' : undefined}
+                  className="origin-center"
                 >
                   <button
                     id={triggerId}

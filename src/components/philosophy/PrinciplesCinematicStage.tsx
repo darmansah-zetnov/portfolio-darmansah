@@ -22,9 +22,12 @@ import { getPrincipleSlug } from '../../utils/philosophyState';
 import {
   buildPrincipleTimelineSegments,
   clamp01,
+  computePrincipleCameraCue,
   computePrincipleSculptureCue,
   computeTimelineScrollDistancePx,
+  computeWorldCameraPose,
   getLayoutProfile,
+  getWorldEntranceTiming,
   lerp,
   smootherstep,
   type PrinciplesTimelineState,
@@ -112,7 +115,7 @@ function applyRevealElement(
   const p = clamp01(progress);
   if (p <= 0.002) {
     el.style.opacity = '0';
-    el.style.transform = `translate3d(0, ${liftPx}px, 0)`;
+    el.style.transform = `translate3d(0, ${liftPx}px, 0) scale(0.985)`;
     el.style.filter = `blur(${maxBlurPx}px)`;
     el.style.willChange = 'auto';
     return;
@@ -126,8 +129,9 @@ function applyRevealElement(
   }
   const blur = (1 - p) * maxBlurPx;
   const y = (1 - p) * liftPx;
+  const s = lerp(0.985, 1.0, p);
   el.style.opacity = p.toFixed(3);
-  el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+  el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${s.toFixed(4)})`;
   el.style.filter = blur < 0.08 ? 'none' : `blur(${blur.toFixed(2)}px)`;
   el.style.willChange = 'transform, opacity, filter';
 }
@@ -543,20 +547,16 @@ export const PrinciplesCinematicStage = forwardRef<
         }
       }
 
-      const firstSeg = segs[0];
-      const firstLocalT = firstSeg ? (progress - firstSeg.start) / firstSeg.span : 1;
       const lastSeg = segs[count - 1];
       const lastLocalT = lastSeg ? (progress - lastSeg.start) / lastSeg.span : 0;
-      // STAGE 02 — 3D Visual closing window strictly after Heading (Stage 01) dissolves
-      const lastClosingExit = smootherstep(0.63, 0.78, lastLocalT);
+      // STAGE 02 — 3D Visual closing window strictly AFTER ALL Principle 10 typography finishes exiting (0.725)
+      const lastClosingExit = smootherstep(0.73, 0.9, lastLocalT);
       const isClosingFullyDone =
         isSequenceActive && activeIndex === count - 1 && lastClosingExit >= 0.998;
 
-      // Guarantee mathematically zero 3D pixels during Contents, during Principle 01's
-      // sequential typography reveal and hold (localT <= 0.34), and after Principle 10's
-      // Stage 02 3D visual dissolve finishes.
-      const is3DStageActive =
-        isSequenceActive && (activeIndex > 0 || firstLocalT > 0.34) && !isClosingFullyDone;
+      // Activate the continuous 3D world immediately on entry so the user visually flies
+      // down the corridor into Station 01 Semesta instead of staring at a blank screen.
+      const is3DStageActive = isSequenceActive && !isClosingFullyDone;
 
       const tlState: PrinciplesTimelineState = timelineStateRef.current ?? {
         active: false,
@@ -565,10 +565,20 @@ export const PrinciplesCinematicStage = forwardRef<
         closingExit: 0,
         cues: {},
       };
+      const activeSeg = segs[activeIndex];
+      const activeLocalT = activeSeg ? (progress - activeSeg.start) / activeSeg.span : 0;
+
       tlState.active = is3DStageActive;
       tlState.activeIndex = activeIndex;
       tlState.progress = progress;
+      tlState.worldMode = is3DStageActive;
       tlState.closingExit = activeIndex === count - 1 ? lastClosingExit : 0;
+      tlState.camera = isSequenceActive
+        ? computePrincipleCameraCue(activeIndex, count, activeLocalT, profile)
+        : undefined;
+      tlState.cameraPose = is3DStageActive
+        ? computeWorldCameraPose(segs, progress, profile)
+        : undefined;
       tlState.cues = {};
 
       for (let i = 0; i < count; i += 1) {
@@ -617,130 +627,106 @@ export const PrinciplesCinematicStage = forwardRef<
         refs.root.style.pointerEvents =
           i === activeIndex && !(isLast && localT > 0.94) ? 'auto' : 'none';
 
-        // Phase A: Header (Numeral + Indonesian title + English subtitle)
-        if (isFirst) {
-          // Strict sequence:
-          // 01 (0.02->0.11) -> Semesta (0.09->0.18) -> Subtitle (0.16->0.25)
-          // -> Typography Hold (0.25->0.34, zero 3D) -> 3D Entrance (0.34->0.48)
-          const numP = smootherstep(0.02, 0.11, localT);
-          const titleP = smootherstep(0.09, 0.18, localT);
-          const subP = smootherstep(0.16, 0.25, localT);
+        // PHASE D (Entrance Reveal) & TYPOGRAPHY-FIRST DEPARTURE:
+        // - Arrival reveal strictly AFTER sculpture reaches focal center (`holdStart`):
+        //   1. Numeral -> 2. Indonesian Title -> 3. English Tagline -> 4. REFLECTION label -> 5. Paragraph L->R wipe.
+        // - Departure strictly BEFORE 3D comet exit (`holdEnd`):
+        //   1. Reflection paragraph -> 2. REFLECTION label -> 3. Tagline -> 4. Title -> 5. Numeral.
+        // Zero text flies across the 3D sculpture; every element clears via blur-to-out + opacity + gentle lift.
+        const timing = getWorldEntranceTiming(i, count);
+        const numP = smootherstep(timing.numeralStart, timing.numeralEnd, localT);
+        const titleP = smootherstep(timing.titleStart, timing.titleEnd, localT);
+        const subP = smootherstep(timing.subtitleStart, timing.subtitleEnd, localT);
 
-          applyRevealElement(refs.numeral, numP, 11, 16);
-          applyRevealElement(refs.title, titleP, 10, 14);
-          applyRevealElement(refs.subtitle, subP, 9, 12);
+        const inExitPhase = localT >= timing.readStart;
+        const numExit = smootherstep(timing.numeralExitStart, timing.numeralExitEnd, localT);
+        const titleExit = smootherstep(timing.titleExitStart, timing.titleExitEnd, localT);
+        const subExit = smootherstep(timing.subtitleExitStart, timing.subtitleExitEnd, localT);
 
-          // Keep unified header container crisp during reveal/hold; only exit during Phase C
-          const headerExit = smootherstep(0.87, 0.985, localT);
-          if (refs.header) {
-            const exitOpacity = clamp01(1 - headerExit);
-            const exitBlur = headerExit * 8;
-            const exitY = -headerExit * 16;
-            refs.header.style.opacity = exitOpacity.toFixed(3);
-            refs.header.style.transform =
-              Math.abs(exitY) < 0.05 ? 'none' : `translate3d(0, ${exitY.toFixed(2)}px, 0)`;
-            refs.header.style.filter =
-              exitBlur < 0.08 ? 'none' : `blur(${exitBlur.toFixed(2)}px)`;
-            refs.header.style.willChange =
-              headerExit > 0.005 && headerExit < 0.995 ? 'transform, opacity, filter' : 'auto';
-          }
-        } else if (isLast) {
-          // Enter cleanly as one header block (0.01->0.12), hold razor sharp (0.12->0.50),
-          // then close strictly TOP-TO-BOTTOM:
-          // STAGE 01: Number 10 (0.50->0.58) -> Warisan (0.535->0.615) -> Subtitle (0.57->0.65)
-          const headerEnter = smootherstep(0.01, 0.12, localT);
-          if (refs.header) {
-            const headerBlur = (1 - headerEnter) * 9;
-            const headerY = (1 - headerEnter) * 18;
-            refs.header.style.opacity = headerEnter.toFixed(3);
-            refs.header.style.transform =
-              Math.abs(headerY) < 0.05 ? 'none' : `translate3d(0, ${headerY.toFixed(2)}px, 0)`;
-            refs.header.style.filter =
-              headerBlur < 0.08 ? 'none' : `blur(${headerBlur.toFixed(2)}px)`;
-            refs.header.style.willChange =
-              headerBlur >= 0.08 || Math.abs(headerY) >= 0.05 ? 'transform, opacity, filter' : 'auto';
-          }
-
-          const numExit = smootherstep(0.5, 0.58, localT);
-          const titleExit = smootherstep(0.535, 0.615, localT);
-          const subExit = smootherstep(0.57, 0.65, localT);
-
-          applyExitElement(refs.numeral, numExit, 11.5, 14);
-          applyExitElement(refs.title, titleExit, 10.5, 12);
-          applyExitElement(refs.subtitle, subExit, 9.5, 10);
-          // STAGE 02 fallback SVG mirrors 3D visual exit window (0.63->0.78)
-          applyExitElement(refs.fallback, lastClosingExit, 12, 10);
+        if (!inExitPhase) {
+          applyRevealElement(refs.numeral, numP, 7.5, 8);
+          applyRevealElement(refs.title, titleP, 6.5, 8);
+          applyRevealElement(refs.subtitle, subP, 6.0, 8);
         } else {
-          const headerEnter = smootherstep(0.01, 0.21, localT);
-          const headerExit = smootherstep(0.87, 0.985, localT);
-          const headerOpacity = clamp01(headerEnter * (1 - headerExit));
-          const headerBlur = (1 - headerEnter) * 9 + headerExit * 8;
-          const headerY = (1 - headerEnter) * 18 - headerExit * 16;
-
-          if (refs.header) {
-            refs.header.style.opacity = headerOpacity.toFixed(3);
-            refs.header.style.transform =
-              Math.abs(headerY) < 0.05 ? 'none' : `translate3d(0, ${headerY.toFixed(2)}px, 0)`;
-            refs.header.style.filter =
-              headerBlur < 0.08 ? 'none' : `blur(${headerBlur.toFixed(2)}px)`;
-            refs.header.style.willChange =
-              headerBlur >= 0.08 || Math.abs(headerY) >= 0.05 ? 'transform, opacity, filter' : 'auto';
-          }
+          applyExitElement(refs.numeral, numExit, isLast ? 11.5 : 8.5, isLast ? 14 : 10);
+          applyExitElement(refs.title, titleExit, isLast ? 10.5 : 8.0, isLast ? 12 : 10);
+          applyExitElement(refs.subtitle, subExit, isLast ? 9.5 : 7.5, isLast ? 10 : 9);
         }
 
-        // Phase B: Reflection eyebrow + continuous L→R feathered masked wipe
-        // Principle 10 finishes entering at 0.42 so the visitor reads sharply before
-        // STAGE 01 (heading) and STAGE 02 (3D) close, leaving STAGE 03 (reflection) strictly last.
-        const eyebrowStart = isFirst ? 0.43 : isLast ? 0.11 : 0.2;
-        const eyebrowEnd = isFirst ? 0.5 : isLast ? 0.17 : 0.3;
-        const eyebrowEnter = smootherstep(eyebrowStart, eyebrowEnd, localT);
-        const eyebrowExit = isLast
-          ? smootherstep(0.77, 0.83, localT)
-          : smootherstep(0.865, 0.985, localT);
+        if (refs.header) {
+          const allHeaderCleared = numExit >= 0.998 && titleExit >= 0.998 && subExit >= 0.998;
+          refs.header.style.opacity = localT < timing.holdStart || allHeaderCleared ? '0' : '1';
+          refs.header.style.transform = 'none';
+          refs.header.style.filter = 'none';
+          refs.header.style.willChange = 'auto';
+        }
+
+        if (isLast) {
+          // STAGE 02 fallback SVG mirrors 3D visual exit window (0.73->0.90)
+          applyExitElement(refs.fallback, lastClosingExit, 12, 10);
+        }
+
+        // 4. Label REFLECTION/REFLEKSI (enters 4th, exits 2nd strictly before tagline!)
+        const eyebrowEnter = smootherstep(timing.eyebrowStart, timing.eyebrowEnd, localT);
+        const eyebrowExit = smootherstep(timing.eyebrowExitStart, timing.eyebrowExitEnd, localT);
         const eyebrowOpacity = clamp01(eyebrowEnter * (1 - eyebrowExit));
-        const eyebrowBlur = isLast ? eyebrowExit * 9.5 : 0;
-        const eyebrowY = (1 - eyebrowEnter) * 10 - eyebrowExit * (isLast ? 10 : 12);
+        const eyebrowBlur =
+          eyebrowExit > 0.002
+            ? eyebrowExit * (isLast ? 9.5 : 6.5)
+            : (1 - eyebrowEnter) * 4.5;
+        const eyebrowScale = eyebrowEnter < 0.998 ? lerp(0.985, 1.0, eyebrowEnter) : 1;
+        const eyebrowY = (1 - eyebrowEnter) * 8 - eyebrowExit * (isLast ? 10 : 9);
 
         if (refs.eyebrow) {
           refs.eyebrow.style.opacity = eyebrowOpacity.toFixed(3);
           refs.eyebrow.style.transform =
-            Math.abs(eyebrowY) < 0.05 ? 'none' : `translate3d(0, ${eyebrowY.toFixed(2)}px, 0)`;
+            Math.abs(eyebrowY) < 0.05 && Math.abs(eyebrowScale - 1) < 0.0005
+              ? 'none'
+              : `translate3d(0, ${eyebrowY.toFixed(2)}px, 0) scale(${eyebrowScale.toFixed(4)})`;
           refs.eyebrow.style.filter =
             eyebrowBlur < 0.08 ? 'none' : `blur(${eyebrowBlur.toFixed(2)}px)`;
+          refs.eyebrow.style.willChange =
+            eyebrowEnter > 0.002 && eyebrowEnter < 0.998 || eyebrowExit > 0.002 && eyebrowExit < 0.998
+              ? 'transform, opacity, filter'
+              : 'auto';
         }
 
-        const wipeProgress = isFirst
-          ? clamp01((localT - 0.46) / 0.35)
-          : isLast
-            ? clamp01((localT - 0.14) / 0.28)
-            : clamp01((localT - 0.23) / 0.53);
+        // 5. Progressive L->R feathered paragraph wipe (enters 5th, exits 1st strictly before label & 3D departure!)
+        const wipeProgress = clamp01(
+          (localT - timing.wipeStart) / Math.max(timing.wipeEnd - timing.wipeStart, 1e-4)
+        );
         applyReflectionLineWipe(refs, wipeProgress);
 
+        const reflExitSpan = Math.max(timing.reflectionExitEnd - timing.reflectionExitStart, 1e-4);
+        const reflExitLinear = clamp01((localT - timing.reflectionExitStart) / reflExitSpan);
+        const reflExitSmooth = smootherstep(
+          timing.reflectionExitStart,
+          timing.reflectionExitEnd,
+          localT
+        );
         if (isLast) {
-          // STAGE 03 — Paragraph dissolves progressively line 1 -> final line (0.80->0.97)
-          const lineExitProgress = clamp01((localT - 0.8) / 0.17);
-          applyReflectionLineExit(refs, lineExitProgress);
+          applyReflectionLineExit(refs, reflExitLinear);
           if (refs.reflectionWrap) {
-            refs.reflectionWrap.style.opacity = '1';
+            refs.reflectionWrap.style.opacity = reflExitLinear >= 0.998 ? '0' : '1';
             refs.reflectionWrap.style.transform = 'none';
             refs.reflectionWrap.style.filter = 'none';
             refs.reflectionWrap.style.willChange = 'auto';
           }
-        } else {
-          const reflectionExit = smootherstep(0.865, 0.985, localT);
-          if (refs.reflectionWrap) {
-            const wrapOpacity = clamp01(1 - reflectionExit);
-            const wrapBlur = reflectionExit * 7.5;
-            const wrapY = -reflectionExit * 14;
-            refs.reflectionWrap.style.opacity = wrapOpacity.toFixed(3);
-            refs.reflectionWrap.style.transform =
-              Math.abs(wrapY) < 0.05 ? 'none' : `translate3d(0, ${wrapY.toFixed(2)}px, 0)`;
+        } else if (refs.reflectionWrap) {
+          const wrapOpacity = clamp01(1 - reflExitSmooth);
+          const wrapBlur = reflExitSmooth * 7.0;
+          const wrapY = -reflExitSmooth * 10;
+          refs.reflectionWrap.style.opacity = wrapOpacity.toFixed(3);
+          if (reflExitSmooth <= 0.002) {
+            refs.reflectionWrap.style.transform = 'none';
+            refs.reflectionWrap.style.filter = 'none';
+            refs.reflectionWrap.style.willChange = 'auto';
+          } else {
+            refs.reflectionWrap.style.transform = `translate3d(0, ${wrapY.toFixed(2)}px, 0)`;
             refs.reflectionWrap.style.filter =
               wrapBlur < 0.08 ? 'none' : `blur(${wrapBlur.toFixed(2)}px)`;
             refs.reflectionWrap.style.willChange =
-              reflectionExit > 0.005 && reflectionExit < 0.995
-                ? 'transform, opacity, filter'
-                : 'auto';
+              reflExitSmooth < 0.995 ? 'transform, opacity, filter' : 'auto';
           }
         }
       }
@@ -808,6 +794,9 @@ export const PrinciplesCinematicStage = forwardRef<
       // Ensure WebGL scene falls back to DOM anchorRefs in reduced-motion stacked layout
       if (timelineStateRef.current) {
         timelineStateRef.current.active = false;
+        timelineStateRef.current.worldMode = false;
+        timelineStateRef.current.camera = undefined;
+        timelineStateRef.current.cameraPose = undefined;
         timelineStateRef.current.cues = {};
       }
       return;
@@ -826,7 +815,7 @@ export const PrinciplesCinematicStage = forwardRef<
         end: () => `+=${computeTimelineScrollDistancePx(segmentsRef.current, window.innerHeight)}`,
         pin: stageEl,
         pinSpacing: true,
-        scrub: 0.95,
+        scrub: 0.18,
         invalidateOnRefresh: true,
         anticipatePin: 1,
         onEnter: (self) => {
@@ -867,6 +856,9 @@ export const PrinciplesCinematicStage = forwardRef<
       isSequenceActiveRef.current = false;
       if (timelineStateRef.current) {
         timelineStateRef.current.active = false;
+        timelineStateRef.current.worldMode = false;
+        timelineStateRef.current.camera = undefined;
+        timelineStateRef.current.cameraPose = undefined;
         timelineStateRef.current.cues = {};
       }
       ctx.revert();

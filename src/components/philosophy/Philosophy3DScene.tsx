@@ -7,9 +7,11 @@ import {
   createDarkStudioEnvironment,
   type BuiltPrincipleObject,
 } from './PrincipleObject';
-import type {
-  PrincipleSculptureKey,
-  PrinciplesTimelineState,
+import {
+  getLayoutProfile,
+  getWorldStationPosition,
+  type PrincipleSculptureKey,
+  type PrinciplesTimelineState,
 } from '../../utils/principlesTimeline';
 
 interface Philosophy3DSceneProps {
@@ -228,9 +230,24 @@ export function Philosophy3DScene({
       return baseCameraZ + narrowPull;
     };
     let activeCameraZ = computeResponsiveCameraZ(initialSize.w, initialSize.h);
-    const camera = new THREE.PerspectiveCamera(fov, initialSize.w / initialSize.h, 0.1, 60);
+    const camera = new THREE.PerspectiveCamera(fov, initialSize.w / initialSize.h, 0.1, 260);
     camera.position.set(0, 0, activeCameraZ);
     camera.lookAt(0, 0, 0);
+
+    // Pre-allocated camera choreography state (zero GC allocations per frame)
+    const camState = { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, rollZ: 0 };
+    const worldCam = {
+      initialized: false,
+      posX: 0,
+      posY: 0,
+      posZ: activeCameraZ,
+      lookX: 0,
+      lookY: 0,
+      lookZ: 0,
+      rollZ: 0,
+    };
+    const _camLookTarget = new THREE.Vector3();
+    const _projVec = new THREE.Vector3();
 
     const slots = new Map<SculptureKey, SceneSlotState>();
 
@@ -509,7 +526,9 @@ export function Philosophy3DScene({
       const { w, h } = getViewportSize();
       camera.aspect = w / h;
       activeCameraZ = computeResponsiveCameraZ(w, h);
-      camera.position.z = activeCameraZ;
+      if (!worldCam.initialized) {
+        camera.position.z = activeCameraZ;
+      }
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h, false);
@@ -619,6 +638,7 @@ export function Philosophy3DScene({
       const tlState = timelineStateRef?.current;
       const hasTimelineGate = timelineStateRef !== undefined;
       const useTimeline = Boolean(tlState && tlState.active);
+      const useWorldMode = Boolean(useTimeline && tlState?.worldMode && tlState?.cameraPose);
 
       // Demand-mode pause when tab is hidden or outside the Ten Principles sequence
       // (switches back to "always" frameloop immediately on scroll/visibility wake).
@@ -628,6 +648,7 @@ export function Philosophy3DScene({
       }
 
       if (hasTimelineGate && !useTimeline) {
+        worldCam.initialized = false;
         semestaHit.active = false;
         semestaInteract.dragging = false;
         semestaInteract.isTouch = false;
@@ -690,14 +711,14 @@ export function Philosophy3DScene({
       }
 
       if (useTimeline && tlState) {
-        // Silently pre-warm the upcoming sculpture one principle ahead for stutter-free handoffs
-        const nextIdx = tlState.activeIndex + 1;
-        if (nextIdx > lastPrewarmedIndex && nextIdx < SCULPTURE_KEYS.length) {
-          lastPrewarmedIndex = nextIdx;
-          const nextKey = SCULPTURE_KEYS[nextIdx];
+        // Pre-warm two upcoming stations along the 3D corridor so approaching sculptures never pop in
+        const maxWarm = Math.min(tlState.activeIndex + (useWorldMode ? 2 : 1), SCULPTURE_KEYS.length - 1);
+        for (let wi = Math.max(0, lastPrewarmedIndex + 1); wi <= maxWarm; wi += 1) {
+          const nextKey = SCULPTURE_KEYS[wi];
           if (!slots.has(nextKey)) {
             ensureSlot(nextKey);
           }
+          lastPrewarmedIndex = wi;
         }
       }
 
@@ -764,61 +785,141 @@ export function Philosophy3DScene({
       silverLowerRim.color.lerpColors(_lowColBase, _lowColSemesta, semestaLightMix);
       silverLowerRim.intensity = 0.0;
 
-      // Subtle ±15% orbiting shimmer anchored around the bright front-facing key lights
-      // so the vibrant purple faces never drop into dark shadow during idle state.
+      // True continuous camera pose vs legacy offset camera
+      let rigOriginX = 0;
+      let rigOriginY = 0;
+      let rigOriginZ = 0;
+
+      if (useWorldMode && tlState?.cameraPose) {
+        const pose = tlState.cameraPose;
+        if (!worldCam.initialized || pose.inSwitchGap || pose.inEntrance) {
+          // Zero secondary WebGL lag during Directional Zoom-In Arrival & dark clearance reset
+          // so camera and sculpture stop instantaneously wherever scrolling stops.
+          worldCam.initialized = true;
+          worldCam.posX = pose.posX;
+          worldCam.posY = pose.posY;
+          worldCam.posZ = pose.posZ;
+          worldCam.lookX = pose.lookX;
+          worldCam.lookY = pose.lookY;
+          worldCam.lookZ = pose.lookZ;
+          worldCam.rollZ = pose.rollZ;
+        } else {
+          // Preserve exact existing damping for Reading State & approved comet-like exit flight
+          const wDamp = prefersReducedMotion ? 30 : isSoftwareGl ? 24 : 20;
+          worldCam.posX = THREE.MathUtils.damp(worldCam.posX, pose.posX, wDamp, dt);
+          worldCam.posY = THREE.MathUtils.damp(worldCam.posY, pose.posY, wDamp, dt);
+          worldCam.posZ = THREE.MathUtils.damp(worldCam.posZ, pose.posZ, wDamp, dt);
+          worldCam.lookX = THREE.MathUtils.damp(worldCam.lookX, pose.lookX, wDamp, dt);
+          worldCam.lookY = THREE.MathUtils.damp(worldCam.lookY, pose.lookY, wDamp, dt);
+          worldCam.lookZ = THREE.MathUtils.damp(worldCam.lookZ, pose.lookZ, wDamp, dt);
+          worldCam.rollZ = THREE.MathUtils.damp(worldCam.rollZ, pose.rollZ, wDamp, dt);
+        }
+
+        camera.position.set(worldCam.posX, worldCam.posY, worldCam.posZ);
+        _camLookTarget.set(worldCam.lookX, worldCam.lookY, worldCam.lookZ);
+        camera.lookAt(_camLookTarget);
+        if (Math.abs(worldCam.rollZ) > 0.0001) {
+          camera.rotateZ(worldCam.rollZ);
+        }
+        // Keep studio lighting rig centered on the active sculpture's true world position
+        // (including distant entrance offset) so incoming metallic chrome shines identically.
+        if (pose.activeIndex !== null) {
+          const activeStation = getWorldStationPosition(
+            pose.activeIndex,
+            getLayoutProfile(vw, vh)
+          );
+          rigOriginX = activeStation.x + pose.objOffsetX;
+          rigOriginY = activeStation.y + pose.objOffsetY;
+          rigOriginZ = activeStation.z + pose.objOffsetZ;
+        } else {
+          rigOriginX = worldCam.lookX;
+          rigOriginY = worldCam.lookY;
+          rigOriginZ = worldCam.lookZ;
+        }
+      } else {
+        worldCam.initialized = false;
+        const camCue = !prefersReducedMotion && useTimeline && tlState ? tlState.camera : undefined;
+        const targetCamX = camCue ? camCue.offsetX : 0;
+        const targetCamY = camCue ? camCue.offsetY : 0;
+        const targetCamZ = camCue ? camCue.offsetZ : 0;
+        const targetLookX = camCue ? camCue.lookOffsetX : 0;
+        const targetLookY = camCue ? camCue.lookOffsetY : 0;
+        const targetRollZ = camCue ? camCue.rollZ : 0;
+        const camDamp = isSoftwareGl ? 10.0 : useTimeline ? 7.2 : 5.0;
+
+        camState.x = THREE.MathUtils.damp(camState.x, targetCamX, camDamp, dt);
+        camState.y = THREE.MathUtils.damp(camState.y, targetCamY, camDamp, dt);
+        camState.z = THREE.MathUtils.damp(camState.z, targetCamZ, camDamp, dt);
+        camState.lookX = THREE.MathUtils.damp(camState.lookX, targetLookX, camDamp, dt);
+        camState.lookY = THREE.MathUtils.damp(camState.lookY, targetLookY, camDamp, dt);
+        camState.rollZ = THREE.MathUtils.damp(camState.rollZ, targetRollZ, camDamp, dt);
+
+        camera.position.set(camState.x, camState.y, activeCameraZ + camState.z);
+        _camLookTarget.set(camState.lookX, camState.lookY, 0);
+        camera.lookAt(_camLookTarget);
+        if (Math.abs(camState.rollZ) > 0.0001) {
+          camera.rotateZ(camState.rollZ);
+        }
+      }
+
+      // Translate approved studio lighting rig relative to active world focal plane so
+      // every station from z=0 to z=-180 receives identical metallic purple chrome reflections
       coolEdgeKey.position.set(
-        -1.6 + pointer.x * 0.9 + orbitSin * 0.24,
-        6.2 - pointer.y * 0.65 + orbitCos * 0.55,
-        4.6
+        rigOriginX - 1.6 + pointer.x * 0.9 + orbitSin * 0.24,
+        rigOriginY + 6.2 - pointer.y * 0.65 + orbitCos * 0.55,
+        rigOriginZ + 4.6
       );
       rimLeft.position.set(
-        -4.2 + orbitSin * 0.63,
-        1.8 + orbitCos * 0.27,
-        -2.2 + orbitSin * 0.33
+        rigOriginX - 4.2 + orbitSin * 0.63,
+        rigOriginY + 1.8 + orbitCos * 0.27,
+        rigOriginZ - 2.2 + orbitSin * 0.33
       );
       rimRight.position.set(
-        4.2 - orbitSin * 0.63,
-        -1.2 - orbitCos * 0.18,
-        -2.4 - orbitSin * 0.36
+        rigOriginX + 4.2 - orbitSin * 0.63,
+        rigOriginY - 1.2 - orbitCos * 0.18,
+        rigOriginZ - 2.4 - orbitSin * 0.36
       );
       frontPurpleKey.position.set(
-        -1.3 + pointer.x * 0.55 + orbitSin * 0.2,
-        2.4 - pointer.y * 0.35 + orbitCos * 0.36,
-        6.2
+        rigOriginX - 1.3 + pointer.x * 0.55 + orbitSin * 0.2,
+        rigOriginY + 2.4 - pointer.y * 0.35 + orbitCos * 0.36,
+        rigOriginZ + 6.2
       );
       violetGrazing.position.set(
-        1.5 - pointer.x * 0.48 - orbitCos * 0.22,
-        1.8 - pointer.y * 0.3 + orbitSin * 0.27,
-        6.0
+        rigOriginX + 1.5 - pointer.x * 0.48 - orbitCos * 0.22,
+        rigOriginY + 1.8 - pointer.y * 0.3 + orbitSin * 0.27,
+        rigOriginZ + 6.0
       );
       silverKeyTopRight.position.set(
-        4.8 - pointer.x * 0.7 + orbitCos * 0.68,
-        5.2 - pointer.y * 0.55 + orbitSin * 0.65,
-        2.4
+        rigOriginX + 4.8 - pointer.x * 0.7 + orbitCos * 0.68,
+        rigOriginY + 5.2 - pointer.y * 0.55 + orbitSin * 0.65,
+        rigOriginZ + 2.4
       );
       silverRimFrontLeft.position.set(
-        -4.8 + pointer.x * 0.7 - orbitCos * 0.68,
-        2.6 + pointer.y * 0.4 - orbitSin * 0.39,
-        4.2
+        rigOriginX - 4.8 + pointer.x * 0.7 - orbitCos * 0.68,
+        rigOriginY + 2.6 + pointer.y * 0.4 - orbitSin * 0.39,
+        rigOriginZ + 4.2
       );
       orbitRimViolet.position.set(
-        -3.8 + orbitSin * 0.57,
-        2.2 + orbitCos * 0.33,
-        -2.0 + orbitSin * 0.3
+        rigOriginX - 3.8 + orbitSin * 0.57,
+        rigOriginY + 2.2 + orbitCos * 0.33,
+        rigOriginZ - 2.0 + orbitSin * 0.3
       );
       orbitRimLavender.position.set(
-        3.8 - orbitCos * 0.57,
-        -1.8 - orbitSin * 0.27,
-        -1.8 - orbitCos * 0.27
+        rigOriginX + 3.8 - orbitCos * 0.57,
+        rigOriginY - 1.8 - orbitSin * 0.27,
+        rigOriginZ - 1.8 - orbitCos * 0.27
       );
 
-      let activeLightX = 0;
-      let activeLightY = 0;
+      let activeLightX = rigOriginX;
+      let activeLightY = rigOriginY;
+      let activeLightZ = rigOriginZ;
       let foundActiveLightAnchor = false;
 
-      // In timeline mode, lock exclusively to ONE single active cue key (zero dual-object frames)
+      const layoutProfile = getLayoutProfile(vw, vh);
+
+      // In legacy timeline mode, lock exclusively to ONE single active cue key
       let activeTimelineCueKey: PrincipleSculptureKey | null = null;
-      if (useTimeline && tlState) {
+      if (useTimeline && !useWorldMode && tlState) {
         const candidateKey = SCULPTURE_KEYS[tlState.activeIndex];
         const candidateCue = candidateKey ? tlState.cues[candidateKey] : undefined;
         if (candidateKey && candidateCue && candidateCue.opacity > 0.001) {
@@ -840,8 +941,63 @@ export function Philosophy3DScene({
         let cueRotY = 0;
         let cueRotZ = 0;
         let cueZOffset: number | null = null;
+        let worldModeStation: { x: number; y: number; z: number } | null = null;
 
-        if (useTimeline && tlState) {
+        if (useWorldMode && tlState?.cameraPose) {
+          const pose = tlState.cameraPose;
+          // STRICT SINGLE FOCAL OBJECT ISOLATION:
+          // Never render upcoming or previous principle models waiting behind the active sculpture.
+          if (pose.activeIndex !== i) {
+            const existing = slots.get(key);
+            if (existing && (existing.obj.group.visible || existing.opacity > 0 || existing.positioned)) {
+              existing.opacity = 0;
+              existing.positioned = false;
+              existing.ringPitch = 0;
+              existing.planetYaw = 0;
+              existing.ringRoll = 0;
+              existing.obj.group.visible = false;
+              resetObjectMaterials(existing.obj);
+            }
+            continue;
+          }
+
+          const stationPos = getWorldStationPosition(i, layoutProfile);
+          const worldX = stationPos.x + pose.objOffsetX;
+          const worldY = stationPos.y + pose.objOffsetY;
+          const worldZ = stationPos.z + pose.objOffsetZ;
+          const dxC = worldX - camera.position.x;
+          const dyC = worldY - camera.position.y;
+          const dzC = worldZ - camera.position.z;
+          const distToCam = Math.sqrt(dxC * dxC + dyC * dyC + dzC * dzC);
+          const behindCamera = worldZ > camera.position.z + 2.5;
+          if (behindCamera) {
+            const existing = slots.get(key);
+            if (existing && existing.obj.group.visible) {
+              existing.opacity = 0;
+              existing.positioned = false;
+              existing.obj.group.visible = false;
+              resetObjectMaterials(existing.obj);
+            }
+            continue;
+          }
+
+          // Full material opacity during Directional Zoom-In Arrival (zero fade-in trick!);
+          // preserve the exact close-pass near guard on the existing comet-like exit.
+          const nearGuard = pose.inEntrance
+            ? 1.0
+            : THREE.MathUtils.clamp((distToCam - 1.2) / 1.4, 0, 1);
+          targetOpacity = nearGuard;
+
+          centerX = vw * 0.5;
+          centerY = vh * 0.5;
+          const isDesk = layoutProfile.isDesktop;
+          const isLand = layoutProfile.isLandscapePhone;
+          stageW = isDesk ? Math.min(vw, 1280) * 0.42 : isLand ? vw * 0.44 : vw * 0.9;
+          stageH = isDesk ? Math.max(560, vh * 0.62) : isLand ? vh * 0.68 : Math.min(vh * 0.36, 360);
+          rectW = stageW;
+          rectH = stageH;
+          worldModeStation = { x: worldX, y: worldY, z: worldZ };
+        } else if (useTimeline && tlState) {
           const cue = key === activeTimelineCueKey ? tlState.cues[key] : undefined;
           if (!cue || cue.opacity <= 0.001) {
             // Sequential Cinematic Depth Handoff: strictly zero visibility & zero damping tail
@@ -900,8 +1056,7 @@ export function Philosophy3DScene({
         const slot = ensureSlot(key);
         const { obj } = slot;
 
-        // In timeline mode, derive opacity directly from scroll progress (zero async damping lag
-        // and perfect reverse-scroll / rapid-jump determinism). Reduced-motion fallback keeps damp.
+        // In world/timeline mode, derive opacity directly from distance/scroll progress (zero async tail).
         if (useTimeline) {
           slot.opacity = targetOpacity;
         } else {
@@ -920,20 +1075,27 @@ export function Philosophy3DScene({
         // Exact midpoint centering between subtitle and REFLECTION on portrait mobile/tablet for all 10 principles
         const isPortraitLayout = vw <= 1024 && !(vw > vh && vh < 600);
         const semestaGap = isPortraitLayout ? measurePrinciplePortraitGap(key) : null;
-        if (semestaGap) {
-          centerY = semestaGap.centerY;
+        if (semestaGap && !useWorldMode) {
+          const portraitDriftY = useTimeline && tlState?.cues[key]
+            ? (tlState.cues[key]!.centerYFrac - 0.42) * vh
+            : 0;
+          centerY = semestaGap.centerY + portraitDriftY;
         }
 
-        // Convert viewport center to world coordinates at z=0
-        const targetWorldX = ((centerX / vw) * 2 - 1) * (worldWidth * 0.5);
-        const targetWorldY = -((centerY / vh) * 2 - 1) * (worldHeight * 0.5);
-
-        // Unified perceived-size framing driven primarily by viewport/content width
-        // so browser toolbar collapse/expand does NOT visibly inflate or shrink objects.
-        // Each model's visualSpan / verticalSpan are true front-facing projected bounds,
-        // and opticalScale applies the restrained one-time visual-mass correction.
-        const minDimPx = Math.min(rectW, rectH);
+        // Convert viewport center to world coordinates at z=0 (or keep exact fixed world station in worldMode!)
+        const targetWorldX = worldModeStation
+          ? worldModeStation.x
+          : ((centerX / vw) * 2 - 1) * (worldWidth * 0.5);
         const pxToWorld = worldHeight / vh;
+        const portraitGapOffsetY =
+          worldModeStation && semestaGap ? (0.42 * vh - semestaGap.centerY) * pxToWorld : 0;
+        const targetWorldY = worldModeStation
+          ? worldModeStation.y + portraitGapOffsetY
+          : -((centerY / vh) * 2 - 1) * (worldHeight * 0.5);
+
+        // Unified perceived-size framing calibrated once per object — in worldMode,
+        // ALL perceived growth/shrink as you travel comes purely from PerspectiveCamera distance!
+        const minDimPx = Math.min(rectW, rectH);
         let baseObjectScale: number;
         let fadeScale: number;
         let renderedSpanPx = 300;
@@ -947,8 +1109,6 @@ export function Philosophy3DScene({
             let safeHeightPx: number;
 
             if (vw < 768) {
-              // Mobile portrait (< 768px): width-driven canonical box (~72% of content width)
-              // × 1.08 visual scale boost, clamped safely inside the flexible visual stage.
               const contentW = semestaGap ? semestaGap.stageWidth : Math.max(vw - 40, 260);
               canonicalW = contentW * 0.72 * opt * VISUAL_SCALE_BOOST;
               canonicalH = contentW * 0.72 * opt * VISUAL_SCALE_BOOST;
@@ -957,15 +1117,12 @@ export function Philosophy3DScene({
                 ? Math.min(semestaGap.gapHeight * 0.9, Math.max(semestaGap.gapHeight - 16, 72))
                 : Math.min(vh * 0.39, 324);
             } else if (vw <= 1024 && vw > vh && vh < 600) {
-              // Landscape phone: balanced right-column box × 1.08 visual scale boost
               const baseSize = Math.min(vw * 0.32, vh * 0.64) * VISUAL_SCALE_BOOST;
               canonicalW = baseSize * opt;
               canonicalH = baseSize * opt;
               maxWidthPx = vw * 0.44;
               safeHeightPx = Math.min(vh * 0.72, stageH * 0.96);
             } else if (vw <= 1024) {
-              // Tablet portrait (768px - 1024px): width-driven canonical box (~62% of content width)
-              // × 1.08 visual scale boost, clamped safely inside the flexible visual stage.
               const contentW = semestaGap ? semestaGap.stageWidth : Math.max(vw - 80, 480);
               canonicalW = contentW * 0.62 * opt * VISUAL_SCALE_BOOST;
               canonicalH = contentW * 0.62 * opt * VISUAL_SCALE_BOOST;
@@ -974,8 +1131,6 @@ export function Philosophy3DScene({
                 ? Math.min(semestaGap.gapHeight * 0.9, Math.max(semestaGap.gapHeight - 24, 120))
                 : Math.min(vh * 0.47, 454);
             } else {
-              // Desktop (> 1024px): canonical box inside right 3D stage column (560px / 62vh)
-              // × 1.08 visual scale boost.
               const desktopZoneH = Math.max(560, vh * 0.62);
               const baseSize = Math.min(stageW * 0.68, desktopZoneH * 0.68) * VISUAL_SCALE_BOOST;
               canonicalW = baseSize * opt;
@@ -1019,23 +1174,27 @@ export function Philosophy3DScene({
           renderedSpanPx = desiredDiameterWorld / pxToWorld;
           fadeScale = useTimeline ? 1.0 : 0.6 + slot.opacity * 0.4;
         }
-        const targetScale = baseObjectScale * fadeScale * cueScaleMul;
-        const targetZ = cueZOffset !== null ? cueZOffset : (slot.opacity - 1) * 1.75;
 
-        // Lock directly to central anchor & scroll-driven depth scale in timeline mode
-        // (zero horizontal slide-in, zero delayed tail after rapid jumps or reverse scroll).
+        const targetScale = worldModeStation ? baseObjectScale : baseObjectScale * fadeScale * cueScaleMul;
+        const targetZ = worldModeStation
+          ? worldModeStation.z
+          : cueZOffset !== null
+            ? cueZOffset
+            : (slot.opacity - 1) * 1.75;
+
         if (useTimeline || !slot.positioned || (slot.opacity < 0.04 && targetOpacity >= 0.02)) {
           if (!slot.positioned && useTimeline && obj.scrollTiltNode && obj.scrollTiltBase) {
-            // Reset stale orientation at the moment of Phase B -> C handoff
             slot.ringPitch = THREE.MathUtils.clamp(cueRotX, -0.14, 0.14);
             slot.planetYaw = THREE.MathUtils.clamp(cueRotY, -0.36, 0.36);
             slot.ringRoll = THREE.MathUtils.clamp(cueRotZ, -0.09, 0.09);
-            semestaInteract.rotX = 0;
-            semestaInteract.rotY = 0;
-            semestaInteract.targetRotX = 0;
-            semestaInteract.targetRotY = 0;
-            semestaInteract.velX = 0;
-            semestaInteract.velY = 0;
+            if (i === 0) {
+              semestaInteract.rotX = 0;
+              semestaInteract.rotY = 0;
+              semestaInteract.targetRotX = 0;
+              semestaInteract.targetRotY = 0;
+              semestaInteract.velX = 0;
+              semestaInteract.velY = 0;
+            }
           }
           slot.posX = targetWorldX;
           slot.posY = targetWorldY;
@@ -1050,13 +1209,33 @@ export function Philosophy3DScene({
           slot.scale = THREE.MathUtils.damp(slot.scale, targetScale, posRate, dt);
         }
 
+        // Pause ambient sway & idle spin strictly during Directional Zoom-In Arrival
+        // so travel rotation settles crisply to the exact resting orientation when scroll stops.
+        const activePose = useWorldMode && tlState?.cameraPose ? tlState.cameraPose : null;
+        const inEntrance = Boolean(activePose?.inEntrance);
+        const entranceCalm = inEntrance ? 0 : 1;
+        const entryRotX = inEntrance ? activePose!.objRotX : 0;
+        const entryRotY = inEntrance ? activePose!.objRotY : 0;
+        const entryRotZ = inEntrance ? activePose!.objRotZ : 0;
+
         // Calm, slow zero-G floating motion shared across all 10 sculpted ribbons
         const floatY =
-          Math.sin(elapsed * 0.64 + i * 0.78) * (obj.floatAmp || 0.046) * motionFlag * baseObjectScale;
+          Math.sin(elapsed * 0.64 + i * 0.78) *
+          (obj.floatAmp || 0.046) *
+          motionFlag *
+          baseObjectScale *
+          entranceCalm;
         const scrollTilt = useTimeline ? 0 : ((centerY / vh) - 0.5) * 0.42;
 
         obj.group.position.set(slot.posX, slot.posY + floatY, slot.posZ);
         obj.group.scale.setScalar(slot.scale);
+
+        if (worldModeStation) {
+          activeLightX = slot.posX;
+          activeLightY = slot.posY + floatY;
+          activeLightZ = slot.posZ;
+          foundActiveLightAnchor = true;
+        }
 
         if (obj.lockAxis) {
           const isPrimaryActive =
@@ -1065,13 +1244,20 @@ export function Philosophy3DScene({
               : key === activeKeyRef.current;
 
           if (isPrimaryActive && slot.opacity > 0.16) {
-            // Expose screen-space bounding circle scaled to match the larger 3D ribbon centerpiece
+            // Project actual 3D world position to screen coords so drag hit-testing matches real camera perspective
+            if (worldModeStation) {
+              _projVec.set(slot.posX, slot.posY + floatY, slot.posZ).project(camera);
+              semestaHit.cx = (_projVec.x * 0.5 + 0.5) * vw;
+              semestaHit.cy = (-_projVec.y * 0.5 + 0.5) * vh;
+            } else {
+              semestaHit.cx = centerX;
+              semestaHit.cy = centerY;
+            }
             semestaHit.active = true;
-            semestaHit.cx = centerX;
-            semestaHit.cy = centerY;
             semestaHit.radius = Math.max(renderedSpanPx * 0.56, 130);
             activeLightX = slot.posX;
             activeLightY = slot.posY + floatY;
+            activeLightZ = slot.posZ;
             foundActiveLightAnchor = true;
           }
 
@@ -1079,20 +1265,21 @@ export function Philosophy3DScene({
           const breathTilt =
             Math.sin((elapsed * Math.PI * 2) / 9 + i * 0.65) *
             THREE.MathUtils.degToRad(1.9) *
-            motionFlag;
-          const microPitch = Math.sin(elapsed * 0.52 + i * 0.9) * 0.028 * motionFlag;
+            motionFlag *
+            entranceCalm;
+          const microPitch = Math.sin(elapsed * 0.52 + i * 0.9) * 0.028 * motionFlag * entranceCalm;
           obj.group.rotation.set(
-            obj.baseRot.x + breathTilt * 0.45 + microPitch,
-            obj.baseRot.y + Math.sin(elapsed * 0.24 + i * 0.5) * 0.11 * motionFlag,
-            obj.baseRot.z + breathTilt
+            obj.baseRot.x + breathTilt * 0.45 + microPitch + entryRotX,
+            obj.baseRot.y + Math.sin(elapsed * 0.24 + i * 0.5) * 0.11 * motionFlag * entranceCalm + entryRotY,
+            obj.baseRot.z + breathTilt + entryRotZ
           );
 
           // Smooth scroll-linked viewpoint shift + hover parallax + inertial touch/mouse drag rotation
           if (obj.scrollTiltNode && obj.scrollTiltBase) {
-            const hoverPitch = pointer.y * 0.16 * motionFlag;
-            const hoverYaw = pointer.x * 0.22 * motionFlag;
-            const dragPitch = isPrimaryActive ? semestaInteract.rotX : 0;
-            const dragYaw = isPrimaryActive ? semestaInteract.rotY : 0;
+            const hoverPitch = pointer.y * 0.16 * motionFlag * entranceCalm;
+            const hoverYaw = pointer.x * 0.22 * motionFlag * entranceCalm;
+            const dragPitch = isPrimaryActive && !inEntrance ? semestaInteract.rotX : 0;
+            const dragYaw = isPrimaryActive && !inEntrance ? semestaInteract.rotY : 0;
             const targetPitch =
               THREE.MathUtils.clamp(cueRotX, -0.14, 0.14) + hoverPitch + dragPitch;
             const targetYaw =
@@ -1110,22 +1297,30 @@ export function Philosophy3DScene({
         } else {
           obj.group.rotation.x =
             obj.baseRot.x +
-            elapsed * obj.spinRate.x * motionFlag +
-            pointer.y * 0.16 +
+            elapsed * obj.spinRate.x * motionFlag * entranceCalm +
+            pointer.y * 0.16 * entranceCalm +
             scrollTilt * 0.45 +
-            cueRotX;
+            cueRotX +
+            entryRotX;
           obj.group.rotation.y =
-            obj.baseRot.y + elapsed * obj.spinRate.y * motionFlag + pointer.x * 0.26 + cueRotY;
+            obj.baseRot.y +
+            elapsed * obj.spinRate.y * motionFlag * entranceCalm +
+            pointer.x * 0.26 * entranceCalm +
+            cueRotY +
+            entryRotY;
           obj.group.rotation.z =
-            obj.baseRot.z + Math.sin(elapsed * 0.34 + i) * 0.04 * motionFlag + cueRotZ;
+            obj.baseRot.z +
+            Math.sin(elapsed * 0.34 + i) * 0.04 * motionFlag * entranceCalm +
+            cueRotZ +
+            entryRotZ;
         }
 
         if (obj.subGroups) {
           for (let s = 0; s < obj.subGroups.length; s++) {
             const sub = obj.subGroups[s];
-            sub.node.rotation.x += dt * sub.rateX * motionFlag;
-            sub.node.rotation.y += dt * sub.rateY * motionFlag;
-            sub.node.rotation.z += dt * sub.rateZ * motionFlag;
+            sub.node.rotation.x += dt * sub.rateX * motionFlag * entranceCalm;
+            sub.node.rotation.y += dt * sub.rateY * motionFlag * entranceCalm;
+            sub.node.rotation.z += dt * sub.rateZ * motionFlag * entranceCalm;
           }
         }
 
@@ -1181,18 +1376,22 @@ export function Philosophy3DScene({
         }
       }
 
-      // Anchor dedicated Electric Violet Back-Rim light (z = -2.8) and orbiting silver key
-      // directly relative to the active sculpture across mobile, tablet, and desktop split layouts.
+      // Anchor dedicated Electric Violet Back-Rim light (-2.8 behind) and orbiting silver key
+      // directly relative to the active sculpture's real world-space position
       if (foundActiveLightAnchor) {
-        backRimLight.position.set(activeLightX, activeLightY, -2.8);
+        backRimLight.position.set(activeLightX, activeLightY, activeLightZ - 2.8);
         orbitSilverKey.position.set(
           activeLightX + 1.8 + orbitSin * 0.27 + pointer.x * 0.55,
           activeLightY + 2.4 + orbitCos * 0.36 - pointer.y * 0.4,
-          4.8
+          activeLightZ + 4.8
         );
       } else {
-        backRimLight.position.set(0, 0, -2.8);
-        orbitSilverKey.position.set(1.8 + orbitSin * 0.27, 2.4 + orbitCos * 0.36, 4.8);
+        backRimLight.position.set(rigOriginX, rigOriginY, rigOriginZ - 2.8);
+        orbitSilverKey.position.set(
+          rigOriginX + 1.8 + orbitSin * 0.27,
+          rigOriginY + 2.4 + orbitCos * 0.36,
+          rigOriginZ + 4.8
+        );
       }
 
       renderer.render(rootScene, camera);

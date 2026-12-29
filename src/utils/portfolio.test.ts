@@ -13,9 +13,20 @@ import { PHILOSOPHY_CHAPTERS, PHILOSOPHY_PRINCIPLES, PHILOSOPHY_PREFACE, PHILOSO
 import { computeAnchorOpacity, computeAutoHideVisibility } from './navigation';
 import {
   HANDOFF_TIMING,
+  PRINCIPLE_SPATIAL_WAYPOINTS,
+  PRINCIPLE_WORLD_STATIONS,
+  PRINCIPLE_ENTRY_VECTORS,
+  WORLD_CAMERA_FOV_DEG,
   buildPrincipleTimelineSegments,
+  computePrincipleCameraCue,
   computePrincipleSculptureCue,
+  computePrincipleTextPlaneCue,
+  computeWorldCameraPose,
+  computeWorldTextPlaneCue,
   getLayoutProfile,
+  getWorldEntranceTiming,
+  getWorldReadingFraming,
+  getWorldStationPosition,
 } from './principlesTimeline';
 
 test('normalizePathname cleans trailing slashes and root', () => {
@@ -249,3 +260,302 @@ test('Sequential Cinematic Depth Handoff never shows two principles simultaneous
     }
   }
 });
+
+test('Spatial Editorial Journey defines 10 distinct trajectories that settle strictly flat during reading and scale down on mobile', () => {
+  assert.equal(PRINCIPLE_SPATIAL_WAYPOINTS.length, 10);
+
+  const signatures = new Set(
+    PRINCIPLE_SPATIAL_WAYPOINTS.map(
+      (wp) =>
+        `${wp.sculptArriveX},${wp.sculptArriveY},${wp.sculptDepartX},${wp.sculptDepartY},${wp.textArriveX},${wp.textArriveY}`
+    )
+  );
+  assert.equal(signatures.size, 10, 'Every principle scene must have a unique spatial trajectory');
+
+  const desktop = getLayoutProfile(1440, 900);
+  const mobile = getLayoutProfile(390, 844);
+  const segs = buildPrincipleTimelineSegments(PHILOSOPHY_PRINCIPLES, 'en');
+
+  for (let i = 0; i < segs.length; i += 1) {
+    const readLocal = (segs[i].readProgress - segs[i].start) / segs[i].span;
+
+    const camHold = computePrincipleCameraCue(i, segs.length, readLocal, desktop);
+    assert.equal(camHold.offsetX, 0);
+    assert.equal(camHold.offsetY, 0);
+    assert.equal(camHold.offsetZ, 0);
+    assert.equal(camHold.rollZ, 0);
+
+    const textHold = computePrincipleTextPlaneCue(i, segs.length, readLocal, desktop);
+    assert.equal(textHold.x, 0);
+    assert.equal(textHold.y, 0);
+    assert.equal(textHold.z, 0);
+    assert.equal(textHold.rotX, 0);
+    assert.equal(textHold.rotY, 0);
+    assert.equal(textHold.scale, 1);
+    assert.equal(textHold.blur, 0);
+    assert.equal(textHold.opacity, 1);
+
+    const deskArrive = computePrincipleTextPlaneCue(i, segs.length, 0.02, desktop);
+    const mobArrive = computePrincipleTextPlaneCue(i, segs.length, 0.02, mobile);
+    assert.ok(Math.abs(mobArrive.x) <= Math.abs(deskArrive.x) + 1e-6);
+    assert.ok(Math.abs(mobArrive.y) <= Math.abs(deskArrive.y) + 1e-6);
+    assert.ok(Math.abs(mobArrive.rotX) <= Math.abs(deskArrive.rotX) + 1e-6);
+    assert.ok(Math.abs(mobArrive.rotY) <= Math.abs(deskArrive.rotY) + 1e-6);
+  }
+});
+
+test('Directional Zoom-In Arrival isolates 10 off-frame entries, gates Phase D reveal, preserves comet-like exit, and handles 7 responsive viewports', () => {
+  assert.equal(PRINCIPLE_WORLD_STATIONS.length, 10);
+  assert.equal(PRINCIPLE_ENTRY_VECTORS.length, 10);
+
+  const zValues = PRINCIPLE_WORLD_STATIONS.map((st) => st.z);
+  assert.deepEqual(zValues, [0, -20, -40, -60, -80, -100, -120, -140, -160, -180]);
+
+  const entrySignatures = new Set(
+    PRINCIPLE_ENTRY_VECTORS.map((v) => `${v.screenNdcX},${v.screenNdcY},${v.entryDepth}`)
+  );
+  assert.equal(entrySignatures.size, 10, 'All 10 principles must use distinct directional entry trajectories');
+
+  const profiles = [
+    getLayoutProfile(360, 640),
+    getLayoutProfile(390, 660),
+    getLayoutProfile(390, 800),
+    getLayoutProfile(430, 932),
+    getLayoutProfile(768, 1024),
+    getLayoutProfile(844, 390),
+    getLayoutProfile(1440, 900),
+  ];
+
+  // Project sculpture center into exact screen-space NDC relative to active camera pose
+  const projectToScreenNdc = (
+    pose: ReturnType<typeof computeWorldCameraPose>,
+    sx: number,
+    sy: number,
+    sz: number,
+    profile: ReturnType<typeof getLayoutProfile>
+  ) => {
+    const fx = pose.lookX - pose.posX;
+    const fy = pose.lookY - pose.posY;
+    const fz = pose.lookZ - pose.posZ;
+    const fLen = Math.hypot(fx, fy, fz) || 1;
+    const fux = fx / fLen;
+    const fuy = fy / fLen;
+    const fuz = fz / fLen;
+    // Right = normalize(forward x up(0,1,0)) = (-fuz, 0, fux)
+    const rxRaw = -fuz;
+    const rzRaw = fux;
+    const rLen = Math.hypot(rxRaw, rzRaw) || 1;
+    const rux = rxRaw / rLen;
+    const ruz = rzRaw / rLen;
+    // Up = right x forward
+    const uux = -ruz * fuy;
+    const uuy = ruz * fux - rux * fuz;
+    const uuz = rux * fuy;
+
+    const dx = sx - pose.posX;
+    const dy = sy - pose.posY;
+    const dz = sz - pose.posZ;
+    const camZ = dx * fux + dy * fuy + dz * fuz;
+    const camX = dx * rux + dz * ruz;
+    const camY = dx * uux + dy * uuy + dz * uuz;
+
+    const halfTan = Math.tan((WORLD_CAMERA_FOV_DEG * 0.5 * Math.PI) / 180);
+    const aspect = profile.width / profile.height;
+    return {
+      ndcX: camX / (camZ * halfTan * aspect),
+      ndcY: camY / (camZ * halfTan),
+      dist: Math.hypot(dx, dy, dz),
+    };
+  };
+
+  for (const lang of ['en', 'id'] as const) {
+    const segs = buildPrincipleTimelineSegments(PHILOSOPHY_PRINCIPLES, lang);
+
+    // 1) Verify strict Phase D sequential reveal AFTER focal arrival AND strict 5-step Typography-First Departure BEFORE 3D comet exit
+    for (let i = 0; i < segs.length; i += 1) {
+      const t = getWorldEntranceTiming(i, segs.length);
+      assert.ok(t.holdStart <= t.numeralStart, `P${i + 1} numeral must wait for focal arrival`);
+      assert.ok(t.numeralStart < t.titleStart, `P${i + 1} numeral must precede title`);
+      assert.ok(t.titleStart < t.subtitleStart, `P${i + 1} title must precede subtitle`);
+      assert.ok(t.subtitleStart < t.eyebrowStart, `P${i + 1} subtitle must precede eyebrow`);
+      assert.ok(t.eyebrowStart < t.wipeStart, `P${i + 1} eyebrow must precede paragraph wipe`);
+      assert.ok(t.wipeEnd <= t.readStart, `P${i + 1} wipe must finish by readStart`);
+      assert.ok(t.readStart < t.reflectionExitStart, `P${i + 1} must retain a calm reading hold before text exits`);
+      // Reverse exit order: 1. Reflection -> 2. Label -> 3. Tagline -> 4. Title -> 5. Numeral -> ALL cleared BEFORE holdEnd!
+      assert.ok(t.reflectionExitStart < t.eyebrowExitStart, `P${i + 1} reflection must start exiting before label`);
+      assert.ok(t.eyebrowExitStart < t.subtitleExitStart, `P${i + 1} label must start exiting before tagline`);
+      assert.ok(t.subtitleExitStart < t.titleExitStart, `P${i + 1} tagline must start exiting before title`);
+      assert.ok(t.titleExitStart < t.numeralExitStart, `P${i + 1} title must start exiting before numeral`);
+      assert.ok(t.reflectionExitEnd < t.eyebrowExitEnd, `P${i + 1} reflection must finish clearing before label`);
+      assert.ok(t.eyebrowExitEnd < t.subtitleExitEnd, `P${i + 1} label must finish clearing before tagline`);
+      assert.ok(t.subtitleExitEnd < t.titleExitEnd, `P${i + 1} tagline must finish clearing before title`);
+      assert.ok(t.titleExitEnd < t.numeralExitEnd, `P${i + 1} title must finish clearing before numeral`);
+      assert.ok(
+        t.numeralExitEnd < t.holdEnd,
+        `P${i + 1} ALL typography (${t.numeralExitEnd}) must finish clearing BEFORE 3D comet exit (${t.holdEnd})`
+      );
+      assert.ok(
+        segs[i].readProgress >= segs[i].start + segs[i].span * t.readStart &&
+          segs[i].readProgress <= segs[i].start + segs[i].span * t.reflectionExitStart,
+        `P${i + 1} readProgress must sit cleanly inside calm Reading State [readStart, reflectionExitStart]`
+      );
+    }
+
+    // 1b) Verify strict HORIZONTAL-ONLY alternating RIGHT <-> LEFT arrival vectors
+    for (let i = 0; i < PRINCIPLE_ENTRY_VECTORS.length; i += 1) {
+      const vec = PRINCIPLE_ENTRY_VECTORS[i];
+      const expectedSign = i % 2 === 0 ? 1 : -1;
+      assert.equal(Math.sign(vec.screenNdcX), expectedSign, `P${i + 1} desktop entry must alternate RIGHT/LEFT`);
+      assert.equal(Math.sign(vec.portraitNdcX), expectedSign, `P${i + 1} portrait entry must alternate RIGHT/LEFT`);
+      assert.equal(vec.screenNdcY, 0, `P${i + 1} screenNdcY must be strictly 0 (horizontal only)`);
+      assert.equal(vec.portraitNdcY, 0, `P${i + 1} portraitNdcY must be strictly 0 (horizontal only)`);
+      assert.equal(vec.curveBendY, 0, `P${i + 1} curveBendY must be strictly 0 (no vertical arc)`);
+      assert.equal(vec.entryRotX, 0, `P${i + 1} entryRotX must be strictly 0 (no vertical pitch tumble)`);
+    }
+
+    for (const profile of profiles) {
+      // 2) Verify single focal object isolation, dark switch gap, and collision-free preserved comet exit
+      let sawDarkGap = false;
+      let minExitDist = Infinity;
+
+      for (let step = 0; step <= 1000; step += 1) {
+        const p = step / 1000;
+        const pose = computeWorldCameraPose(segs, p, profile);
+        assert.ok(
+          pose.activeIndex === null || (pose.activeIndex >= 0 && pose.activeIndex < 10),
+          `Invalid activeIndex ${pose.activeIndex}`
+        );
+        if (pose.activeIndex === null) sawDarkGap = true;
+        if (pose.inEntrance) {
+          assert.equal(pose.objOffsetY, 0, `Horizontal arrival must keep objOffsetY === 0`);
+        }
+        if (pose.inExit && pose.activeIndex !== null) {
+          const st = getWorldStationPosition(pose.activeIndex, profile);
+          const dist = Math.hypot(pose.posX - st.x, pose.posY - st.y, pose.posZ - st.z);
+          if (dist < minExitDist) minExitDist = dist;
+          assert.equal(pose.objOffsetX, 0);
+          assert.equal(pose.objOffsetY, 0);
+          assert.equal(pose.objOffsetZ, 0);
+          assert.equal(pose.objRotX, 0);
+          assert.equal(pose.objRotY, 0);
+          assert.equal(pose.objRotZ, 0);
+        }
+      }
+      assert.ok(sawDarkGap, 'Must include dark visual clearance gap between comet exit and next arrival');
+      assert.ok(
+        minExitDist > 1.5,
+        `Preserved comet exit clipped too close (${minExitDist.toFixed(2)}) on ${profile.width}x${profile.height}`
+      );
+
+      // 3) Verify every principle starts OFF-FRAME horizontally, small (perspective scale <= 0.30), hides text during arrival & departure, and clears on exit
+      for (let i = 0; i < segs.length; i += 1) {
+        const t = getWorldEntranceTiming(i, segs.length);
+        const rest = getWorldReadingFraming(i, profile);
+        const st = getWorldStationPosition(i, profile);
+
+        const enterLocal = t.enterStart + (i === 0 ? 0 : 0.002);
+        const enterP = segs[i].start + segs[i].span * enterLocal;
+        const enterPose = computeWorldCameraPose(segs, enterP, profile);
+        assert.equal(enterPose.activeIndex, i);
+        assert.equal(enterPose.inEntrance, true);
+        assert.equal(enterPose.objOffsetY, 0);
+
+        const proj = projectToScreenNdc(
+          enterPose,
+          st.x + enterPose.objOffsetX,
+          st.y + enterPose.objOffsetY,
+          st.z + enterPose.objOffsetZ,
+          profile
+        );
+        assert.ok(
+          Math.abs(proj.ndcX) >= 1.1,
+          `P${i + 1} (${profile.width}x${profile.height}) must start off-frame horizontally (ndcX=${proj.ndcX.toFixed(2)})`
+        );
+        const scaleRatio = rest.dist / proj.dist;
+        assert.ok(
+          scaleRatio <= 0.3,
+          `P${i + 1} (${profile.width}x${profile.height}) initial perspective scale ${scaleRatio.toFixed(3)} must be <= 0.30`
+        );
+
+        // Zero text opacity during Horizontal Spatial Arrival before holdStart
+        const midEnterLocal = (t.enterStart + t.holdStart) * 0.5;
+        const preText = computeWorldTextPlaneCue(i, segs.length, midEnterLocal, profile);
+        assert.equal(preText.opacity, 0, `P${i + 1} (${lang}) typography must stay hidden during arrival`);
+
+        // Zero text opacity AND zero forward-rush Z when 3D comet departure starts at holdEnd
+        const atExitStartText = computeWorldTextPlaneCue(i, segs.length, t.holdEnd, profile);
+        assert.equal(atExitStartText.opacity, 0, `P${i + 1} (${lang}) typography must be FULLY cleared before 3D comet exit begins`);
+        assert.equal(atExitStartText.z, 0, `P${i + 1} typography must not fly forward across 3D sculpture`);
+        assert.equal(atExitStartText.x, 0, `P${i + 1} typography must not sweep sideways across 3D sculpture`);
+
+        // Verify 3D object stays stationary while typography is exiting
+        const midTextExitLocal = (t.reflectionExitStart + t.numeralExitEnd) * 0.5;
+        const midTextExitPose = computeWorldCameraPose(
+          segs,
+          segs[i].start + segs[i].span * midTextExitLocal,
+          profile
+        );
+        assert.equal(midTextExitPose.inExit, false, `P${i + 1} 3D object must stay stationary until typography fully exits`);
+        assert.equal(midTextExitPose.inTransit, false, `P${i + 1} camera must remain locked during typography exit`);
+
+        // Confirm preserved comet exit sweeps station off-frame or behind camera by seg.end (01..09)
+        if (i < segs.length - 1) {
+          const exitEndP = segs[i].end - 0.0005;
+          const exitEndPose = computeWorldCameraPose(segs, exitEndP, profile);
+          assert.equal(exitEndPose.inExit, true);
+          assert.equal(exitEndPose.activeIndex, i);
+          const exitProj = projectToScreenNdc(exitEndPose, st.x, st.y, st.z, profile);
+          assert.ok(
+            exitEndPose.posZ < rest.posZ - 6.0 &&
+              (exitEndPose.posZ < st.z ||
+                Math.abs(exitProj.ndcX) >= 1.2 ||
+                Math.abs(exitProj.ndcY) >= 1.2),
+            `P${i + 1} (${profile.width}x${profile.height}) comet exit should sweep off-frame or behind camera by boundary (camZ=${exitEndPose.posZ.toFixed(2)}, restZ=${rest.posZ.toFixed(2)}, ndc=${exitProj.ndcX.toFixed(2)},${exitProj.ndcY.toFixed(2)})`
+          );
+
+          const gapP = segs[i + 1].start + segs[i + 1].span * 0.01;
+          const gapPose = computeWorldCameraPose(segs, gapP, profile);
+          assert.equal(gapPose.activeIndex, null, `Clearance gap before P${i + 2} must render ZERO objects`);
+        }
+      }
+
+      // 4) Verify Reading Checkpoint rests bit-exact with zero offset, zero travel rotation, and flat text plane
+      for (let i = 0; i < segs.length; i += 1) {
+        const readP = segs[i].readProgress;
+        const pose = computeWorldCameraPose(segs, readP, profile);
+        const expectedFraming = getWorldReadingFraming(i, profile);
+        assert.equal(pose.activeIndex, i);
+        assert.equal(pose.inEntrance, false);
+        assert.equal(pose.inExit, false);
+        assert.equal(pose.inTransit, false);
+        assert.equal(pose.rollZ, 0);
+        assert.equal(pose.objOffsetX, 0);
+        assert.equal(pose.objOffsetY, 0);
+        assert.equal(pose.objOffsetZ, 0);
+        assert.equal(pose.objRotX, 0);
+        assert.equal(pose.objRotY, 0);
+        assert.equal(pose.objRotZ, 0);
+        assert.ok(Math.abs(pose.posX - expectedFraming.posX) < 1e-6);
+        assert.ok(Math.abs(pose.posY - expectedFraming.posY) < 1e-6);
+        assert.ok(Math.abs(pose.posZ - expectedFraming.posZ) < 1e-6);
+
+        const localT = (readP - segs[i].start) / segs[i].span;
+        const plane = computeWorldTextPlaneCue(i, segs.length, localT, profile);
+        assert.equal(plane.x, 0);
+        assert.equal(plane.y, 0);
+        assert.equal(plane.z, 0);
+        assert.equal(plane.rotX, 0);
+        assert.equal(plane.rotY, 0);
+        assert.equal(plane.scale, 1);
+        assert.equal(plane.blur, 0);
+        assert.equal(plane.opacity, 1);
+
+        // Reverse-scroll determinism
+        computeWorldCameraPose(segs, 1 - readP, profile);
+        const revPose = computeWorldCameraPose(segs, readP, profile);
+        assert.deepEqual(revPose, pose);
+      }
+    }
+  }
+});
+
