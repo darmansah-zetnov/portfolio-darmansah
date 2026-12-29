@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import gsap from 'gsap';
 import type { ThemeMode } from '../../context/ThemeContext';
 import {
@@ -318,12 +319,12 @@ export function ArchivePreloader({
   const mutedInkClass = isLight ? 'text-[#5A6270]' : 'text-[#8F8B99]';
   const trackBgClass = isLight ? 'bg-[#0D0F14]/[0.06]' : 'bg-[#F4F1F8]/[0.06]';
 
-  return (
+  const preloaderNode = (
     <div
       role="status"
       aria-live="polite"
       aria-label={isDissolving ? undefined : 'Initializing archive'}
-      className={`fixed inset-0 z-[70] flex items-center justify-center px-6 transition-opacity duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-[160ms] ${surfaceClass} ${
+      className={`fixed inset-0 z-[100] flex items-center justify-center px-6 transition-opacity duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-[160ms] ${surfaceClass} ${
         isDissolving ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >
@@ -370,4 +371,6 @@ export function ArchivePreloader({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(preloaderNode, document.body) : preloaderNode;
 }
