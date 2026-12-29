@@ -32,7 +32,7 @@ export function SiteHeader() {
   const navVisible = visible || menuOpen;
   const labelVisible = isPhilosophyRoute && isAtTop && !menuOpen;
   const { language, setLanguage } = useLanguage();
-  const { theme, setTheme } = useTheme();
+  const { theme, toggleTheme } = useTheme();
   const useLightHeaderInk = isHomeRoute && theme === 'light' && !menuOpen;
 
   const lastScrollYRef = useRef(0);
@@ -198,7 +198,7 @@ export function SiteHeader() {
     <>
       <div
         data-nav-visible={navVisible ? 'true' : 'false'}
-        className="pointer-events-none fixed inset-x-0 top-0 z-50 flex items-center justify-between px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] sm:px-7 sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))]"
+        className="pointer-events-none fixed inset-x-0 top-0 z-50 flex items-center justify-between px-4 pt-[calc(0.25rem+env(safe-area-inset-top,0px))] sm:px-7 sm:pt-[calc(0.5rem+env(safe-area-inset-top,0px))]"
       >
         {isPhilosophyRoute ? (
           <span
@@ -221,7 +221,7 @@ export function SiteHeader() {
               if (menuOpen) closeMenu();
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`philosophy-type inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[14px] font-light leading-none tracking-[-0.03em] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
+            className={`philosophy-type inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[11.5px] font-light uppercase leading-none tracking-[0.08em] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[12px] ${
               useLightHeaderInk
                 ? 'text-[#0D0F14] hover:text-[#4A5260]'
                 : 'text-[#F0EEF2] hover:text-[#AAA7AF]'
@@ -231,7 +231,7 @@ export function SiteHeader() {
                 : 'pointer-events-none -translate-y-full opacity-0'
             }`}
           >
-            Jamaludin Darmansah
+            JN DARMANSAH
           </button>
         ) : (
           <span aria-hidden="true" />
@@ -249,7 +249,7 @@ export function SiteHeader() {
           aria-controls="site-navigation-overlay"
           aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           data-nav-visible={navVisible ? 'true' : 'false'}
-          className={`site-nav-trigger philosophy-type inline-grid min-h-[44px] min-w-[44px] cursor-pointer items-center justify-items-end bg-transparent px-1 py-0 text-[14px] font-light leading-none tracking-[-0.04em] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
+          className={`site-nav-trigger philosophy-type inline-grid min-h-[44px] min-w-[44px] cursor-pointer items-center justify-items-end bg-transparent pl-2 pr-0 py-0 text-[11.5px] font-light uppercase leading-none tracking-[0.08em] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[12px] ${
             useLightHeaderInk
               ? 'text-[#0D0F14] hover:text-[#4A5260]'
               : 'text-[#F0EEF2] hover:text-[#AAA7AF]'
@@ -265,7 +265,7 @@ export function SiteHeader() {
               menuOpen ? '-translate-y-1 opacity-0' : 'translate-y-0 opacity-100'
             }`}
           >
-            Menu
+            MENU
           </span>
           <span
             aria-hidden={!menuOpen}
@@ -273,7 +273,7 @@ export function SiteHeader() {
               menuOpen ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0'
             }`}
           >
-            Close
+            CLOSE
           </span>
         </button>
       </div>
@@ -296,69 +296,20 @@ export function SiteHeader() {
           menuOpen ? 'visible opacity-100' : 'invisible pointer-events-none opacity-0'
         }`}
       >
-        <div className="philosophy-container flex min-h-full flex-col pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-[calc(1rem+env(safe-area-inset-top,0px))] sm:pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))]">
-          {/* Single top utility row: EN ID aligned left (no underline, no divider), Close clearance aligned right */}
+        <div className="philosophy-container flex min-h-full flex-col pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-[calc(0.25rem+env(safe-area-inset-top,0px))] sm:pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:pt-[calc(0.5rem+env(safe-area-inset-top,0px))]">
+          {/* Top utility row: empty editorial breathing room on left, Close clearance aligned right */}
           <div
-            style={{
-              opacity: menuOpen ? 1 : 0,
-              transform: menuOpen ? 'translate3d(0, 0, 0)' : 'translate3d(0, -8px, 0)',
-              filter: menuOpen ? 'blur(0px)' : 'blur(5px)',
-              transition: menuOpen
-                ? 'transform 540ms cubic-bezier(0.22, 1, 0.36, 1) 30ms, opacity 480ms cubic-bezier(0.22, 1, 0.36, 1) 30ms, filter 560ms cubic-bezier(0.22, 1, 0.36, 1) 30ms'
-                : isClosing
-                  ? 'transform 320ms cubic-bezier(0.4, 0, 0.2, 1) 200ms, opacity 280ms cubic-bezier(0.4, 0, 0.2, 1) 200ms, filter 300ms cubic-bezier(0.4, 0, 0.2, 1) 200ms'
-                  : 'none',
-              willChange: menuOpen || isClosing ? 'transform, opacity, filter' : 'auto',
-            }}
-            className={`philosophy-type flex min-h-[44px] w-full shrink-0 items-center justify-between gap-4 motion-reduce:!transform-none motion-reduce:!filter-none motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms] ${
-              menuOpen ? '' : 'pointer-events-none'
-            }`}
+            className="philosophy-type flex min-h-[44px] w-full shrink-0 items-center justify-end"
+            aria-hidden="true"
           >
-            <div className="flex items-center gap-6 sm:gap-8">
-              <LanguageSelector
-                language={language}
-                onChange={setLanguage}
-                label="Site reading language"
-                tabIndex={menuOpen ? 0 : -1}
-                showDivider={false}
-                showUnderline={false}
-                neutral={true}
-              />
-              {isHomeRoute && (
-                <div role="group" aria-label="Homepage color theme" className="inline-flex items-center gap-3 text-[13.5px] font-light leading-none tracking-[-0.02em]">
-                  <button
-                    type="button"
-                    tabIndex={menuOpen ? 0 : -1}
-                    onClick={() => setTheme('dark')}
-                    aria-pressed={theme === 'dark'}
-                    className={`min-h-[44px] cursor-pointer bg-transparent px-0.5 transition-colors duration-200 ${
-                      theme === 'dark' ? 'text-[#F0EEF2]' : 'text-[#F0EEF2]/42 hover:text-[#F0EEF2]/78'
-                    }`}
-                  >
-                    Dark
-                  </button>
-                  <button
-                    type="button"
-                    tabIndex={menuOpen ? 0 : -1}
-                    onClick={() => setTheme('light')}
-                    aria-pressed={theme === 'light'}
-                    className={`min-h-[44px] cursor-pointer bg-transparent px-0.5 transition-colors duration-200 ${
-                      theme === 'light' ? 'text-[#F0EEF2]' : 'text-[#F0EEF2]/42 hover:text-[#F0EEF2]/78'
-                    }`}
-                  >
-                    Light
-                  </button>
-                </div>
-              )}
-            </div>
             {/* Structural clearance slot aligned with the fixed Close text control */}
-            <div className="h-11 w-14 shrink-0" aria-hidden="true" />
+            <div className="h-11 w-14 shrink-0" />
           </div>
 
           {/* Primary editorial navigation — pure Inter Light 300 neutral typography, balanced slightly upward via Flexbox */}
           <nav
             aria-label="Primary navigation"
-            className="philosophy-type mt-[clamp(2rem,8.5svh,5.75rem)] w-full shrink-0 pb-[clamp(1.5rem,3.5svh,2.5rem)]"
+            className="philosophy-type mt-[clamp(1.25rem,5svh,4.5rem)] w-full shrink-0 pb-[clamp(1rem,2.5svh,2rem)]"
           >
             <ul className="flex flex-col items-start gap-[clamp(0.2rem,0.55svh,0.35rem)]">
               {ROUTES.map((route, idx) => {
@@ -419,9 +370,9 @@ export function SiteHeader() {
                   : 'none',
               willChange: menuOpen || isClosing ? 'transform, opacity, filter' : 'auto',
             }}
-            className="philosophy-type mt-auto flex shrink-0 flex-col items-start pt-6 motion-reduce:!transform-none motion-reduce:!filter-none motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms]"
+            className="philosophy-type mt-auto flex shrink-0 flex-col items-start pb-1 pt-4 sm:pb-2 motion-reduce:!transform-none motion-reduce:!filter-none motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms]"
           >
-            <nav aria-label="Social links" className="w-full">
+            <nav aria-label="Social links" className="mb-5 w-full sm:mb-6">
               <ul className="flex flex-col items-start gap-y-1.5 md:flex-row md:flex-wrap md:items-center md:gap-x-7 md:gap-y-1.5">
                 {NAV_SOCIAL_LINKS.map((item) => {
                   const hasValidUrl = isValidExternalUrl(item.href);
@@ -451,7 +402,46 @@ export function SiteHeader() {
               </ul>
             </nav>
 
-            <div className="mt-5 flex items-center md:mt-4">
+            <div className="flex flex-col items-start gap-0.5 whitespace-nowrap">
+              <LanguageSelector
+                language={language}
+                onChange={setLanguage}
+                label="Site reading language"
+                tabIndex={menuOpen ? 0 : -1}
+                showDivider={false}
+                showUnderline={false}
+                neutral={true}
+              />
+              {isHomeRoute && (
+                <button
+                  type="button"
+                  tabIndex={menuOpen ? 0 : -1}
+                  onClick={toggleTheme}
+                  aria-pressed={theme === 'light'}
+                  aria-label={
+                    theme === 'light'
+                      ? 'Lights on (light theme). Turn lights off for dark theme.'
+                      : 'Lights off (dark theme). Turn lights on for light theme.'
+                  }
+                  className="philosophy-type group inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 bg-transparent px-0 text-[13.5px] font-light leading-none tracking-[0.02em] transition-colors duration-200 sm:text-[14px]"
+                >
+                  <span className="text-[#F0EEF2]/78 transition-colors duration-200 group-hover:text-[#F0EEF2]">
+                    LIGHTS
+                  </span>
+                  <span
+                    className={`inline-block min-w-[2.25em] text-left transition-colors duration-200 ${
+                      theme === 'light'
+                        ? 'text-[#F0EEF2]'
+                        : 'text-[#77747C] group-hover:text-[#AAA7AF]'
+                    }`}
+                  >
+                    {theme === 'light' ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <div className="mt-2 flex items-center sm:mt-2.5">
               {CONTACT_EMAIL_MAILTO_ACTIVE ? (
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}

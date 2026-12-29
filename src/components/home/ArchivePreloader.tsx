@@ -1,21 +1,29 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import gsap from 'gsap';
 import type { ThemeMode } from '../../context/ThemeContext';
-import { getGalleryWaveConfig } from '../../utils/certificateGallery';
+import {
+  CENTER_GLITCH_SLITS,
+  clampProgress01,
+  computeBarcodeEchoOffset,
+  computeBarcodeGlitchBands,
+  computeBarcodeScanDistortion,
+  computeCenterSlitBridgeOpacity,
+  computeCenterSlitShutterScale,
+  computeGlitchBurstEnergy,
+  computeProgressClipPath,
+} from '../../utils/barcodeProgress';
+import {
+  BARCODE_VIEWBOX_WIDTH,
+  BarcodeProgressBar,
+  type BarcodeProgressDomRefs,
+} from './BarcodeProgressBar';
 
 interface ArchivePreloaderProps {
   assetUrls: string[];
   theme: ThemeMode;
-  anchorRef: RefObject<HTMLDivElement | null>;
+  anchorRef?: RefObject<HTMLDivElement | null>;
   onStageReveal: () => void;
   onComplete: () => void;
-}
-
-interface FrameRect {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
 }
 
 /** Module-level guard so navigating back to / never replays the intro sequence. */
@@ -26,9 +34,9 @@ export function hasArchivePreloadCompleted(): boolean {
 }
 
 const PRELOAD_SAFETY_TIMEOUT_MS = 10000;
-const INITIAL_HOLD_SEC = 0.22;
-const EXPANSION_DURATION_SEC = 1.35;
-const EMPTY_FRAME_HOLD_SEC = 0.24;
+const INITIAL_SWEEP_SEC = 1.65;
+const FINISH_SWEEP_SEC = 0.28;
+const COMPLETE_HOLD_MS = 220;
 const BACKDROP_DISSOLVE_MS = 560;
 
 function prefersReducedMotionNow(): boolean {
@@ -36,55 +44,6 @@ function prefersReducedMotionNow(): boolean {
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
-}
-
-function getFallbackFrameRect(): FrameRect {
-  if (typeof window === 'undefined') {
-    return { left: 320, top: 200, width: 640, height: Math.round(640 / 1.414) };
-  }
-  const { innerWidth, innerHeight } = window;
-  const width = Math.round(getGalleryWaveConfig(innerWidth, innerHeight).panelWidthPx);
-  const height = Math.round(width / 1.414);
-  return {
-    left: Math.round((innerWidth - width) / 2),
-    top: Math.round((innerHeight - height) / 2),
-    width,
-    height,
-  };
-}
-
-function measureAnchorRect(el: HTMLDivElement | null): FrameRect {
-  if (el) {
-    const r = el.getBoundingClientRect();
-    if (r.width > 10 && r.height > 10) {
-      return {
-        left: r.left,
-        top: r.top,
-        width: r.width,
-        height: r.height,
-      };
-    }
-  }
-  return getFallbackFrameRect();
-}
-
-function getFrameBracketMetrics(): { insetPx: number; armPx: number } {
-  const isSm = typeof window !== 'undefined' && window.innerWidth >= 640;
-  return {
-    insetPx: isSm ? 12 : 8, // matches StationaryCornerFrame: -inset-2 sm:-inset-3
-    armPx: isSm ? 16 : 14, // matches StationaryCornerFrame: h-3.5 w-3.5 sm:h-4 sm:w-4
-  };
-}
-
-/**
- * Computes the miniature compressed start scale while preserving exact landscape ratio
- * and ensuring all 4 crisp 1px L-brackets remain clearly distinct without overlapping.
- */
-function computeStartScale(outerW: number, outerH: number, armPx: number): number {
-  const minOuterH = armPx * 2 + 10;
-  const safeH = Math.max(1, outerH);
-  const ratioSafeScale = minOuterH / safeH;
-  return Math.min(0.45, Math.max(0.085, ratioSafeScale));
 }
 
 function preloadImage(src: string): Promise<void> {
@@ -117,107 +76,140 @@ function preloadImage(src: string): Promise<void> {
   });
 }
 
-function applyCornerExpansion(
-  corners: (HTMLSpanElement | null)[],
-  rect: FrameRect,
-  progress: number
-): void {
-  const { insetPx, armPx } = getFrameBracketMetrics();
-  const outerW = rect.width + insetPx * 2;
-  const outerH = rect.height + insetPx * 2;
-  const startScale = computeStartScale(outerW, outerH, armPx);
-  const scale = startScale + (1 - startScale) * progress;
+function formatPercent(progress: number): string {
+  return `${String(Math.round(clampProgress01(progress) * 100)).padStart(2, '0')}%`;
+}
 
-  const shiftX = (outerW * (1 - scale)) / 2;
-  const shiftY = (outerH * (1 - scale)) / 2;
-
-  const transforms = [
-    `translate3d(${shiftX.toFixed(2)}px, ${shiftY.toFixed(2)}px, 0)`,
-    `translate3d(${(-shiftX).toFixed(2)}px, ${shiftY.toFixed(2)}px, 0)`,
-    `translate3d(${(-shiftX).toFixed(2)}px, ${(-shiftY).toFixed(2)}px, 0)`,
-    `translate3d(${shiftX.toFixed(2)}px, ${(-shiftY).toFixed(2)}px, 0)`,
-  ];
-
-  for (let i = 0; i < 4; i += 1) {
-    const el = corners[i];
-    if (el) {
-      el.style.transform = transforms[i];
-    }
-  }
+function getStageLabel(progress: number): string {
+  if (progress >= 0.995) return 'READY';
+  if (progress >= 0.52) return 'CALIBRATING';
+  return 'LOADING';
 }
 
 /**
- * PHASE ONE ONLY — Pure OLED black intro with center-outward empty 4-corner frame expansion.
- * Strictly zero certificates, images, placeholders, or text inside the frame.
- * Once expanded and assets are preloaded, dissolves smoothly to reveal the actual homepage FIRST.
+ * Editorial barcode glitch preloader anchored to personal-branding typography.
+ * Reuses BarcodeProgressBar directly so the opening intro and homepage index share
+ * one unified, controlled, non-shaking visual language.
  */
 export function ArchivePreloader({
   assetUrls,
   theme,
-  anchorRef,
   onStageReveal,
   onComplete,
 }: ArchivePreloaderProps) {
-  const [frameRect, setFrameRect] = useState<FrameRect>(() =>
-    measureAnchorRect(anchorRef.current)
-  );
   const [isDissolving, setIsDissolving] = useState(false);
+  const [reducedMotion] = useState<boolean>(prefersReducedMotionNow);
 
-  const frameRectRef = useRef<FrameRect>(frameRect);
+  const barcodeDomRef = useRef<BarcodeProgressDomRefs | null>(null);
+  const percentTextRef = useRef<HTMLSpanElement | null>(null);
+  const statusTextRef = useRef<HTMLSpanElement | null>(null);
   const progressRef = useRef(0);
   const onStageRevealRef = useRef(onStageReveal);
   const onCompleteRef = useRef(onComplete);
   onStageRevealRef.current = onStageReveal;
   onCompleteRef.current = onComplete;
 
-  const cornerRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const paintProgress = useCallback((rawProgress: number, allowGlitch: boolean) => {
+    const clamped = clampProgress01(rawProgress);
+    progressRef.current = clamped;
 
-  // Continuously track the exact live DOM coordinates of CertificateGallery's frame anchor
-  useLayoutEffect(() => {
-    const syncRect = () => {
-      const next = measureAnchorRect(anchorRef.current);
-      frameRectRef.current = next;
-      applyCornerExpansion(cornerRefs.current, next, progressRef.current);
-      setFrameRect((prev) => {
-        if (
-          Math.abs(prev.left - next.left) < 0.25 &&
-          Math.abs(prev.top - next.top) < 0.25 &&
-          Math.abs(prev.width - next.width) < 0.25 &&
-          Math.abs(prev.height - next.height) < 0.25
-        ) {
-          return prev;
-        }
-        return next;
-      });
-    };
-
-    syncRect();
-    window.addEventListener('resize', syncRect, { passive: true });
-    window.addEventListener('scroll', syncRect, { passive: true });
-
-    let observer: ResizeObserver | null = null;
-    if (anchorRef.current && typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(syncRect);
-      observer.observe(anchorRef.current);
+    if (percentTextRef.current) {
+      percentTextRef.current.textContent = formatPercent(clamped);
+    }
+    if (statusTextRef.current) {
+      statusTextRef.current.textContent = getStageLabel(clamped);
     }
 
-    let fontsCancelled = false;
-    if (typeof document !== 'undefined' && document.fonts?.ready) {
-      void document.fonts.ready.then(() => {
-        if (!fontsCancelled) syncRect();
-      });
+    const dom = barcodeDomRef.current;
+    if (!dom) return;
+
+    if (dom.rootEl) {
+      dom.rootEl.style.transform = 'translate3d(0, 0px, 0)';
+      dom.rootEl.setAttribute('aria-valuenow', String(Math.round(clamped * 100)));
+    }
+    if (dom.clipLayerEl) {
+      dom.clipLayerEl.style.clipPath = computeProgressClipPath(clamped);
+    }
+    if (dom.leftCapEl) {
+      dom.leftCapEl.style.width = '0px';
+    }
+    if (dom.rightCapEl) {
+      dom.rightCapEl.style.width = '0px';
     }
 
-    const rafId = window.requestAnimationFrame(syncRect);
+    const burstEnergy = allowGlitch ? computeGlitchBurstEnergy(clamped) : 0;
 
-    return () => {
-      fontsCancelled = true;
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', syncRect);
-      window.removeEventListener('scroll', syncRect);
-      observer?.disconnect();
-    };
-  }, [anchorRef]);
+    if (dom.baseSlabsEl) {
+      const baseOpacity = burstEnergy > 0.02 ? Math.max(0.72, 1 - burstEnergy * 0.28) : 1;
+      dom.baseSlabsEl.setAttribute('opacity', baseOpacity.toFixed(3));
+    }
+
+    if (dom.echoGroupEl) {
+      if (allowGlitch) {
+        const echo = computeBarcodeEchoOffset(clamped);
+        dom.echoGroupEl.setAttribute('transform', `translate(${echo.xShiftUnits.toFixed(2)} 0)`);
+        dom.echoGroupEl.setAttribute('opacity', echo.opacity.toFixed(3));
+      } else {
+        dom.echoGroupEl.setAttribute('transform', 'translate(0 0)');
+        dom.echoGroupEl.setAttribute('opacity', '0');
+      }
+    }
+
+    const bands = allowGlitch ? computeBarcodeGlitchBands(clamped) : null;
+    for (let b = 0; b < dom.glitchBandEls.length; b += 1) {
+      const bandEl = dom.glitchBandEls[b];
+      if (!bandEl) continue;
+      const bandState = bands ? bands[b] : null;
+      if (bandState && bandState.opacity > 0.001) {
+        bandEl.setAttribute('transform', `translate(${bandState.xShiftUnits.toFixed(2)} 0)`);
+        bandEl.setAttribute('opacity', bandState.opacity.toFixed(3));
+      } else {
+        bandEl.setAttribute('transform', 'translate(0 0)');
+        bandEl.setAttribute('opacity', '0');
+      }
+    }
+
+    if (dom.scanSliceEl) {
+      if (allowGlitch) {
+        const scan = computeBarcodeScanDistortion(clamped);
+        const xUnits = Math.max(
+          0,
+          Math.min(
+            BARCODE_VIEWBOX_WIDTH * (1 - scan.widthNorm),
+            scan.xNorm * BARCODE_VIEWBOX_WIDTH + scan.xShiftUnits
+          )
+        );
+        dom.scanSliceEl.setAttribute('x', xUnits.toFixed(2));
+        dom.scanSliceEl.setAttribute('width', (scan.widthNorm * BARCODE_VIEWBOX_WIDTH).toFixed(2));
+        dom.scanSliceEl.setAttribute('opacity', scan.opacity.toFixed(3));
+      } else {
+        dom.scanSliceEl.setAttribute('opacity', '0');
+      }
+    }
+
+    for (let i = 0; i < CENTER_GLITCH_SLITS.length; i += 1) {
+      const bridgeEl = dom.slitBridgeEls[i];
+      if (!bridgeEl) continue;
+      if (allowGlitch) {
+        const opacity = computeCenterSlitBridgeOpacity(i, clamped);
+        const scaleY = computeCenterSlitShutterScale(i, clamped);
+        bridgeEl.setAttribute('opacity', opacity.toFixed(3));
+        bridgeEl.style.transform = `scaleY(${scaleY.toFixed(3)})`;
+      } else {
+        bridgeEl.setAttribute('opacity', '0');
+        bridgeEl.style.transform = 'scaleY(1)';
+      }
+    }
+  }, []);
+
+  const handleRegisterBarcodeDom = useCallback(
+    (refs: BarcodeProgressDomRefs | null) => {
+      barcodeDomRef.current = refs;
+      if (!refs) return;
+      paintProgress(reducedMotion ? 1 : progressRef.current, !reducedMotion);
+    },
+    [paintProgress, reducedMotion]
+  );
 
   useEffect(() => {
     if (hasCompletedArchivePreload) {
@@ -229,7 +221,6 @@ export function ArchivePreloader({
     let cancelled = false;
     const timeouts: number[] = [];
     const activeTweens: gsap.core.Animation[] = [];
-    const reduced = prefersReducedMotionNow();
 
     const trackTimeout = (fn: () => void, ms: number) => {
       const id = window.setTimeout(() => {
@@ -239,7 +230,7 @@ export function ArchivePreloader({
       return id;
     };
 
-    // Preload homepage assets & fonts quietly in background (never displayed during black intro)
+    // Preload homepage certificate assets & web fonts quietly in background
     const uniqueUrls = Array.from(new Set(assetUrls.filter(Boolean)));
     const preloadAll = Promise.race([
       Promise.all([
@@ -256,7 +247,6 @@ export function ArchivePreloader({
     const revealActualHomepage = () => {
       if (cancelled) return;
       hasCompletedArchivePreload = true;
-      // Reveal actual homepage underneath (with Leadership certificate still hidden off-screen right)
       onStageRevealRef.current();
       setIsDissolving(true);
 
@@ -264,17 +254,15 @@ export function ArchivePreloader({
         () => {
           onCompleteRef.current();
         },
-        reduced ? 160 : BACKDROP_DISSOLVE_MS
+        reducedMotion ? 160 : BACKDROP_DISSOLVE_MS
       );
     };
 
-    if (reduced) {
-      progressRef.current = 1;
-      applyCornerExpansion(cornerRefs.current, frameRectRef.current, 1);
-
+    if (reducedMotion) {
+      paintProgress(1, false);
       void preloadAll.then(() => {
         if (cancelled) return;
-        trackTimeout(revealActualHomepage, 140);
+        trackTimeout(revealActualHomepage, 180);
       });
 
       return () => {
@@ -284,33 +272,37 @@ export function ArchivePreloader({
       };
     }
 
-    // Seed miniature compressed empty frame immediately at center
-    progressRef.current = 0;
-    applyCornerExpansion(cornerRefs.current, frameRectRef.current, 0);
+    paintProgress(0, false);
 
     const proxy = { p: 0 };
-    const expansionDone = new Promise<void>((resolve) => {
+    const initialSweepDone = new Promise<void>((resolve) => {
       const tween = gsap.to(proxy, {
-        p: 1,
-        delay: INITIAL_HOLD_SEC,
-        duration: EXPANSION_DURATION_SEC,
-        ease: 'power3.inOut',
+        p: 0.92,
+        duration: INITIAL_SWEEP_SEC,
+        ease: 'power2.inOut',
         onUpdate: () => {
-          progressRef.current = proxy.p;
-          applyCornerExpansion(cornerRefs.current, frameRectRef.current, proxy.p);
+          paintProgress(proxy.p, true);
         },
-        onComplete: () => {
-          progressRef.current = 1;
-          applyCornerExpansion(cornerRefs.current, frameRectRef.current, 1);
-          trackTimeout(resolve, EMPTY_FRAME_HOLD_SEC * 1000);
-        },
+        onComplete: resolve,
       });
       activeTweens.push(tween);
     });
 
-    void Promise.all([expansionDone, preloadAll]).then(() => {
+    void Promise.all([initialSweepDone, preloadAll]).then(() => {
       if (cancelled) return;
-      revealActualHomepage();
+      const finishTween = gsap.to(proxy, {
+        p: 1,
+        duration: FINISH_SWEEP_SEC,
+        ease: 'power2.out',
+        onUpdate: () => {
+          paintProgress(proxy.p, false);
+        },
+        onComplete: () => {
+          paintProgress(1, false);
+          trackTimeout(revealActualHomepage, COMPLETE_HOLD_MS);
+        },
+      });
+      activeTweens.push(finishTween);
     });
 
     return () => {
@@ -318,64 +310,62 @@ export function ArchivePreloader({
       activeTweens.forEach((t) => t.kill());
       timeouts.forEach((id) => window.clearTimeout(id));
     };
-  }, [assetUrls]);
+  }, [assetUrls, paintProgress, reducedMotion]);
 
-  const isLightTheme = theme === 'light';
-  const borderColorClass =
-    isDissolving && isLightTheme ? 'border-[#0D0F14]/55' : 'border-[#F4F1F8]/62';
-  const cornerBaseClass = `pointer-events-none absolute h-3.5 w-3.5 will-change-transform transition-colors duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:h-4 sm:w-4 ${borderColorClass}`;
+  const isLight = theme === 'light';
+  const surfaceClass = isLight ? 'bg-[#F2F4F7] text-[#0D0F14]' : 'bg-[#000000] text-[#F4F1F8]';
+  const primaryInkClass = isLight ? 'text-[#0D0F14]' : 'text-[#F4F1F8]';
+  const mutedInkClass = isLight ? 'text-[#5A6270]' : 'text-[#8F8B99]';
+  const trackBgClass = isLight ? 'bg-[#0D0F14]/[0.06]' : 'bg-[#F4F1F8]/[0.06]';
 
   return (
     <div
       role="status"
       aria-live="polite"
-      aria-label={isDissolving ? undefined : 'Loading'}
-      className={isDissolving ? 'pointer-events-none' : undefined}
+      aria-label={isDissolving ? undefined : 'Initializing archive'}
+      className={`fixed inset-0 z-[70] flex items-center justify-center px-6 transition-opacity duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-[160ms] ${surfaceClass} ${
+        isDissolving ? 'pointer-events-none opacity-0' : 'opacity-100'
+      }`}
     >
-      {/* Pure OLED black canvas — completely empty frame interior throughout intro */}
-      <div
-        aria-hidden="true"
-        className={`fixed inset-0 z-[70] bg-[#000000] transition-opacity duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-[160ms] ${
-          isDissolving ? 'pointer-events-none opacity-0' : 'opacity-100'
-        }`}
-      />
+      <div className="philosophy-type w-full max-w-[440px]">
+        {/* Top editorial status header */}
+        <div className="mb-2.5 flex items-baseline justify-between gap-4">
+          <span
+            className={`text-[11px] font-normal uppercase leading-none tracking-[0.1em] sm:text-[11.5px] ${primaryInkClass}`}
+          >
+            INITIALIZING ARCHIVE
+          </span>
+          <span
+            ref={percentTextRef}
+            className={`font-numeral text-[11.5px] font-normal leading-none tracking-[0.06em] tabular-nums sm:text-[12px] ${primaryInkClass}`}
+          >
+            {reducedMotion ? '100%' : '00%'}
+          </span>
+        </div>
 
-      {/* Four thin L-shaped corners only — expand symmetrically from center and lock into place */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed z-[71]"
-        style={{
-          left: `${frameRect.left}px`,
-          top: `${frameRect.top}px`,
-          width: `${frameRect.width}px`,
-          height: `${frameRect.height}px`,
-        }}
-      >
-        <div className="pointer-events-none absolute -inset-2 sm:-inset-3">
-          <span
-            ref={(el) => {
-              cornerRefs.current[0] = el;
-            }}
-            className={`${cornerBaseClass} left-0 top-0 border-l border-t`}
+        {/* Structured barcode glitch loading bar (stationary edges, zero wobble) */}
+        <div className={`relative h-[21px] w-full overflow-hidden sm:h-[23px] ${trackBgClass}`}>
+          <BarcodeProgressBar
+            theme={theme}
+            staticSolid={reducedMotion}
+            ariaLabel="Portfolio loading progress"
+            onRegisterDom={handleRegisterBarcodeDom}
           />
+        </div>
+
+        {/* Bottom personal-branding signature row */}
+        <div className="mt-2.5 flex items-baseline justify-between gap-4">
           <span
-            ref={(el) => {
-              cornerRefs.current[1] = el;
-            }}
-            className={`${cornerBaseClass} right-0 top-0 border-r border-t`}
-          />
+            className={`text-[10.5px] font-light uppercase leading-none tracking-[0.12em] sm:text-[11px] ${mutedInkClass}`}
+          >
+            JN DARMANSAH
+          </span>
           <span
-            ref={(el) => {
-              cornerRefs.current[2] = el;
-            }}
-            className={`${cornerBaseClass} bottom-0 right-0 border-b border-r`}
-          />
-          <span
-            ref={(el) => {
-              cornerRefs.current[3] = el;
-            }}
-            className={`${cornerBaseClass} bottom-0 left-0 border-b border-l`}
-          />
+            ref={statusTextRef}
+            className={`text-[10.5px] font-light uppercase leading-none tracking-[0.1em] sm:text-[11px] ${mutedInkClass}`}
+          >
+            {reducedMotion ? 'READY' : 'LOADING'}
+          </span>
         </div>
       </div>
     </div>

@@ -99,7 +99,7 @@ export function BarcodeProgressBar({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={staticSolid ? 100 : 0}
-      className="pointer-events-none absolute left-0 right-0 top-0 z-0 block h-[19px] overflow-hidden bg-transparent will-change-transform sm:h-[21px]"
+      className="pointer-events-none absolute left-0 right-0 top-0 z-0 block h-[21px] overflow-hidden bg-transparent will-change-transform sm:h-[23px]"
     >
       {/* ONE continuous full-row surface clipped strictly left -> right (0% -> 100%) */}
       <span

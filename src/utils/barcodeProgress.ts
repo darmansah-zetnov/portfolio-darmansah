@@ -138,7 +138,7 @@ export interface GlitchBurstWindow {
 }
 
 /**
- * Four short coordinated digital-interference bursts across the 6-second dwell.
+ * Four short coordinated digital-interference bursts across the 4-second dwell.
  * Outside these windows (~80% of the cycle), the barcode rests razor-sharp and still.
  */
 export const GLITCH_BURST_WINDOWS: GlitchBurstWindow[] = [
@@ -297,7 +297,7 @@ export interface FullRowGlitchState {
 /**
  * Coordinates the active category's LEFT LABEL + CENTER BARCODE + RIGHT YEAR as one
  * unified digital signal-interference unit during the 4 short burst windows.
- * Returns strictly zero/inactive outside bursts and at start/end of the 6-second cycle.
+ * Returns strictly zero/inactive outside bursts and at start/end of the 4-second cycle.
  */
 export function computeFullRowGlitch(progressRatio: number): FullRowGlitchState {
   const active = getActiveBurst(progressRatio);
@@ -320,8 +320,8 @@ export function computeFullRowGlitch(progressRatio: number): FullRowGlitchState 
 
   return {
     active: true,
-    xShiftPx: Number((dir * 4.5 * mag).toFixed(2)),
-    skewDeg: Number((-dir * 3.8 * mag).toFixed(2)),
+    xShiftPx: 0,
+    skewDeg: 0,
     chromaticOffsetPx: Number((dir * 1.4 * mag).toFixed(2)),
     chromaticOpacity: Number(Math.min(0.42, mag * 0.42).toFixed(3)),
   };

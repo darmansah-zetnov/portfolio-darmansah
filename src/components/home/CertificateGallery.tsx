@@ -62,9 +62,9 @@ interface ShowcaseEntry {
 
 /**
  * Strictly three bottom Editorial Index rows:
- * LEADERSHIP (2026) -> 1× 6s bar
- * INNOVATION (2025) -> 2× 6s bars (Finalist AI Talent Hub 2025 + Telkom AI Talent Hub Program)
- * ENGINEERING (EXPERIENCE) -> 1× 6s bar
+ * LEADERSHIP (2026) -> 1× 4s bar
+ * INNOVATION (2025) -> 2× 4s bars (Finalist AI Talent Hub 2025 + Telkom AI Talent Hub Program)
+ * ENGINEERING (IN PROGRESS) -> 1× 4s bar
  */
 const INDEX_CATEGORIES: IndexCategory[] = [
   {
@@ -86,7 +86,7 @@ const INDEX_CATEGORIES: IndexCategory[] = [
   {
     id: 'engineering',
     indexLabel: 'ENGINEERING',
-    indexMeta: 'EXPERIENCE',
+    indexMeta: 'IN PROGRESS',
     route: '/engineering',
     ctaLabel: { en: 'Explore Engineering', id: 'Jelajahi Engineering' },
     firstSlideIndex: 3,
@@ -134,7 +134,7 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
     id: 'engineering',
     categoryIndex: 2,
     indexLabel: 'ENGINEERING',
-    indexMeta: 'EXPERIENCE',
+    indexMeta: 'IN PROGRESS',
     item:
       ACHIEVEMENT_ITEMS.find((a) => a.id === 'engineering-systems-structure') ??
       ACHIEVEMENT_ITEMS[3],
@@ -152,8 +152,8 @@ function getCategoryRowIndex(slideIndex: number): number {
   const normalized = ((Math.round(slideIndex) % TOTAL_SLIDES) + TOTAL_SLIDES) % TOTAL_SLIDES;
   return SHOWCASE_ENTRIES[normalized]?.categoryIndex ?? 0;
 }
-/** Exact 6-second auto-rotation dwell per active category. */
-const DWELL_DURATION_MS = 6000;
+/** Exact 4-second auto-rotation dwell per certificate slide. */
+const DWELL_DURATION_MS = 4000;
 /** Smooth flat horizontal carousel transitions. */
 const AUTO_TRANSITION_SEC = 0.88;
 const MANUAL_TRANSITION_SEC = 0.68;
@@ -298,16 +298,8 @@ export function CertificateGallery({
     const rightInsetPct = computeRightClipInsetPercent(clamped);
     const clipPathValue = computeProgressClipPath(clamped);
     const rowGlitch = allowGlitch ? computeFullRowGlitch(clamped) : null;
-    const rowShiftX = rowGlitch?.active ? rowGlitch.xShiftPx : 0;
-    const rowSkewDeg = rowGlitch?.active ? rowGlitch.skewDeg : 0;
-    const rowTransform =
-      rowGlitch?.active
-        ? `translate3d(${rowShiftX.toFixed(2)}px, ${state.yPx.toFixed(2)}px, 0) skewX(${rowSkewDeg.toFixed(2)}deg)`
-        : `translate3d(0, ${state.yPx.toFixed(2)}px, 0)`;
-    const overlayTransform =
-      rowGlitch?.active
-        ? `translate3d(${rowShiftX.toFixed(2)}px, 0px, 0) skewX(${rowSkewDeg.toFixed(2)}deg)`
-        : 'translate3d(0, 0px, 0)';
+    const rowTransform = `translate3d(0, ${state.yPx.toFixed(2)}px, 0)`;
+    const overlayTransform = 'translate3d(0, 0px, 0)';
     const overlayTextShadow =
       rowGlitch?.active && rowGlitch.chromaticOpacity > 0.01
         ? `${rowGlitch.chromaticOffsetPx.toFixed(2)}px 0 0 rgba(125,211,252,${rowGlitch.chromaticOpacity.toFixed(3)}), ${(-rowGlitch.chromaticOffsetPx).toFixed(2)}px 0 0 rgba(240,171,252,${(rowGlitch.chromaticOpacity * 0.88).toFixed(3)})`
@@ -818,7 +810,7 @@ export function CertificateGallery({
     };
   }, [certIntroPhase, reducedMotion, renderCarousel, renderIndicatorDom]);
 
-  // Single unified 6-second auto-rotation loop synced directly to active category & indicator
+  // Single unified 4-second auto-rotation loop synced directly to active category & indicator
   useEffect(() => {
     if (reducedMotion || !ready || TOTAL_SLIDES <= 1) return;
 
@@ -993,11 +985,49 @@ export function CertificateGallery({
   const inactiveIndexText = isLight ? 'text-[#6A717E]' : 'text-[#777380]';
   const hoverIndexText = isLight ? 'hover:text-[#0D0F14]' : 'hover:text-[#D9D4E2]';
 
+  /**
+   * Reserves the height of the tallest showcase caption up front via a stacked grid
+   * so transitioning between short and long entries (e.g. Telkom AI Talent Hub Program)
+   * never resizes the layout or shifts the stationary certificate frame.
+   */
+  const renderCaption = (titleClassName: string, descriptionClassName: string) => (
+    <div className="grid">
+      {SHOWCASE_ENTRIES.map((entry) => {
+        const isCurrent = entry.id === activeEntry.id;
+        if (isCurrent) {
+          return (
+            <div key={entry.id} className="col-start-1 row-start-1">
+              <h1 className={titleClassName}>
+                {getAchievementText(entry.item.title, language)}
+              </h1>
+              <p className={descriptionClassName}>
+                {getAchievementText(entry.description, language)}
+              </p>
+            </div>
+          );
+        }
+        return (
+          <div
+            key={entry.id}
+            aria-hidden="true"
+            className="pointer-events-none invisible col-start-1 row-start-1 select-none"
+          >
+            <div className={titleClassName}>
+              {getAchievementText(entry.item.title, language)}
+            </div>
+            <div className={descriptionClassName}>
+              {getAchievementText(entry.description, language)}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
   const renderEditorialIndex = () => (
     <nav
       aria-label={language === 'id' ? 'Indeks Kategori Portfolio' : 'Portfolio Category Index'}
-      className="mx-auto max-w-full shrink-0"
-      style={{ width: `${measuredCertWidthPx}px` }}
+      className="w-full shrink-0"
     >
       <div className="relative">
         {/* Layer 0: Single persistent full-width editorial glitch loading bar */}
@@ -1015,7 +1045,7 @@ export function CertificateGallery({
         {/* Layer 1 (base always-visible typography) + Layer 2 (per-row contrast overlay) */}
         <ul
           ref={indexListRef}
-          className="relative z-10 m-0 flex list-none flex-col gap-1 p-0 sm:gap-1.5"
+          className="relative z-10 m-0 flex list-none flex-col gap-1.5 p-0 sm:gap-2"
         >
           {INDEX_CATEGORIES.map((category, rowIdx) => {
             const isActive = rowIdx === activeEntry.categoryIndex;
@@ -1051,7 +1081,7 @@ export function CertificateGallery({
                       });
                     }
                   }}
-                  className={`relative z-10 flex h-[19px] w-full cursor-pointer items-center justify-between gap-2 no-underline transition-colors duration-300 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[#C7A2F2] sm:h-[21px] ${rowColor}`}
+                  className={`relative z-10 flex h-[21px] w-full cursor-pointer items-center justify-between gap-2 no-underline transition-colors duration-300 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[#C7A2F2] sm:h-[23px] ${rowColor}`}
                 >
                   <span
                     ref={(el) => {
@@ -1108,51 +1138,47 @@ export function CertificateGallery({
       <section
         aria-label={language === 'id' ? 'Showcase Pencapaian' : 'Achievement Showcase'}
         onKeyDown={handleKeyDown}
-        className={`flex min-h-[100svh] w-full flex-col justify-between pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-[calc(4.5rem+env(safe-area-inset-top,0px))] sm:pb-8 sm:pt-[calc(4.75rem+env(safe-area-inset-top,0px))] ${
+        className={`relative isolate z-0 flex min-h-[100svh] w-full flex-col justify-center pb-[max(2rem,calc(env(safe-area-inset-bottom,0px)+2rem))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] sm:pb-[clamp(2.5rem,6svh,4.5rem)] sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
           isStageVisible ? 'opacity-100' : 'opacity-0'
         }`}
       >
-        <div className="my-auto flex w-full flex-col items-center px-5 sm:px-8">
-          <div
-            ref={setFrameAnchorNode}
-            className="relative max-w-full"
-            style={{ width: `${panelWidthPx}px` }}
-          >
-            <Link
-              to={activeItem.route}
-              aria-label={`${activeEntry.indexLabel} ${getAchievementText(activeItem.title, language)}`}
-              className={`block focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 focus-visible:outline-[#C7A2F2] ${
-                certIntroPhase === 'hidden' ? 'invisible' : ''
-              }`}
+        <div className="my-auto flex w-full flex-col pb-[clamp(1.5rem,5svh,3.5rem)]">
+          <div className="flex w-full flex-col items-center px-4 sm:px-7">
+            <div
+              ref={setFrameAnchorNode}
+              className="relative max-w-full"
+              style={{ width: `${panelWidthPx}px` }}
             >
-              <CertificatePlate
-                item={activeItem}
-                language={language}
-                theme={theme}
-                isActive={true}
-              />
-            </Link>
-            <div className={frameOverlayActive ? 'invisible' : undefined}>
-              <StationaryCornerFrame theme={theme} widthPx={measuredCertWidthPx} />
+              <Link
+                to={activeItem.route}
+                aria-label={`${activeEntry.indexLabel} ${getAchievementText(activeItem.title, language)}`}
+                className={`block focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 focus-visible:outline-[#C7A2F2] ${
+                  certIntroPhase === 'hidden' ? 'invisible' : ''
+                }`}
+              >
+                <CertificatePlate
+                  item={activeItem}
+                  language={language}
+                  theme={theme}
+                  isActive={true}
+                />
+              </Link>
+              <div className={frameOverlayActive ? 'invisible' : undefined}>
+                <StationaryCornerFrame theme={theme} widthPx={measuredCertWidthPx} />
+              </div>
             </div>
           </div>
 
-          <div
-            className="mt-7 w-full max-w-full text-left sm:mt-8"
-            style={{ width: `${panelWidthPx}px` }}
-          >
-            <h1
-              className={`philosophy-heading text-[clamp(1.1rem,1.9vw,1.45rem)] font-light leading-[1.2] tracking-[-0.024em] ${primaryText}`}
-            >
-              {getAchievementText(activeItem.title, language)}
-            </h1>
-            <p className={`mt-2 max-w-[54ch] text-[13px] font-light leading-[1.55] sm:text-[14px] ${mutedText}`}>
-              {getAchievementText(activeEntry.description, language)}
-            </p>
+          <div className="mt-[clamp(1.75rem,4svh,3rem)] w-full shrink-0 px-4 sm:px-7">
+            <div className="mb-[clamp(1.5rem,3.6svh,2.5rem)] text-left">
+              {renderCaption(
+                `philosophy-heading text-[15.5px] font-light leading-[1.24] tracking-[-0.025em] sm:text-[18px] ${primaryText}`,
+                `mt-1.5 max-w-[54ch] text-[12.5px] font-light leading-[1.52] tracking-[-0.005em] sm:text-[13.5px] ${mutedText}`
+              )}
+            </div>
+            {renderEditorialIndex()}
           </div>
         </div>
-
-        <div className="mt-8 w-full">{renderEditorialIndex()}</div>
       </section>
     );
   }
@@ -1164,12 +1190,14 @@ export function CertificateGallery({
       aria-label={language === 'id' ? 'Showcase Pencapaian' : 'Achievement Showcase'}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className={`relative flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-[calc(4.25rem+env(safe-area-inset-top,0px))] focus:outline-none sm:pb-9 sm:pt-[calc(4.75rem+env(safe-area-inset-top,0px))] ${
+      className={`relative isolate z-0 flex min-h-[100svh] w-full flex-col justify-center overflow-x-clip pb-[max(2rem,calc(env(safe-area-inset-bottom,0px)+2rem))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] focus:outline-none sm:pb-[clamp(2.5rem,6svh,4.5rem)] sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
         frameOverlayActive ? '' : 'transition-opacity duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
       } ${isStageVisible ? 'opacity-100' : 'opacity-0'}`}
     >
-      {/* Center Stage: stationary 4-corner bracket frame + smooth horizontal circular showcase */}
-      <div className="my-auto flex w-full flex-col items-center">
+      {/* Unified upper-balanced gallery stack: certificate -> structured caption -> editorial index */}
+      <div className="my-auto flex w-full flex-col pb-[clamp(1.5rem,5svh,3.5rem)]">
+        {/* Center Stage: stationary 4-corner bracket frame */}
+        <div className="flex w-full flex-col items-center">
         <div
           ref={trackRef}
           onPointerDown={handlePointerDown}
@@ -1261,29 +1289,19 @@ export function CertificateGallery({
             <StationaryCornerFrame theme={theme} widthPx={measuredCertWidthPx} />
           </div>
         </div>
+        </div>
 
-        {/* Clean editorial caption aligned with certificate frame (no Explore button) */}
-        <div
-          className="relative z-20 mt-6 max-w-full sm:mt-7"
-          style={{ width: `${measuredCertWidthPx}px` }}
-        >
-          <div key={activeEntry.id}>
-            <h1
-              className={`philosophy-heading text-[clamp(1.08rem,1.85vw,1.42rem)] font-light leading-[1.22] tracking-[-0.022em] transition-colors duration-500 ${primaryText}`}
-            >
-              {getAchievementText(activeItem.title, language)}
-            </h1>
-            <p
-              className={`mt-1.5 max-w-[54ch] text-[12.5px] font-light leading-[1.52] transition-colors duration-500 sm:text-[13.5px] ${mutedText}`}
-            >
-              {getAchievementText(activeEntry.description, language)}
-            </p>
+        {/* Bottom Editorial Band: caption + index/progress indicator flush with navbar left/right edges */}
+        <div className="relative z-20 mt-[clamp(1.75rem,4svh,3rem)] w-full shrink-0 px-4 sm:px-7">
+          <div className="mb-[clamp(1.5rem,3.6svh,2.5rem)] text-left">
+            {renderCaption(
+              `philosophy-heading text-[15.5px] font-light leading-[1.24] tracking-[-0.025em] transition-colors duration-500 sm:text-[18px] ${primaryText}`,
+              `mt-1.5 max-w-[54ch] text-[12.5px] font-light leading-[1.52] tracking-[-0.005em] transition-colors duration-500 sm:text-[13.5px] ${mutedText}`
+            )}
           </div>
+          {renderEditorialIndex()}
         </div>
       </div>
-
-      {/* Bottom Editorial Index: two aligned columns + active-row segmented 6s progress indicator */}
-      <div className="relative z-20 mt-8 w-full shrink-0 sm:mt-10">{renderEditorialIndex()}</div>
     </section>
   );
 }

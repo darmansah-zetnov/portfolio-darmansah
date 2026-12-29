@@ -134,12 +134,12 @@ function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
       {/* Main Editorial Hero */}
       <div className="flex flex-col items-start">
         <span
-          className={`whitespace-nowrap text-[2.25cqw] font-semibold uppercase leading-none tracking-[0.14em] transition-colors duration-500 ${statusColorClass}`}
+          className={`whitespace-nowrap text-[3.25cqw] font-semibold uppercase leading-none tracking-[0.05em] transition-colors duration-500 ${statusColorClass}`}
         >
           CYBERSECURITY LEARNING IN PROGRESS
         </span>
 
-        <h2 className="mt-[1.4cqw] whitespace-nowrap text-[8.6cqw] font-light leading-[0.92] tracking-[-0.042em]">
+        <h2 className="mt-[1.1cqw] whitespace-nowrap text-[8.6cqw] font-light leading-[0.92] tracking-[-0.042em]">
           ENGINEERING
         </h2>
 

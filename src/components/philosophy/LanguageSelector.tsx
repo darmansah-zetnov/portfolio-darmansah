@@ -19,75 +19,47 @@ export function LanguageSelector({
   showUnderline = true,
   neutral = false,
 }: LanguageSelectorProps) {
-  const activeClass = neutral ? 'text-[#F0EEF2]' : 'text-[#F4F1F8]';
-  const inactiveClass = neutral
-    ? 'text-[#77747C] hover:text-[#AAA7AF]'
-    : 'text-[#8C8794] hover:text-[#C7A2F2]';
+  const isIndonesian = language === 'id';
+  const labelClass = neutral
+    ? 'text-[#F0EEF2]/78 group-hover:text-[#F0EEF2]'
+    : 'text-[#F4F1F8]/78 group-hover:text-[#C7A2F2]';
+  const stateActiveClass = neutral ? 'text-[#F0EEF2]' : 'text-[#F4F1F8]';
+  const stateInactiveClass = neutral
+    ? 'text-[#77747C] group-hover:text-[#AAA7AF]'
+    : 'text-[#8C8794] group-hover:text-[#C7A2F2]';
 
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className={`philosophy-type inline-flex items-center text-[14px] font-light leading-none tracking-[-0.065em] ${
-        showDivider ? 'gap-2' : 'gap-3'
-      }`}
+    <button
+      type="button"
+      tabIndex={tabIndex}
+      onClick={(event) => {
+        event.stopPropagation();
+        onChange(isIndonesian ? 'en' : 'id');
+      }}
+      aria-pressed={isIndonesian}
+      aria-label={
+        isIndonesian
+          ? `${label}: Indonesian on. Switch to English.`
+          : `${label}: Indonesian off (English). Switch to Indonesian.`
+      }
+      className="philosophy-type group inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 bg-transparent px-0 text-[13.5px] font-light leading-none tracking-[0.02em] transition-colors duration-200 sm:text-[14px]"
     >
-      <button
-        type="button"
-        tabIndex={tabIndex}
-        onClick={(event) => {
-          event.stopPropagation();
-          onChange('en');
-        }}
-        aria-pressed={language === 'en'}
-        className={`relative inline-flex min-h-[44px] cursor-pointer items-center justify-start bg-transparent p-0 font-light leading-none transition-[color] duration-200 ${
-          language === 'en' ? activeClass : inactiveClass
+      <span className={`relative transition-colors duration-200 ${labelClass}`}>
+        ID
+        {showUnderline && isIndonesian && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 -bottom-1.5 h-[1px] bg-[#C7A2F2]/90"
+          />
+        )}
+      </span>
+      <span
+        className={`inline-block min-w-[2.25em] text-left transition-colors duration-200 ${
+          isIndonesian ? stateActiveClass : stateInactiveClass
         }`}
       >
-        <span className="relative">
-          EN
-          {showUnderline && (
-            <span
-              aria-hidden="true"
-              className={`absolute inset-x-0 -bottom-1.5 h-[1px] bg-[#C7A2F2]/90 transition-opacity duration-200 ${
-                language === 'en' ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
-          )}
-        </span>
-      </button>
-
-      {showDivider && (
-        <span
-          aria-hidden="true"
-          className="h-3.5 w-px bg-[rgba(180,180,190,0.32)]"
-        />
-      )}
-
-      <button
-        type="button"
-        tabIndex={tabIndex}
-        onClick={(event) => {
-          event.stopPropagation();
-          onChange('id');
-        }}
-        aria-pressed={language === 'id'}
-        className={`relative inline-flex min-h-[44px] cursor-pointer items-center justify-start bg-transparent p-0 font-light leading-none transition-[color] duration-200 ${
-          language === 'id' ? activeClass : inactiveClass
-        }`}
-      >
-        <span className="relative">
-          ID
-          {showUnderline && (
-            <span
-              aria-hidden="true"
-              className={`absolute inset-x-0 -bottom-1.5 h-[1px] bg-[#C7A2F2]/90 transition-opacity duration-200 ${
-                language === 'id' ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
-          )}
-        </span>
-      </button>
-    </div>
+        {isIndonesian ? 'ON' : 'OFF'}
+      </span>
+    </button>
   );
 }
