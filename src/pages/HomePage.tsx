@@ -9,7 +9,10 @@ export function HomePage() {
   const [ready, setReady] = useState(false);
 
   const preloadAssets = useMemo(
-    () => ACHIEVEMENT_ITEMS.map((item) => item.imageSrc),
+    () =>
+      ACHIEVEMENT_ITEMS.map((item) => item.imageSrc).filter(
+        (src): src is string => typeof src === 'string' && src.length > 0
+      ),
     []
   );
 

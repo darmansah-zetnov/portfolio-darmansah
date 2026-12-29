@@ -28,13 +28,22 @@ import {
   getWorldReadingFraming,
   getWorldStationPosition,
 } from './principlesTimeline';
-import { ACHIEVEMENT_ITEMS, ARCHIVE_CATEGORY_NAV } from '../data/achievements';
+import { ACHIEVEMENT_ITEMS, getAchievementMetaLine } from '../data/achievements';
 import {
+  buildOpticalWaveClipPath,
   computeGalleryPanelPose,
   computeShortestCircularDelta,
   getGalleryWaveConfig,
   wrapCircularOffset,
 } from './certificateGallery';
+import {
+  CENTER_GLITCH_SLITS,
+  EDITORIAL_BAR_SLABS,
+  clampProgress01,
+  computeCenterSlitBridgeOpacity,
+  computeProgressClipPath,
+  computeRightClipInsetPercent,
+} from './barcodeProgress';
 
 test('normalizePathname cleans trailing slashes and root', () => {
   assert.equal(normalizePathname(''), '/');
@@ -566,43 +575,50 @@ test('Directional Zoom-In Arrival isolates 10 off-frame entries, gates Phase D r
   }
 });
 
-test('ACHIEVEMENT_ITEMS contains only verified authentic certificates with zero Philosophy slide and no decorative separators', () => {
-  assert.equal(ACHIEVEMENT_ITEMS.length, 3);
+test('ACHIEVEMENT_ITEMS covers strictly 3 categories (LEADERSHIP 2026, INNOVATION 2025, ENGINEERING) with zero Philosophy slide and honest Engineering editorial plate', () => {
+  assert.equal(ACHIEVEMENT_ITEMS.length, 4);
 
   const routes = ACHIEVEMENT_ITEMS.map((item) => item.route);
-  assert.deepEqual(routes, ['/leadership', '/innovation', '/innovation']);
+  assert.deepEqual(routes, ['/leadership', '/innovation', '/innovation', '/engineering']);
+
+  const categories = [...new Set(ACHIEVEMENT_ITEMS.map((item) => item.category))];
+  assert.deepEqual(categories, ['leadership', 'innovation', 'engineering']);
+
+  // Single-line category + year headers with zero separators
+  assert.equal(getAchievementMetaLine(ACHIEVEMENT_ITEMS[0], 'en'), 'LEADERSHIP 2026');
+  assert.equal(getAchievementMetaLine(ACHIEVEMENT_ITEMS[1], 'en'), 'INNOVATION 2025');
+  assert.equal(getAchievementMetaLine(ACHIEVEMENT_ITEMS[2], 'en'), 'INNOVATION 2025');
+  assert.equal(getAchievementMetaLine(ACHIEVEMENT_ITEMS[3], 'en'), 'ENGINEERING');
+  assert.equal(getAchievementMetaLine(ACHIEVEMENT_ITEMS[0], 'id'), 'KEPEMIMPINAN 2026');
+  assert.equal(getAchievementMetaLine(ACHIEVEMENT_ITEMS[1], 'id'), 'INOVASI 2025');
+  assert.equal(getAchievementMetaLine(ACHIEVEMENT_ITEMS[3], 'id'), 'ENGINEERING');
 
   const decorativeChars = /[·•/—–×→]/;
-  for (const cert of ACHIEVEMENT_ITEMS) {
-    assert.ok(cert.imageSrc.startsWith('/assets/aistudio/SERTIFIKAT_'));
-    assert.ok(cert.imageAlt.en.length > 20 && cert.imageAlt.id.length > 20);
-    assert.ok(cert.aspectRatio > 1.35 && cert.aspectRatio < 1.5);
-    assert.notEqual(cert.route, '/philosophy');
-    assert.notEqual(cert.route, '/engineering');
+  for (const item of ACHIEVEMENT_ITEMS) {
+    assert.notEqual(item.route, '/philosophy');
+    assert.ok(item.imageAlt.en.length > 20 && item.imageAlt.id.length > 20);
+    assert.ok(item.aspectRatio > 1.35 && item.aspectRatio < 1.5);
+
+    if (item.plateKind === 'certificate') {
+      assert.ok(item.imageSrc && item.imageSrc.startsWith('/assets/aistudio/SERTIFIKAT_'));
+    } else {
+      assert.equal(item.plateKind, 'editorial-engineering');
+      assert.equal(item.imageSrc, undefined, 'Engineering editorial plate must not fabricate a certificate scan');
+    }
 
     // UI display text must avoid decorative separators
-    assert.equal(decorativeChars.test(cert.categoryLabel.en), false);
-    assert.equal(decorativeChars.test(cert.categoryLabel.id), false);
-    assert.equal(decorativeChars.test(cert.yearLabel), false);
-    assert.equal(decorativeChars.test(cert.title.en), false);
-    assert.equal(decorativeChars.test(cert.title.id), false);
-    assert.equal(decorativeChars.test(cert.institution.en), false);
-    assert.equal(decorativeChars.test(cert.institution.id), false);
-    assert.equal(decorativeChars.test(cert.ctaLabel.en), false);
-    assert.equal(decorativeChars.test(cert.ctaLabel.id), false);
-  }
-
-  // Category nav auto-derives strictly from real certificates present
-  assert.deepEqual(
-    ARCHIVE_CATEGORY_NAV.map((c) => c.label),
-    ['Leadership', 'Innovation']
-  );
-  for (const entry of ARCHIVE_CATEGORY_NAV) {
-    assert.equal(ACHIEVEMENT_ITEMS[entry.targetIndex]?.category, entry.category);
+    assert.equal(decorativeChars.test(getAchievementMetaLine(item, 'en')), false);
+    assert.equal(decorativeChars.test(getAchievementMetaLine(item, 'id')), false);
+    assert.equal(decorativeChars.test(item.title.en), false);
+    assert.equal(decorativeChars.test(item.title.id), false);
+    assert.equal(decorativeChars.test(item.institution.en), false);
+    assert.equal(decorativeChars.test(item.institution.id), false);
+    assert.equal(decorativeChars.test(item.ctaLabel.en), false);
+    assert.equal(decorativeChars.test(item.ctaLabel.id), false);
   }
 });
 
-test('computeGalleryPanelPose drives a deterministic 3D Spatial Wave trajectory that settles flat and sharp across viewports', () => {
+test('computeGalleryPanelPose glides horizontally with optical wave surface distortion settling strictly flat and crisp at rest', () => {
   const viewports: Array<[number, number]> = [
     [360, 640],
     [390, 844],
@@ -613,10 +629,15 @@ test('computeGalleryPanelPose drives a deterministic 3D Spatial Wave trajectory 
   ];
   const total = ACHIEVEMENT_ITEMS.length;
 
-  assert.equal(wrapCircularOffset(2, total), -1);
-  assert.equal(wrapCircularOffset(-2, total), 1);
-  assert.equal(computeShortestCircularDelta(2, 0, total), 1);
-  assert.equal(computeShortestCircularDelta(0, 2, total), -1);
+  assert.equal(wrapCircularOffset(3, total), -1);
+  assert.equal(wrapCircularOffset(-3, total), 1);
+  assert.equal(computeShortestCircularDelta(3, 0, total), 1);
+  assert.equal(computeShortestCircularDelta(0, 3, total), -1);
+
+  // Exact rectangular clipPath at rest; smooth cubic wave during active motion
+  assert.equal(buildOpticalWaveClipPath(0, 0, 0), 'M 0 0 L 1 0 L 1 1 L 0 1 Z');
+  const activeClip = buildOpticalWaveClipPath(0.85, 0.85, 1.1);
+  assert.ok(activeClip.includes('C '), 'Active wave clipPath must use smooth cubic Bézier edge curvature');
 
   for (const [width, height] of viewports) {
     const config = getGalleryWaveConfig(width, height);
@@ -631,9 +652,11 @@ test('computeGalleryPanelPose drives a deterministic 3D Spatial Wave trajectory 
       assert.equal(focused.rotateZDeg, 0);
       assert.equal(focused.opacity, 1);
       assert.equal(focused.blurPx, 0);
+      assert.equal(focused.distortionStrength, 0);
+      assert.equal(focused.signedMotion, 0);
       assert.equal(focused.zIndex, 100);
 
-      // Symmetrical flanking wave neighbors on 3-panel circular loop
+      // Symmetrical flanking horizontal neighbors on 4-panel circular loop
       const nextIdx = (activeIdx + 1) % total;
       const prevIdx = (activeIdx - 1 + total) % total;
       const next = computeGalleryPanelPose(nextIdx, activeIdx, config, total);
@@ -641,27 +664,75 @@ test('computeGalleryPanelPose drives a deterministic 3D Spatial Wave trajectory 
 
       assert.ok(next.xPx > config.panelWidthPx * 0.72);
       assert.ok(prev.xPx < -config.panelWidthPx * 0.72);
-      assert.ok(next.zPx < -40 && prev.zPx < -40, 'Adjacent panels must recede deeper along Z axis');
+      assert.equal(next.yPx, 0, 'Panels must glide horizontally without vertical wave bounce');
+      assert.equal(prev.yPx, 0, 'Panels must glide horizontally without vertical wave bounce');
+      assert.equal(next.rotateZDeg, 0, 'Panels must not roll diagonally');
+      assert.equal(prev.rotateZDeg, 0, 'Panels must not roll diagonally');
+      assert.ok(next.zPx < -30 && prev.zPx < -30, 'Adjacent panels must recede deeper along Z axis');
       assert.ok(Math.abs(next.zPx - prev.zPx) < 1e-6);
-      assert.equal(next.yPx, 0, 'Settled neighbor wave crest must return to 0');
-      assert.equal(prev.yPx, 0, 'Settled neighbor wave crest must return to 0');
-      assert.equal(next.rotateZDeg, 0, 'Settled neighbor banking roll must return to 0');
-      assert.equal(prev.rotateZDeg, 0, 'Settled neighbor banking roll must return to 0');
       assert.ok(next.rotateYDeg < 0 && prev.rotateYDeg > 0);
-      assert.ok(next.scale < 0.8 && next.opacity > 0.3 && next.opacity < 0.5);
+      assert.ok(next.scale < 0.85 && next.opacity > 0.3 && next.opacity < 0.5);
       assert.ok(next.blurPx > 1.0 && prev.blurPx > 1.0);
+      assert.equal(next.distortionStrength, 0, 'Settled neighbor must return crisp without optical warp');
+      assert.equal(prev.distortionStrength, 0, 'Settled neighbor must return crisp without optical warp');
       assert.ok(next.zIndex < focused.zIndex && prev.zIndex < focused.zIndex);
 
-      // Mid-transit wave crest and gentle banking roll
-      const midWave = computeGalleryPanelPose(nextIdx, activeIdx + 0.5, config, total);
-      assert.ok(Math.abs(midWave.yPx) > 10, 'Expected clear wave crest vertically during transit');
-      assert.ok(Math.abs(midWave.rotateZDeg) > 0.5, 'Expected subtle banking roll during transit');
+      // Mid-transit surface optical wave & RGB aberration driver peaks smoothly while yPx stays 0
+      const midTransit = computeGalleryPanelPose(nextIdx, activeIdx + 0.5, config, total);
+      assert.equal(midTransit.yPx, 0);
+      assert.equal(midTransit.rotateZDeg, 0);
+      assert.ok(midTransit.distortionStrength > 0.9, 'Surface optical wave distortion should peak mid-transit');
+      assert.ok(midTransit.signedMotion > 0.9);
 
       // Reverse-direction determinism
       computeGalleryPanelPose(activeIdx, activeIdx + 1.45, config, total);
       const revFocused = computeGalleryPanelPose(activeIdx, activeIdx, config, total);
       assert.deepEqual(revFocused, focused);
     }
+  }
+});
+
+test('TYPOGRAPHIC BARCODE center rhythm spans [0, 1] with sharp edge slits, varied slabs, and strictly monotonic left-to-right clip progress', () => {
+  // Starts and ends cleanly with separating transparent slits against the solid typographic ends
+  const firstSlit = CENTER_GLITCH_SLITS[0];
+  const lastSlit = CENTER_GLITCH_SLITS[CENTER_GLITCH_SLITS.length - 1];
+  assert.equal(firstSlit.x, 0);
+  assert.ok(Math.abs(lastSlit.x + lastSlit.width - 1) < 1e-6);
+
+  // Rich varied structured rhythm (no uniform thin noise)
+  assert.ok(CENTER_GLITCH_SLITS.length >= 22 && CENTER_GLITCH_SLITS.length <= 34);
+  const uniqueSlabWidths = new Set(EDITORIAL_BAR_SLABS.map((s) => Number(s.width.toFixed(5))));
+  assert.ok(uniqueSlabWidths.size >= 10, 'Expected varied chunky/medium/thin rectangular barcode slabs');
+
+  // Strict non-overlapping left-to-right slab order
+  for (let i = 1; i < EDITORIAL_BAR_SLABS.length; i += 1) {
+    assert.ok(EDITORIAL_BAR_SLABS[i].x >= EDITORIAL_BAR_SLABS[i - 1].x + EDITORIAL_BAR_SLABS[i - 1].width - 1e-6);
+  }
+
+  // Exact checkpoints: 0%, 15%, 50%, 85%, 100%
+  assert.equal(computeRightClipInsetPercent(0), 100);
+  assert.equal(computeProgressClipPath(0), 'inset(0 100.000% 0 0)');
+  assert.ok(Math.abs(computeRightClipInsetPercent(0.15) - 85) < 1e-9);
+  assert.ok(Math.abs(computeRightClipInsetPercent(0.5) - 50) < 1e-9);
+  assert.ok(Math.abs(computeRightClipInsetPercent(0.85) - 15) < 1e-9);
+  assert.equal(computeRightClipInsetPercent(1), 0);
+
+  // Glitch pulse stays strictly 0 at start (0%, 8%) and end (95%, 100%)
+  for (const p of [0, 0.08, 0.95, 1]) {
+    for (let i = 0; i < CENTER_GLITCH_SLITS.length; i += 1) {
+      assert.equal(computeCenterSlitBridgeOpacity(i, p), 0, `Slit ${i} pulse must be 0 at progress ${p}`);
+    }
+  }
+
+  // Monotonic clamping
+  assert.equal(clampProgress01(-0.5), 0);
+  assert.equal(clampProgress01(1.5), 1);
+  assert.equal(clampProgress01(Number.NaN), 0);
+  let prevInset = 100;
+  for (let step = 1; step <= 100; step += 1) {
+    const inset = computeRightClipInsetPercent(step / 100);
+    assert.ok(inset < prevInset);
+    prevInset = inset;
   }
 });
 

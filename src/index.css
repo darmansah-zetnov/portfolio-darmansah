@@ -685,6 +685,23 @@
   }
 }
 
+@keyframes plate-sheen-drift {
+  0% {
+    transform: translate3d(-115%, 0, 0) skewX(-16deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.72;
+  }
+  80% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(165%, 0, 0) skewX(-16deg);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

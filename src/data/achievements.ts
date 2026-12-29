@@ -1,7 +1,9 @@
 import type { LanguageCode } from './philosophy';
 import type { RoutePath } from './routes';
 
-export type AchievementCategory = 'leadership' | 'innovation';
+export type AchievementCategory = 'leadership' | 'innovation' | 'engineering';
+
+export type AchievementPlateKind = 'certificate' | 'editorial-engineering';
 
 export interface LocalizedText {
   en: string;
@@ -10,34 +12,46 @@ export interface LocalizedText {
 
 export interface AchievementItem {
   id: string;
+  plateKind: AchievementPlateKind;
   category: AchievementCategory;
+  /** Single-line uppercase category label (paired with optional year on the exact same line). */
   categoryLabel: LocalizedText;
+  /** Empty string when no dated award applies (e.g., honest Engineering editorial plate). */
   yearLabel: string;
   title: LocalizedText;
   institution: LocalizedText;
-  route: Exclude<RoutePath, '/' | '/philosophy' | '/engineering'>;
+  route: Exclude<RoutePath, '/' | '/philosophy'>;
   ctaLabel: LocalizedText;
-  /** Exact local public path to the authentic unmodified certificate scan. */
-  imageSrc: string;
+  /** Exact local public path to an authentic unmodified certificate scan, or undefined for editorial plates. */
+  imageSrc?: string;
   imageAlt: LocalizedText;
   /** Natural landscape aspect ratio (width / height) for exact uncropped framing. */
   aspectRatio: number;
+  /** Grounded editorial lines rendered exclusively inside non-certificate editorial plates. */
+  editorialLines?: LocalizedText;
+  /** Grounded verified study platforms referenced in existing site navigation (zero fabricated awards). */
+  editorialPlatforms?: string;
 }
 
 /**
- * Verified authentic certificates displayed in the Homepage Certificate Showcase.
- * Strictly excludes Philosophy and any unverified Engineering placeholder documents.
- * Copy avoids decorative separators (slashes, bullets, dashes, dots).
+ * Curated Homepage showcase spanning strictly three main categories:
+ * LEADERSHIP 2026, INNOVATION 2025, and ENGINEERING.
+ *
+ * - Excludes Philosophy (remains accessible via primary navigation at /philosophy).
+ * - Preserves all three authentic unmodified certificate scans.
+ * - Represents Engineering with an honest minimal architectural editorial panel (zero fabricated certificates).
+ * - Avoids all decorative separator characters (slashes, bullets, dots, dashes).
  */
 export const ACHIEVEMENT_ITEMS: AchievementItem[] = [
   {
     id: 'jcl-best-outlet-head',
+    plateKind: 'certificate',
     category: 'leadership',
     categoryLabel: { en: 'LEADERSHIP', id: 'KEPEMIMPINAN' },
     yearLabel: '2026',
     title: {
       en: 'Best Outlet Head KPI Achievement',
-      id: 'Penghargaan Kepala Outlet Terbaik',
+      id: 'Best Outlet Head KPI Achievement',
     },
     institution: {
       en: 'Jakarta Coin Laundry',
@@ -57,16 +71,17 @@ export const ACHIEVEMENT_ITEMS: AchievementItem[] = [
   },
   {
     id: 'ai-talent-hub-finalist',
+    plateKind: 'certificate',
     category: 'innovation',
     categoryLabel: { en: 'INNOVATION', id: 'INOVASI' },
     yearLabel: '2025',
     title: {
       en: 'Finalist AI Talent Hub 2025',
-      id: 'Finalis AI Talent Hub 2025',
+      id: 'Finalist AI Talent Hub 2025',
     },
     institution: {
-      en: 'Universitas Indonesia and PT Pertamina (Persero)',
-      id: 'Universitas Indonesia dan PT Pertamina (Persero)',
+      en: 'Universitas Indonesia and PT Pertamina',
+      id: 'Universitas Indonesia dan PT Pertamina',
     },
     route: '/innovation',
     ctaLabel: {
@@ -82,6 +97,7 @@ export const ACHIEVEMENT_ITEMS: AchievementItem[] = [
   },
   {
     id: 'telkom-ai-talent-hub',
+    plateKind: 'certificate',
     category: 'innovation',
     categoryLabel: { en: 'INNOVATION', id: 'INOVASI' },
     yearLabel: '2025',
@@ -106,30 +122,48 @@ export const ACHIEVEMENT_ITEMS: AchievementItem[] = [
     },
     aspectRatio: 1755 / 1240,
   },
+  {
+    id: 'engineering-systems-structure',
+    plateKind: 'editorial-engineering',
+    category: 'engineering',
+    categoryLabel: { en: 'ENGINEERING', id: 'ENGINEERING' },
+    yearLabel: '',
+    title: {
+      en: 'Systems and Structure',
+      id: 'Sistem dan Struktur',
+    },
+    institution: {
+      en: 'Technical thinking, systems perspective, and structured problem solving',
+      id: 'Pemikiran teknis, perspektif sistem, dan pemecahan masalah terstruktur',
+    },
+    route: '/engineering',
+    ctaLabel: {
+      en: 'Explore Engineering',
+      id: 'Jelajahi Engineering',
+    },
+    imageAlt: {
+      en: 'Minimal architectural Engineering editorial panel representing systems thinking, development process, and ongoing technical practice.',
+      id: 'Panel editorial Engineering bergaya arsitektural minimalis yang merepresentasikan pemikiran sistem, proses pengembangan, dan pembelajaran teknis.',
+    },
+    aspectRatio: 1414 / 1000,
+    editorialLines: {
+      en: 'Technical projects  Systems thinking  Development process',
+      id: 'Proyek teknis  Pemikiran sistem  Proses pengembangan',
+    },
+    editorialPlatforms: 'Hack The Box   TryHackMe',
+  },
 ];
-
-export interface ArchiveCategoryNavItem {
-  category: AchievementCategory;
-  label: string;
-  targetIndex: number;
-}
-
-/** Automatically derived from actual available certificate entries (zero empty/removed categories). */
-export const ARCHIVE_CATEGORY_NAV: ArchiveCategoryNavItem[] = (() => {
-  const seen = new Set<AchievementCategory>();
-  const items: ArchiveCategoryNavItem[] = [];
-  ACHIEVEMENT_ITEMS.forEach((item, index) => {
-    if (seen.has(item.category)) return;
-    seen.add(item.category);
-    items.push({
-      category: item.category,
-      label: item.category === 'leadership' ? 'Leadership' : 'Innovation',
-      targetIndex: index,
-    });
-  });
-  return items;
-})();
 
 export function getAchievementText(text: LocalizedText, language: LanguageCode): string {
   return text[language];
+}
+
+/**
+ * Formats category and optional year on ONE single line separated only by a single space.
+ * Example: "LEADERSHIP 2026", "INNOVATION 2025", "ENGINEERING".
+ */
+export function getAchievementMetaLine(item: AchievementItem, language: LanguageCode): string {
+  const label = getAchievementText(item.categoryLabel, language).trim();
+  const year = item.yearLabel.trim();
+  return year ? `${label} ${year}` : label;
 }

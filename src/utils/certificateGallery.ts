@@ -1,7 +1,7 @@
 export interface GalleryPanelPose {
-  /** Horizontal offset in pixels along the curved spatial wave trajectory. */
+  /** Horizontal offset in pixels along the calm cylindrical depth plane. */
   xPx: number;
-  /** Gentle deterministic wave crest vertical offset strictly during transit (0 when settled). */
+  /** Strictly 0 so panels glide horizontally without vertical wave bouncing. */
   yPx: number;
   /** Depth offset in pixels along Z-axis (negative recedes deeper into space). */
   zPx: number;
@@ -9,14 +9,21 @@ export interface GalleryPanelPose {
   scale: number;
   /** Perspective yaw around Y-axis in degrees (0 when centered). */
   rotateYDeg: number;
-  /** Subtle spatial wave bank around Z-axis strictly during transit (0 when settled). */
+  /** Strictly 0 so cards do not tilt/roll sideways like a rollercoaster wave. */
   rotateZDeg: number;
   /** Panel opacity in [0, 1]. */
   opacity: number;
-  /** Progressive depth/motion blur strictly off-center (0 when settled at center). */
+  /** Progressive depth/focus blur strictly off-center (0 when settled at center). */
   blurPx: number;
   /** Integer stacking order so the focused panel always remains clearly on top. */
   zIndex: number;
+  /**
+   * Optical wave & chromatic aberration intensity in [0, 1] inside the visual surface itself.
+   * Strictly 0 when settled at exact focal center so certificate text remains razor sharp.
+   */
+  distortionStrength: number;
+  /** Signed direction of travel relative to focal center in [-1, 1] for RGB channel dispersion. */
+  signedMotion: number;
 }
 
 export interface GalleryWaveConfig {
@@ -24,36 +31,32 @@ export interface GalleryWaveConfig {
   isMobile: boolean;
   /** Active panel rendered width in pixels (keeps exact uncropped document ratio). */
   panelWidthPx: number;
-  /** Angular spacing between adjacent panels along the curved 3D spatial wave (radians). */
+  /** Angular spacing between adjacent panels along the horizontal perspective stage (radians). */
   angleStepRad: number;
   /** Horizontal arc radius in pixels. */
   radiusX: number;
-  /** Depth Z arc radius in pixels pulling exiting/incoming panels deeper into space. */
+  /** Depth Z arc radius in pixels pulling peeking/exiting panels gracefully into depth. */
   radiusZ: number;
-  /** Multiplier converting arc angle into inward perspective yaw rotation. */
+  /** Multiplier converting arc angle into subtle inward perspective yaw rotation. */
   rotateYMultiplier: number;
-  /** Peak vertical wave crest amplitude in pixels strictly during transit. */
-  waveAmplitudePx: number;
-  /** Peak spatial banking roll angle in degrees strictly during transit. */
-  waveBankDeg: number;
   /** Scale factor for adjacent peeking panels (|offset| = 1). */
   neighborScale: number;
   /** Opacity for adjacent peeking panels (|offset| = 1). */
   neighborOpacity: number;
-  /** Progressive blur on adjacent peeking panels in pixels. */
+  /** Progressive focus blur on adjacent peeking panels in pixels. */
   neighborBlurPx: number;
 }
 
 export function getGalleryPanelWidthPx(viewportWidth: number, viewportHeight: number): number {
   const heightBound =
-    viewportHeight * (viewportWidth < 640 ? 0.45 : viewportWidth < 1024 ? 0.51 : 0.56) * 1.414;
+    viewportHeight * (viewportWidth < 640 ? 0.38 : viewportWidth < 1024 ? 0.44 : 0.48) * 1.414;
   if (viewportWidth < 640) {
-    return Math.min(viewportWidth * 0.8, 520, heightBound);
+    return Math.min(viewportWidth * 0.78, 480, heightBound);
   }
   if (viewportWidth < 1024) {
-    return Math.min(viewportWidth * 0.64, 680, heightBound);
+    return Math.min(viewportWidth * 0.64, 660, heightBound);
   }
-  return Math.min(viewportWidth * 0.54, 780, heightBound);
+  return Math.min(viewportWidth * 0.54, 760, heightBound);
 }
 
 export function getGalleryWaveConfig(viewportWidth: number, viewportHeight = 900): GalleryWaveConfig {
@@ -63,44 +66,38 @@ export function getGalleryWaveConfig(viewportWidth: number, viewportHeight = 900
     return {
       isMobile: true,
       panelWidthPx,
-      angleStepRad: 0.56,
-      radiusX: panelWidthPx * 1.72,
-      radiusZ: 360,
-      rotateYMultiplier: 0.88,
-      waveAmplitudePx: 22,
-      waveBankDeg: 1.8,
-      neighborScale: 0.78,
-      neighborOpacity: 0.34,
-      neighborBlurPx: 1.8,
+      angleStepRad: 0.52,
+      radiusX: panelWidthPx * 1.88,
+      radiusZ: 340,
+      rotateYMultiplier: 0.65,
+      neighborScale: 0.82,
+      neighborOpacity: 0.36,
+      neighborBlurPx: 1.6,
     };
   }
   if (viewportWidth < 1024) {
     return {
       isMobile: false,
       panelWidthPx,
-      angleStepRad: 0.58,
-      radiusX: panelWidthPx * 1.76,
-      radiusZ: 520,
-      rotateYMultiplier: 0.96,
-      waveAmplitudePx: 30,
-      waveBankDeg: 2.4,
-      neighborScale: 0.74,
-      neighborOpacity: 0.38,
-      neighborBlurPx: 2.2,
+      angleStepRad: 0.54,
+      radiusX: panelWidthPx * 1.9,
+      radiusZ: 480,
+      rotateYMultiplier: 0.72,
+      neighborScale: 0.78,
+      neighborOpacity: 0.4,
+      neighborBlurPx: 2.0,
     };
   }
   return {
     isMobile: false,
     panelWidthPx,
-    angleStepRad: 0.6,
-    radiusX: panelWidthPx * 1.8,
-    radiusZ: 660,
-    rotateYMultiplier: 1.04,
-    waveAmplitudePx: 36,
-    waveBankDeg: 2.9,
-    neighborScale: 0.7,
-    neighborOpacity: 0.4,
-    neighborBlurPx: 2.6,
+    angleStepRad: 0.55,
+    radiusX: panelWidthPx * 1.92,
+    radiusZ: 600,
+    rotateYMultiplier: 0.78,
+    neighborScale: 0.75,
+    neighborOpacity: 0.42,
+    neighborBlurPx: 2.2,
   };
 }
 
@@ -114,7 +111,7 @@ function normalizeZero(value: number): number {
 
 /**
  * Wraps any signed index difference into the shortest circular interval [-total / 2, total / 2]
- * so the 3D spatial wave glides seamlessly across the last-to-first boundary in either direction.
+ * so horizontal transitions glide seamlessly across the last-to-first boundary in either direction.
  */
 export function wrapCircularOffset(rawDiff: number, total: number): number {
   if (total <= 0) return 0;
@@ -127,7 +124,7 @@ export function wrapCircularOffset(rawDiff: number, total: number): number {
 
 /**
  * Computes the shortest signed delta from continuous `currentProgress` to integer `targetIndex`
- * on a circular spatial carousel of length `total`.
+ * on a circular horizontal showcase of length `total`.
  */
 export function computeShortestCircularDelta(
   currentProgress: number,
@@ -138,69 +135,100 @@ export function computeShortestCircularDelta(
 }
 
 /**
- * Pure deterministic Futuristic Spatial Wave pose.
- * Wave motion shapes the panel's 3D trajectory (translateX, translateY crest, translateZ depth,
- * rotateY yaw, gentle rotateZ bank, scale, and progressive blur) without ever distorting the certificate image.
+ * Builds the 4-curve SVG `objectBoundingBox` clip-path string for the liquid edge wave effect.
+ * At `distortionStrength === 0`, returns an exact crisp rectangle with zero curvature.
+ */
+export function buildOpticalWaveClipPath(
+  distortionStrength: number,
+  signedMotion: number,
+  phase = 0
+): string {
+  const amp = clamp(distortionStrength, 0, 1);
+  if (amp <= 0.002) {
+    return 'M 0 0 L 1 0 L 1 1 L 0 1 Z';
+  }
+
+  const dir = signedMotion === 0 ? 1 : Math.sign(signedMotion);
+  // Subtle optical wave peak (~1.8% of panel height) so corners bend gracefully without clipping text
+  const topEdgeDip = amp * 0.017;
+  const waveA = Math.sin(phase) * topEdgeDip * 0.55;
+  const edgeSkew = dir * amp * 0.012;
+
+  const yTL = clamp(Math.max(0, edgeSkew + topEdgeDip * 0.25), 0, 0.05);
+  const yTR = clamp(Math.max(0, -edgeSkew + topEdgeDip * 0.25), 0, 0.05);
+  const yTC1 = clamp(topEdgeDip * (0.85 + dir * 0.35) + waveA, 0, 0.06);
+  const yTC2 = clamp(topEdgeDip * (0.15 - dir * 0.15) - waveA * 0.5, 0, 0.06);
+
+  const yBL = clamp(1 - Math.max(0, -edgeSkew + topEdgeDip * 0.25), 0.95, 1);
+  const yBR = clamp(1 - Math.max(0, edgeSkew + topEdgeDip * 0.25), 0.95, 1);
+  const yBC1 = clamp(1 - topEdgeDip * (0.15 + dir * 0.15) + waveA * 0.5, 0.94, 1);
+  const yBC2 = clamp(1 - topEdgeDip * (0.85 - dir * 0.35) - waveA, 0.94, 1);
+
+  return `M 0 ${yTL.toFixed(4)} C 0.34 ${yTC1.toFixed(4)} 0.66 ${yTC2.toFixed(4)} 1 ${yTR.toFixed(4)} L 1 ${yBR.toFixed(4)} C 0.66 ${yBC1.toFixed(4)} 0.34 ${yBC2.toFixed(4)} 0 ${yBL.toFixed(4)} Z`;
+}
+
+/**
+ * Pure deterministic horizontal spatial pose with internal surface-parallax drivers.
+ * Panels move strictly horizontally (yPx === 0, rotateZDeg === 0) with smooth depth perspective,
+ * while `distortionStrength` and `signedMotion` drive the optical wave bend, specular sheen,
+ * and RGB edge chromatic aberration strictly inside the panel surface during movement.
  */
 export function computeGalleryPanelPose(
   panelIndex: number,
   progress: number,
   config: GalleryWaveConfig,
-  total = 3
+  total = 4
 ): GalleryPanelPose {
   const d = wrapCircularOffset(panelIndex - progress, total);
   const absD = Math.abs(d);
   const nearT = clamp(absD, 0, 1);
 
-  // Smooth non-linear curve along the cylindrical depth rail
+  // Smooth horizontal cylindrical perspective rail (no vertical bouncing wave path)
   const angle = d * config.angleStepRad;
   const xPx = Math.sin(angle) * config.radiusX;
   const zPx = (Math.cos(angle) - 1) * config.radiusZ;
   const rotateYDeg = ((-angle * 180) / Math.PI) * config.rotateYMultiplier;
 
-  // Deterministic alternating wave crest phase per panel (never random)
-  // Smoothly hits exact 0 when settled at d === 0 or |d| === 1
-  const wavePhaseSign = panelIndex % 2 === 0 ? 1 : -1;
-  const waveEnvelope = absD <= 1 ? Math.sin(nearT * Math.PI) : 0;
-  const directionSign = d === 0 ? 0 : Math.sign(d);
-
-  // Exiting and incoming panels ride opposite halves of a smooth S-wave trajectory
-  const yPx = directionSign * wavePhaseSign * waveEnvelope * -config.waveAmplitudePx;
-  const rotateZDeg = directionSign * wavePhaseSign * waveEnvelope * config.waveBankDeg;
-
   const farT = clamp((absD - 1) / Math.max(0.4, total * 0.5 - 1), 0, 1);
 
-  // Focus scale swells smoothly as panel enters center and recedes along curve when exiting
+  // Smooth depth scaling & focus falloff
   const scale =
     absD <= 1
-      ? 1 - (1 - config.neighborScale) * Math.pow(nearT, 0.86)
-      : config.neighborScale * (1 - 0.18 * farT);
+      ? 1 - (1 - config.neighborScale) * Math.pow(nearT, 0.88)
+      : config.neighborScale * (1 - 0.14 * farT);
 
   const smoothFade = 1 - farT * farT * (3 - 2 * farT);
   const opacity =
     absD <= 1
-      ? 1 - (1 - config.neighborOpacity) * Math.pow(nearT, 0.82)
+      ? 1 - (1 - config.neighborOpacity) * Math.pow(nearT, 0.86)
       : config.neighborOpacity * smoothFade;
 
-  // Crisp 0px blur inside focal settle window so every character on the certificate stays razor sharp
+  // Razor-sharp 0px blur inside focal settle window so every character on the certificate is legible
   const blurPx =
-    absD <= 0.1
+    absD <= 0.08
       ? 0
       : absD <= 1
-        ? Math.pow((absD - 0.1) / 0.9, 1.05) * config.neighborBlurPx
+        ? Math.pow((absD - 0.08) / 0.92, 1.05) * config.neighborBlurPx
         : config.neighborBlurPx + farT * 1.4;
 
-  const zIndex = Math.max(1, Math.round(100 - absD * 36));
+  // Optical wave & RGB edge dispersion intensity: peaks cleanly mid-transit (|d| ≈ 0.5),
+  // settles strictly to 0 when focused (d === 0) or parked at resting neighbor slot (|d| === 1).
+  const distortionStrength = absD <= 1 ? Math.pow(Math.sin(nearT * Math.PI), 0.85) : 0;
+  const signedMotion = d === 0 ? 0 : Math.sign(d) * distortionStrength;
+
+  const zIndex = Math.max(1, Math.round(100 - absD * 32));
 
   return {
     xPx: normalizeZero(xPx),
-    yPx: normalizeZero(yPx),
+    yPx: 0,
     zPx: normalizeZero(zPx),
     scale,
     rotateYDeg: normalizeZero(rotateYDeg),
-    rotateZDeg: normalizeZero(rotateZDeg),
+    rotateZDeg: 0,
     opacity: clamp(opacity, 0, 1),
     blurPx: normalizeZero(blurPx),
     zIndex,
+    distortionStrength: normalizeZero(distortionStrength),
+    signedMotion: normalizeZero(signedMotion),
   };
 }
