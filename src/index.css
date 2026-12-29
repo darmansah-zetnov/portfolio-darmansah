@@ -176,6 +176,7 @@
   letter-spacing: var(--site-nav-tracking);
   line-height: 1.08;
   font-size: clamp(2.25rem, 6vw, 4.5rem);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .site-nav-trigger:focus-visible,
@@ -187,42 +188,6 @@
 .site-nav-link:focus-visible {
   outline: 1.5px solid #aaa7af;
   outline-offset: 4px;
-}
-
-.site-nav-ripple {
-  position: absolute;
-  pointer-events: none;
-  border-radius: 9999px;
-  transform: translate(-50%, -50%) scale(0);
-  background: radial-gradient(
-    circle,
-    rgba(240, 238, 242, 0.08) 0%,
-    rgba(240, 238, 242, 0.03) 45%,
-    rgba(240, 238, 242, 0) 72%
-  );
-  animation: site-nav-ripple-expand 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  will-change: transform, opacity;
-}
-
-@keyframes site-nav-ripple-expand {
-  0% {
-    transform: translate(-50%, -50%) scale(0);
-    opacity: 1;
-  }
-  70% {
-    opacity: 0.7;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .site-nav-ripple {
-    animation: none;
-    display: none;
-  }
 }
 
 /* Choreographed one-time editorial scroll-reveal for /philosophy typography blocks */

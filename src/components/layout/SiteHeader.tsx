@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   CONTACT_EMAIL,
@@ -12,14 +12,6 @@ import { LanguageSelector } from '../philosophy/LanguageSelector';
 import { computeAutoHideVisibility } from '../../utils/navigation';
 import { PHILOSOPHY_HERO } from '../../data/philosophy';
 
-interface NavRipple {
-  id: number;
-  path: string;
-  x: number;
-  y: number;
-  size: number;
-}
-
 /**
  * Minimal frameless navigation:
  * - Clean Inter Light "Menu" text label at top-right (zero icons, zero container, zero border, zero divider).
@@ -32,8 +24,6 @@ export function SiteHeader() {
   const [isClosing, setIsClosing] = useState(false);
   const [visible, setVisible] = useState(true);
   const [isAtTop, setIsAtTop] = useState(true);
-  const [ripples, setRipples] = useState<NavRipple[]>([]);
-  const [pressedPath, setPressedPath] = useState<string | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const isPhilosophyRoute = location.pathname === '/philosophy';
@@ -46,8 +36,6 @@ export function SiteHeader() {
   const isAtTopRef = useRef(true);
   const menuOpenRef = useRef(false);
   const closeTimerRef = useRef<number | null>(null);
-  const rippleSeqRef = useRef(0);
-  const rippleTimersRef = useRef<number[]>([]);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   const openMenu = () => {
@@ -87,48 +75,6 @@ export function SiteHeader() {
     }, 710);
   };
 
-  const spawnRipple = (
-    element: HTMLAnchorElement,
-    targetPath: string,
-    clientX: number,
-    clientY: number
-  ) => {
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      return;
-    }
-    const rect = element.getBoundingClientRect();
-    const hasPointerCoords = clientX !== 0 || clientY !== 0;
-    const x = hasPointerCoords ? clientX - rect.left : rect.width * 0.5;
-    const y = hasPointerCoords ? clientY - rect.top : rect.height * 0.5;
-    const maxDistX = Math.max(x, rect.width - x);
-    const maxDistY = Math.max(y, rect.height - y);
-    const size = Math.ceil(Math.hypot(maxDistX, maxDistY) * 1.85);
-    const id = (rippleSeqRef.current += 1);
-
-    setRipples((prev) => [...prev, { id, path: targetPath, x, y, size }]);
-    const timer = window.setTimeout(() => {
-      setRipples((prev) => prev.filter((item) => item.id !== id));
-      rippleTimersRef.current = rippleTimersRef.current.filter((t) => t !== timer);
-    }, 560);
-    rippleTimersRef.current.push(timer);
-  };
-
-  const handleNavPointerDown = (
-    event: PointerEvent<HTMLAnchorElement>,
-    targetPath: string
-  ) => {
-    if (event.button !== 0 && event.pointerType === 'mouse') return;
-    setPressedPath(targetPath);
-    spawnRipple(event.currentTarget, targetPath, event.clientX, event.clientY);
-  };
-
-  const clearPressedState = () => {
-    setPressedPath(null);
-  };
-
   const handleNavItemClick = (event: MouseEvent<HTMLAnchorElement>, targetPath: string) => {
     if (
       event.metaKey ||
@@ -140,11 +86,6 @@ export function SiteHeader() {
       return;
     }
     event.preventDefault();
-    // Spawn centered ripple for keyboard activation (Enter) where pointerDown didn't fire
-    if (event.detail === 0) {
-      spawnRipple(event.currentTarget, targetPath, 0, 0);
-    }
-    setPressedPath(null);
     if (targetPath === location.pathname) {
       closeMenu();
       return;
@@ -157,10 +98,6 @@ export function SiteHeader() {
       if (closeTimerRef.current !== null) {
         window.clearTimeout(closeTimerRef.current);
       }
-      for (const timer of rippleTimersRef.current) {
-        window.clearTimeout(timer);
-      }
-      rippleTimersRef.current = [];
     };
   }, []);
 
@@ -263,7 +200,7 @@ export function SiteHeader() {
           <span
             aria-hidden={!labelVisible}
             data-label-visible={labelVisible ? 'true' : 'false'}
-            className={`philosophy-heading text-[17px] font-light leading-none tracking-[-0.01em] text-[#FFFFFF] transition-[transform,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[18px] ${
+            className={`philosophy-type inline-flex min-h-[44px] items-center text-[14px] font-light leading-none tracking-[-0.04em] text-[#F0EEF2] transition-[transform,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
               !isAtTop
                 ? '-translate-y-full opacity-0'
                 : menuOpen
@@ -372,8 +309,6 @@ export function SiteHeader() {
               {ROUTES.map((route, idx) => {
                 const openDelayMs = 40 + idx * 56;
                 const closeDelayMs = (ROUTES.length - 1 - idx) * 44;
-                const itemRipples = ripples.filter((item) => item.path === route.path);
-                const isPressed = pressedPath === route.path;
 
                 return (
                   <li
@@ -399,10 +334,6 @@ export function SiteHeader() {
                       to={route.path}
                       end={route.path === '/'}
                       tabIndex={menuOpen ? 0 : -1}
-                      onPointerDown={(event) => handleNavPointerDown(event, route.path)}
-                      onPointerUp={clearPressedState}
-                      onPointerCancel={clearPressedState}
-                      onPointerLeave={clearPressedState}
                       onClick={(event) => handleNavItemClick(event, route.path)}
                       className={({ isActive }) =>
                         `site-nav-link relative -ml-3 inline-flex min-h-[44px] max-w-full touch-manipulation items-center overflow-hidden rounded-[8px] py-0.5 pl-3 pr-5 text-left text-[#F0EEF2] transition-opacity duration-200 ease-out ${
@@ -410,25 +341,7 @@ export function SiteHeader() {
                         }`
                       }
                     >
-                      {itemRipples.map((ripple) => (
-                        <span
-                          key={ripple.id}
-                          aria-hidden="true"
-                          className="site-nav-ripple"
-                          style={{
-                            left: `${ripple.x}px`,
-                            top: `${ripple.y}px`,
-                            width: `${ripple.size}px`,
-                            height: `${ripple.size}px`,
-                          }}
-                        />
-                      ))}
-                      <span
-                        className="relative z-10 inline-block origin-left transition-transform duration-200 ease-out motion-reduce:!transform-none"
-                        style={{
-                          transform: isPressed ? 'scale(0.985)' : 'scale(1)',
-                        }}
-                      >
+                      <span className="relative z-10 inline-block">
                         {route.navLabel}
                       </span>
                     </NavLink>
@@ -465,14 +378,14 @@ export function SiteHeader() {
                           target="_blank"
                           rel="noopener noreferrer"
                           tabIndex={menuOpen ? 0 : -1}
-                          className="inline-flex touch-manipulation items-center font-light text-[14px] leading-[1.25] tracking-[-0.01em] text-[#AAA7AF] transition-[color] duration-200 hover:text-[#F0EEF2] md:text-[14.5px]"
+                          className="inline-flex touch-manipulation items-center font-light text-[14px] leading-[1.25] tracking-[-0.01em] text-[#F0EEF2] opacity-[0.82] transition-opacity duration-200 hover:opacity-100 md:text-[14.5px]"
                         >
                           {item.label}
                         </a>
                       ) : (
                         <span
                           aria-disabled="true"
-                          className="inline-flex select-none items-center font-light text-[14px] leading-[1.25] tracking-[-0.01em] text-[#8E8B94] md:text-[14.5px]"
+                          className="inline-flex select-none items-center font-light text-[14px] leading-[1.25] tracking-[-0.01em] text-[#F0EEF2] opacity-[0.82] md:text-[14.5px]"
                         >
                           {item.label}
                         </span>
@@ -488,14 +401,14 @@ export function SiteHeader() {
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
                   tabIndex={menuOpen ? 0 : -1}
-                  className="inline-flex min-h-[44px] touch-manipulation items-center font-light text-[14px] tracking-[0.01em] text-[#77747C] transition-[color] duration-200 hover:text-[#F0EEF2] sm:text-[15px]"
+                  className="inline-flex min-h-[44px] touch-manipulation items-center font-light text-[14px] tracking-[0.01em] text-[#F0EEF2] opacity-[0.82] transition-opacity duration-200 hover:opacity-100 sm:text-[15px]"
                 >
                   <span className="underline decoration-current decoration-[0.6px] underline-offset-[2.5px]">
                     {CONTACT_EMAIL}
                   </span>
                 </a>
               ) : (
-                <span className="inline-flex min-h-[44px] items-center font-light text-[14px] tracking-[0.01em] text-[#77747C] sm:text-[15px]">
+                <span className="inline-flex min-h-[44px] items-center font-light text-[14px] tracking-[0.01em] text-[#F0EEF2] opacity-[0.82] sm:text-[15px]">
                   {CONTACT_EMAIL}
                 </span>
               )}
