@@ -359,7 +359,7 @@ export function ArchivePreloader({
           <span
             className={`text-[10.5px] font-light uppercase leading-none tracking-[0.12em] sm:text-[11px] ${mutedInkClass}`}
           >
-            JN DARMANSAH
+            JAMALUDIN DARMANSAH
           </span>
           <span
             ref={statusTextRef}

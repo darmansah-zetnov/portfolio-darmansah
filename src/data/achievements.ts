@@ -50,12 +50,12 @@ export const ACHIEVEMENT_ITEMS: AchievementItem[] = [
     categoryLabel: { en: 'LEADERSHIP', id: 'KEPEMIMPINAN' },
     yearLabel: '2026',
     title: {
-      en: 'Best Outlet Head KPI Achievement',
-      id: 'Best Outlet Head KPI Achievement',
+      en: 'Best Store Manager KPI Achievement',
+      id: 'Pencapaian KPI Kepala Outlet Terbaik',
     },
     institution: {
-      en: 'Jakarta Coin Laundry',
-      id: 'Jakarta Coin Laundry',
+      en: 'PT Jakarta Coin Laundry',
+      id: 'PT Jakarta Coin Laundry',
     },
     route: '/leadership',
     ctaLabel: {
@@ -64,8 +64,8 @@ export const ACHIEVEMENT_ITEMS: AchievementItem[] = [
     },
     imageSrc: '/assets/certificates/jcl-best-outlet-head.webp',
     imageAlt: {
-      en: 'Certificate awarded to Jamaludin Darmansah by Jakarta Coin Laundry for Best Outlet Head KPI Achievement, June 2026.',
-      id: 'Sertifikat penghargaan untuk Jamaludin Darmansah dari Jakarta Coin Laundry atas pencapaian KPI Kepala Outlet terbaik periode Juni 2026.',
+      en: 'Certificate awarded to Jamaludin Darmansah by PT Jakarta Coin Laundry for Best Store Manager KPI Achievement, June 2026.',
+      id: 'Sertifikat penghargaan untuk Jamaludin Darmansah dari PT Jakarta Coin Laundry atas pencapaian KPI Kepala Outlet terbaik periode Juni 2026.',
     },
     aspectRatio: 1223 / 865,
   },
@@ -90,8 +90,8 @@ export const ACHIEVEMENT_ITEMS: AchievementItem[] = [
     },
     imageSrc: '/assets/certificates/ai-talent-hub-finalist.webp',
     imageAlt: {
-      en: 'Finalist certificate awarded to Jamaludin Darmansah for AI Talent Hub 2025 by Universitas Indonesia and PT Pertamina (Persero).',
-      id: 'Sertifikat finalis untuk Jamaludin Darmansah program AI Talent Hub 2025 oleh Universitas Indonesia bersama PT Pertamina (Persero).',
+      en: 'Finalist certificate awarded to Jamaludin Darmansah in the AI Talent Hub 2025 Final Project pitching competition by Universitas Indonesia and PT Pertamina (Persero).',
+      id: 'Sertifikat finalis untuk Jamaludin Darmansah pada sesi pitching Final Project AI Talent Hub 2025 oleh Universitas Indonesia bersama PT Pertamina (Persero).',
     },
     aspectRatio: 1755 / 1241,
   },
@@ -128,12 +128,12 @@ export const ACHIEVEMENT_ITEMS: AchievementItem[] = [
     categoryLabel: { en: 'ENGINEERING', id: 'ENGINEERING' },
     yearLabel: '',
     title: {
-      en: 'Systems and Structure',
-      id: 'Sistem dan Struktur',
+      en: 'Cybersecurity Foundations',
+      id: 'Fondasi Keamanan Siber',
     },
     institution: {
-      en: 'Technical thinking, systems perspective, and structured problem solving',
-      id: 'Pemikiran teknis, perspektif sistem, dan pemecahan masalah terstruktur',
+      en: 'Hands-on learning in Linux, networking, and system defense toward global certifications',
+      id: 'Pembelajaran aktif Linux, jaringan, dan pertahanan sistem menuju sertifikasi global',
     },
     route: '/engineering',
     ctaLabel: {

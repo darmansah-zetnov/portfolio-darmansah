@@ -716,12 +716,104 @@
   }
 }
 
+@keyframes caption-blur-glitch-dark {
+  0% {
+    opacity: 0;
+    filter: blur(5px);
+    text-shadow:
+      -1.8px 0 rgba(199, 162, 242, 0.42),
+      1.8px 0 rgba(125, 211, 252, 0.34);
+  }
+  28% {
+    opacity: 0.72;
+    filter: blur(2.4px);
+    text-shadow:
+      1.2px 0 rgba(199, 162, 242, 0.3),
+      -1.2px 0 rgba(125, 211, 252, 0.24);
+  }
+  56% {
+    opacity: 0.92;
+    filter: blur(0.9px);
+    text-shadow:
+      -0.6px 0 rgba(199, 162, 242, 0.16),
+      0.6px 0 rgba(125, 211, 252, 0.12);
+  }
+  80% {
+    opacity: 0.99;
+    filter: blur(0.25px);
+    text-shadow: 0 0 rgba(0, 0, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    text-shadow: none;
+  }
+}
+
+@keyframes caption-blur-glitch-light {
+  0% {
+    opacity: 0;
+    filter: blur(5px);
+    text-shadow:
+      -1.6px 0 rgba(82, 35, 181, 0.2),
+      1.6px 0 rgba(14, 116, 144, 0.16);
+  }
+  28% {
+    opacity: 0.74;
+    filter: blur(2.4px);
+    text-shadow:
+      1.1px 0 rgba(82, 35, 181, 0.14),
+      -1.1px 0 rgba(14, 116, 144, 0.11);
+  }
+  56% {
+    opacity: 0.93;
+    filter: blur(0.9px);
+    text-shadow:
+      -0.5px 0 rgba(82, 35, 181, 0.08),
+      0.5px 0 rgba(14, 116, 144, 0.07);
+  }
+  80% {
+    opacity: 0.99;
+    filter: blur(0.25px);
+    text-shadow: 0 0 rgba(0, 0, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    text-shadow: none;
+  }
+}
+
+.caption-blur-glitch-title-dark {
+  animation: caption-blur-glitch-dark 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, filter;
+}
+
+.caption-blur-glitch-desc-dark {
+  animation: caption-blur-glitch-dark 520ms cubic-bezier(0.22, 1, 0.36, 1) 55ms both;
+  will-change: opacity, filter;
+}
+
+.caption-blur-glitch-title-light {
+  animation: caption-blur-glitch-light 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, filter;
+}
+
+.caption-blur-glitch-desc-light {
+  animation: caption-blur-glitch-light 520ms cubic-bezier(0.22, 1, 0.36, 1) 55ms both;
+  will-change: opacity, filter;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
 
-  .semesta-planet-levitate {
+  .semesta-planet-levitate,
+  .caption-blur-glitch-title-dark,
+  .caption-blur-glitch-desc-dark,
+  .caption-blur-glitch-title-light,
+  .caption-blur-glitch-desc-light {
     animation: none;
   }
 

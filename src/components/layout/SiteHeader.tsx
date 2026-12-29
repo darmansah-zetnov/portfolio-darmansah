@@ -326,13 +326,13 @@ export function SiteHeader() {
               type="button"
               tabIndex={menuOpen ? 0 : -1}
               onClick={() => closeMenu('/')}
-              className={`philosophy-type col-start-1 row-start-1 inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[11.5px] font-light uppercase leading-none tracking-[0.08em] text-[#F0EEF2] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#AAA7AF] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[12px] ${
+              className={`philosophy-type col-start-1 row-start-1 inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-light uppercase leading-none tracking-[0.09em] text-[#F0EEF2] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#AAA7AF] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
                 menuOpen
                   ? 'pointer-events-auto translate-y-0 opacity-100'
                   : 'pointer-events-none translate-y-1 opacity-0'
               }`}
             >
-              JN DARMANSAH
+              JAMALUDIN DARMANSAH
             </button>
           </div>
         ) : (
@@ -347,7 +347,7 @@ export function SiteHeader() {
                 closeMenu('/');
               }
             }}
-            className={`philosophy-type inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[11.5px] font-light uppercase leading-none tracking-[0.08em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[12px] ${
+            className={`philosophy-type inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-light uppercase leading-none tracking-[0.09em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
               themeWave ? 'delay-[140ms]' : ''
             } ${
               useLightHeaderInk
@@ -359,7 +359,7 @@ export function SiteHeader() {
                 : 'pointer-events-none -translate-y-full opacity-0'
             }`}
           >
-            JN DARMANSAH
+            JAMALUDIN DARMANSAH
           </button>
         )}
 
@@ -375,7 +375,7 @@ export function SiteHeader() {
           aria-controls="site-navigation-overlay"
           aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           data-nav-visible={navVisible ? 'true' : 'false'}
-          className={`site-nav-trigger philosophy-type inline-grid min-h-[44px] min-w-[44px] cursor-pointer items-center justify-items-end bg-transparent pl-2 pr-0 py-0 text-[11.5px] font-light uppercase leading-none tracking-[0.08em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[12px] ${
+          className={`site-nav-trigger philosophy-type inline-grid min-h-[44px] min-w-[44px] cursor-pointer items-center justify-items-end bg-transparent pl-2 pr-0 py-0 text-[10.5px] font-light uppercase leading-none tracking-[0.09em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
             themeWave ? 'delay-[140ms]' : ''
           } ${
             useLightHeaderInk
@@ -450,7 +450,7 @@ export function SiteHeader() {
             className="philosophy-type flex min-h-[44px] w-full shrink-0 items-center justify-between"
             aria-hidden="true"
           >
-            <div className="h-11 w-28 shrink-0" />
+            <div className="h-11 w-40 shrink-0" />
             <div className="h-11 w-14 shrink-0" />
           </div>
 

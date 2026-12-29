@@ -104,8 +104,8 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
     indexMeta: '2026',
     item: ACHIEVEMENT_ITEMS.find((a) => a.id === 'jcl-best-outlet-head') ?? ACHIEVEMENT_ITEMS[0],
     description: {
-      en: 'Best Outlet Head KPI achievement at Jakarta Coin Laundry, June 2026.',
-      id: 'Pencapaian KPI Kepala Outlet terbaik di Jakarta Coin Laundry, Juni 2026.',
+      en: 'Awarded for achieving Best Store Manager KPI at PT Jakarta Coin Laundry, June 2026.',
+      id: 'Penghargaan pencapaian KPI Kepala Outlet terbaik di PT Jakarta Coin Laundry, Juni 2026.',
     },
   },
   {
@@ -115,8 +115,8 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
     indexMeta: '2025',
     item: ACHIEVEMENT_ITEMS.find((a) => a.id === 'ai-talent-hub-finalist') ?? ACHIEVEMENT_ITEMS[1],
     description: {
-      en: 'Finalist in the AI Talent Hub 2025 program by Universitas Indonesia and PT Pertamina.',
-      id: 'Finalis program AI Talent Hub 2025 oleh Universitas Indonesia dan PT Pertamina.',
+      en: 'Finalist in the AI Talent Hub 2025 Final Project pitching competition by Universitas Indonesia and PT Pertamina.',
+      id: 'Finalis kompetisi pitching Final Project AI Talent Hub 2025 oleh Universitas Indonesia dan PT Pertamina.',
     },
   },
   {
@@ -139,8 +139,8 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
       ACHIEVEMENT_ITEMS.find((a) => a.id === 'engineering-systems-structure') ??
       ACHIEVEMENT_ITEMS[3],
     description: {
-      en: 'Technical thinking, systems perspective, and structured problem solving.',
-      id: 'Pemikiran teknis, perspektif sistem, dan pemecahan masalah terstruktur.',
+      en: 'Hands-on learning in Linux, networking, and system defense through structured labs toward global certifications.',
+      id: 'Pembelajaran aktif Linux, jaringan, dan pertahanan sistem melalui lab terstruktur menuju sertifikasi global.',
     },
   },
 ];
@@ -980,7 +980,7 @@ export function CertificateGallery({
   const activeItem = activeEntry.item;
 
   const primaryText = isLight ? 'text-[#0D0F14]' : 'text-[#F4F1F8]';
-  const mutedText = isLight ? 'text-[#4A5260]' : 'text-[#A5A0AD]';
+  const mutedText = isLight ? 'text-[#2C3340]' : 'text-[#C8C3D2]';
   const inactiveIndexText = isLight ? 'text-[#6A717E]' : 'text-[#777380]';
   const hoverIndexText = isLight ? 'hover:text-[#0D0F14]' : 'hover:text-[#D9D4E2]';
 
@@ -989,39 +989,52 @@ export function CertificateGallery({
    * so transitioning between short and long entries (e.g. Telkom AI Talent Hub Program)
    * never resizes the layout or shifts the stationary certificate frame.
    */
-  const renderCaption = (titleClassName: string, descriptionClassName: string) => (
-    <div className="grid">
-      {SHOWCASE_ENTRIES.map((entry) => {
-        const isCurrent = entry.id === activeEntry.id;
-        if (isCurrent) {
+  const renderCaption = (titleClassName: string, descriptionClassName: string) => {
+    const titleAnimClass = reducedMotion
+      ? ''
+      : isLight
+        ? 'caption-blur-glitch-title-light'
+        : 'caption-blur-glitch-title-dark';
+    const descAnimClass = reducedMotion
+      ? ''
+      : isLight
+        ? 'caption-blur-glitch-desc-light'
+        : 'caption-blur-glitch-desc-dark';
+
+    return (
+      <div className="grid">
+        {SHOWCASE_ENTRIES.map((entry) => {
+          const isCurrent = entry.id === activeEntry.id;
+          if (isCurrent) {
+            return (
+              <div key={`${entry.id}-${language}`} className="col-start-1 row-start-1">
+                <h1 className={`${titleClassName} ${titleAnimClass}`}>
+                  {getAchievementText(entry.item.title, language)}
+                </h1>
+                <p className={`${descriptionClassName} ${descAnimClass}`}>
+                  {getAchievementText(entry.description, language)}
+                </p>
+              </div>
+            );
+          }
           return (
-            <div key={entry.id} className="col-start-1 row-start-1">
-              <h1 className={titleClassName}>
+            <div
+              key={entry.id}
+              aria-hidden="true"
+              className="pointer-events-none invisible col-start-1 row-start-1 select-none"
+            >
+              <div className={titleClassName}>
                 {getAchievementText(entry.item.title, language)}
-              </h1>
-              <p className={descriptionClassName}>
+              </div>
+              <div className={descriptionClassName}>
                 {getAchievementText(entry.description, language)}
-              </p>
+              </div>
             </div>
           );
-        }
-        return (
-          <div
-            key={entry.id}
-            aria-hidden="true"
-            className="pointer-events-none invisible col-start-1 row-start-1 select-none"
-          >
-            <div className={titleClassName}>
-              {getAchievementText(entry.item.title, language)}
-            </div>
-            <div className={descriptionClassName}>
-              {getAchievementText(entry.description, language)}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
+        })}
+      </div>
+    );
+  };
 
   const renderEditorialIndex = () => (
     <nav
@@ -1141,7 +1154,7 @@ export function CertificateGallery({
           isStageVisible ? 'opacity-100' : 'opacity-0'
         }`}
       >
-        <div className="flex w-full flex-1 flex-col justify-center pb-[clamp(1.25rem,4svh,3rem)]">
+        <div className="flex w-full flex-1 flex-col justify-center pb-[clamp(3.5rem,10svh,7rem)]">
           <div className="flex w-full flex-col items-center px-4 sm:px-7">
             <div
               ref={setFrameAnchorNode}
@@ -1168,11 +1181,11 @@ export function CertificateGallery({
             </div>
           </div>
 
-          <div className="mt-[clamp(1.5rem,3.5svh,2.5rem)] w-full shrink-0 px-4 sm:px-7">
+          <div className="mt-[clamp(1.15rem,2.6svh,1.85rem)] w-full shrink-0 px-4 sm:px-7">
             <div className="text-left">
               {renderCaption(
-                `philosophy-heading text-[15.5px] font-light leading-[1.24] tracking-[-0.025em] sm:text-[18px] ${primaryText}`,
-                `mt-1.5 max-w-[54ch] text-[12.5px] font-light leading-[1.52] tracking-[-0.005em] sm:text-[13.5px] ${mutedText}`
+                `philosophy-heading text-[16px] font-normal leading-[1.24] tracking-[-0.025em] sm:text-[18.5px] ${primaryText}`,
+                `mt-1.5 max-w-[54ch] text-[12.5px] font-normal leading-[1.5] tracking-[-0.005em] sm:text-[13.5px] ${mutedText}`
               )}
             </div>
           </div>
@@ -1195,7 +1208,7 @@ export function CertificateGallery({
       } ${isStageVisible ? 'opacity-100' : 'opacity-0'}`}
     >
       {/* Unified upper-center gallery group: certificate -> structured caption */}
-      <div className="flex w-full flex-1 flex-col justify-center pb-[clamp(1.25rem,4svh,3rem)]">
+      <div className="flex w-full flex-1 flex-col justify-center pb-[clamp(3.5rem,10svh,7rem)]">
         {/* Center Stage: stationary 4-corner bracket frame */}
         <div className="flex w-full flex-col items-center">
         <div
@@ -1287,11 +1300,11 @@ export function CertificateGallery({
         </div>
 
         {/* Structured caption flush with navbar left edge */}
-        <div className="relative z-20 mt-[clamp(1.5rem,3.5svh,2.5rem)] w-full shrink-0 px-4 sm:px-7">
+        <div className="relative z-20 mt-[clamp(1.15rem,2.6svh,1.85rem)] w-full shrink-0 px-4 sm:px-7">
           <div className="text-left">
             {renderCaption(
-              `philosophy-heading text-[15.5px] font-light leading-[1.24] tracking-[-0.025em] transition-colors duration-500 sm:text-[18px] ${primaryText}`,
-              `mt-1.5 max-w-[54ch] text-[12.5px] font-light leading-[1.52] tracking-[-0.005em] transition-colors duration-500 sm:text-[13.5px] ${mutedText}`
+              `philosophy-heading text-[16px] font-normal leading-[1.24] tracking-[-0.025em] transition-colors duration-500 sm:text-[18.5px] ${primaryText}`,
+              `mt-1.5 max-w-[54ch] text-[12.5px] font-normal leading-[1.5] tracking-[-0.005em] transition-colors duration-500 sm:text-[13.5px] ${mutedText}`
             )}
           </div>
         </div>
