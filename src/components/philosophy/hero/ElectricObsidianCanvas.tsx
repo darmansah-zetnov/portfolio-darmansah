@@ -27,6 +27,8 @@ export interface HeroChoreographyState {
   scrollTurn: number;
   /** Coordinated continuous view-axis depth roll in radians (0 at Stage 01 opening pose). */
   scrollRollZ?: number;
+  /** Continuous spatial portal progress (0 = normal choreography, 1 = exited past Möbius aperture into #000000). */
+  portalProgress?: number;
 }
 
 interface ElectricObsidianCanvasProps {
@@ -57,9 +59,20 @@ const DEFAULT_CAMERA_TARGET = new THREE.Vector3(0, 0, 0);
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 const _camDir = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
+const _apertureNormal = new THREE.Vector3();
+const _portalDir = new THREE.Vector3();
+const _portalRight = new THREE.Vector3();
+const _portalUp = new THREE.Vector3();
+const _lookTarget = new THREE.Vector3();
+const _finalTarget = new THREE.Vector3();
 const _qDragX = new THREE.Quaternion();
 const _qDragY = new THREE.Quaternion();
 const _qRollZ = new THREE.Quaternion();
+
+function smootherstep01(t: number): number {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * x * (x * (x * 6 - 15) + 10);
+}
 
 function setCameraDirection(azRad: number, elRad: number, out: THREE.Vector3): THREE.Vector3 {
   const cosEl = Math.cos(elRad);
@@ -259,6 +272,7 @@ export function ElectricObsidianCanvas({
     let smElDelta = choreoRef.current.camElDeltaDeg;
     let smScrollTurn = choreoRef.current.scrollTurn;
     let smScrollRollZ = choreoRef.current.scrollRollZ ?? 0;
+    let smPortal = choreoRef.current.portalProgress ?? 0;
     let currentRotX = 0;
     let currentRotY = 0;
     let idleMix = 1;
@@ -336,8 +350,29 @@ export function ElectricObsidianCanvas({
       smElDelta = THREE.MathUtils.damp(smElDelta, target.camElDeltaDeg, dampLambda, dt);
       smScrollTurn = THREE.MathUtils.damp(smScrollTurn, target.scrollTurn, dampLambda, dt);
       smScrollRollZ = THREE.MathUtils.damp(smScrollRollZ, target.scrollRollZ ?? 0, dampLambda, dt);
+      smPortal = THREE.MathUtils.damp(
+        smPortal,
+        target.portalProgress ?? 0,
+        prefersReducedMotion ? 16 : isSoftwareGl ? 10 : 7.5,
+        dt
+      );
+      if (smPortal < 0.0005 && (target.portalProgress ?? 0) === 0) {
+        smPortal = 0;
+      }
+
+      const isMobileNarrow = camera.aspect < 0.72;
+      const portalAlignT = prefersReducedMotion
+        ? 0
+        : smootherstep01((smPortal - 0.08) / 0.44);
+      const portalDollyT = prefersReducedMotion
+        ? 0
+        : smootherstep01((smPortal - 0.14) / 0.68);
+      const portalFadeT = prefersReducedMotion
+        ? smootherstep01((smPortal - 0.2) / 0.65)
+        : smootherstep01((smPortal - 0.76) / 0.22);
 
       // ±90° drag inertia with smooth spring settle back to the active stage orientation
+      // (auto-settles to 0 as portal alignment engages so aperture path stays safely clear)
       const drag = orbDragRef.current;
       if (!drag.dragging) {
         drag.rotX += drag.velX * dt;
@@ -349,18 +384,20 @@ export function ElectricObsidianCanvas({
         drag.rotX = Math.max(-MAX_DRAG_ANGLE, Math.min(MAX_DRAG_ANGLE, drag.rotX));
         drag.rotY = Math.max(-MAX_DRAG_ANGLE, Math.min(MAX_DRAG_ANGLE, drag.rotY));
 
-        drag.rotX = THREE.MathUtils.damp(drag.rotX, 0, 1.35, dt);
-        drag.rotY = THREE.MathUtils.damp(drag.rotY, 0, 1.35, dt);
+        const settleRate = 1.35 + portalAlignT * 4.5;
+        drag.rotX = THREE.MathUtils.damp(drag.rotX, 0, settleRate, dt);
+        drag.rotY = THREE.MathUtils.damp(drag.rotY, 0, settleRate, dt);
       }
 
-      const targetRotX = Math.max(-MAX_DRAG_ANGLE, Math.min(MAX_DRAG_ANGLE, drag.rotX));
-      const targetRotY = Math.max(-MAX_DRAG_ANGLE, Math.min(MAX_DRAG_ANGLE, drag.rotY));
+      const dragScale = 1 - portalAlignT * 0.96;
+      const targetRotX = Math.max(-MAX_DRAG_ANGLE, Math.min(MAX_DRAG_ANGLE, drag.rotX * dragScale));
+      const targetRotY = Math.max(-MAX_DRAG_ANGLE, Math.min(MAX_DRAG_ANGLE, drag.rotY * dragScale));
       const rotDamp = isSoftwareGl ? 9.0 : 6.2;
       currentRotX = THREE.MathUtils.damp(currentRotX, targetRotX, rotDamp, dt);
       currentRotY = THREE.MathUtils.damp(currentRotY, targetRotY, rotDamp, dt);
 
-      // Smoothly pause idle motion while the visitor is actively dragging the sculpture
-      const targetIdleMix = prefersReducedMotion || drag.dragging ? 0 : 1;
+      // Smoothly pause idle motion while dragging or entering the Möbius aperture
+      const targetIdleMix = prefersReducedMotion || drag.dragging ? 0 : 1 - portalAlignT * 0.92;
       idleMix = THREE.MathUtils.damp(idleMix, targetIdleMix, 3.2, dt);
 
       const camAzRad = DEFAULT_CAMERA_AZIMUTH_RAD + THREE.MathUtils.degToRad(smAzDelta);
@@ -386,24 +423,26 @@ export function ElectricObsidianCanvas({
       // Translate container continuously across the viewport between docking stations
       const containerEl = orbContainerRef.current;
       const hidden = isOrbHiddenRef.current;
+      const outOpacity = Math.max(0, 1 - portalFadeT);
       if (containerEl) {
         containerEl.style.transform = `translate3d(${smOffsetXVw.toFixed(2)}vw, ${smOffsetYVh.toFixed(2)}%, 0)`;
-        containerEl.style.opacity = '1';
-        containerEl.style.visibility = hidden ? 'hidden' : 'visible';
+        containerEl.style.opacity = outOpacity.toFixed(3);
+        containerEl.style.visibility = hidden || outOpacity <= 0.002 ? 'hidden' : 'visible';
       }
 
       const handleEl = orbHandleRef.current;
       if (handleEl) {
         handleEl.style.transform = `scale(${smScale.toFixed(3)})`;
-        handleEl.style.pointerEvents = hidden ? 'none' : 'auto';
+        handleEl.style.pointerEvents = hidden || smPortal > 0.1 ? 'none' : 'auto';
       }
 
-      // Smooth brightness dip while passing behind permanent text bands
-      rimLeft.intensity = baseRimLeft * smBrightness;
-      rimRight.intensity = baseRimRight * smBrightness;
-      violetGrazing.intensity = baseVioletGrazing * smBrightness;
-      coolEdgeLight.intensity = baseCoolEdge * smBrightness;
-      rig.material.envMapIntensity = baseEnvIntensity * smBrightness;
+      // Smooth brightness dip while passing behind text and dark OLED spatial exit
+      const effBrightness = smBrightness * outOpacity;
+      rimLeft.intensity = baseRimLeft * effBrightness;
+      rimRight.intensity = baseRimRight * effBrightness;
+      violetGrazing.intensity = baseVioletGrazing * effBrightness;
+      coolEdgeLight.intensity = baseCoolEdge * effBrightness;
+      rig.material.envMapIntensity = baseEnvIntensity * effBrightness;
 
       // Subtle continuous reflection & light evolution (scrollTurn + restrained idle shimmer)
       const turnSin = Math.sin(smScrollTurn * Math.PI);
@@ -412,8 +451,52 @@ export function ElectricObsidianCanvas({
       rimRight.position.set(4.2 - turnSin * 0.4 - idleSweep, -1.2 - idleSweep * 0.3, -2.4);
       violetGrazing.position.set(2.8 - turnSin * 1.1 + idleSweep * 0.6, 0.8, 4.2);
 
-      camera.position.copy(_camDir).multiplyScalar(baseCamDist);
-      camera.lookAt(DEFAULT_CAMERA_TARGET);
+      if (smPortal <= 0.001 || prefersReducedMotion) {
+        camera.position.copy(_camDir).multiplyScalar(baseCamDist);
+        camera.lookAt(DEFAULT_CAMERA_TARGET);
+      } else {
+        // Compute exact world-space normal of the Möbius loop's open central hole
+        rig.group.updateMatrixWorld(true);
+        _apertureNormal
+          .set(0, 0, 1)
+          .applyQuaternion(rig.ribbonMesh.quaternion)
+          .applyQuaternion(rig.group.quaternion)
+          .normalize();
+        if (_apertureNormal.dot(_camDir) < 0) {
+          _apertureNormal.negate();
+        }
+
+        // Smoothly align viewing vector onto the true aperture normal
+        _portalDir.copy(_camDir).lerp(_apertureNormal, portalAlignT).normalize();
+
+        // Authored organic S-curve approach (right -> left -> dead-center safely before the throat)
+        const sNorm = Math.min(portalDollyT / 0.82, 1);
+        const swayEnv = Math.sin(sNorm * Math.PI);
+        const swayDecay = 1 - smootherstep01((portalDollyT - 0.42) / 0.3);
+        const swayAmpX = (isMobileNarrow ? 0.22 : 0.38) * swayDecay;
+        const swayAmpY = (isMobileNarrow ? 0.08 : 0.14) * swayDecay;
+        const swayX = Math.sin(sNorm * Math.PI * 2) * swayAmpX * swayEnv;
+        const swayY = swayEnv * swayAmpY;
+
+        _portalRight.crossVectors(WORLD_UP, _portalDir).normalize();
+        _portalUp.crossVectors(_portalDir, _portalRight).normalize();
+
+        // True perspective fly-through: baseCamDist -> 0 (center of hole) -> -2.25 past aperture
+        const passT = Math.pow(portalDollyT, 1.32);
+        const camDist = THREE.MathUtils.lerp(baseCamDist, -2.25, passT);
+
+        camera.position
+          .copy(_portalDir)
+          .multiplyScalar(camDist)
+          .addScaledVector(_portalRight, swayX)
+          .addScaledVector(_portalUp, swayY);
+
+        // Look straight ahead through the opening so crossing camDist = 0 has zero flip/singularity
+        _lookTarget.copy(_portalDir).multiplyScalar(-4.0);
+        const lookBlend = smootherstep01((smPortal - 0.22) / 0.3);
+        _finalTarget.lerpVectors(DEFAULT_CAMERA_TARGET, _lookTarget, lookBlend);
+        camera.lookAt(_finalTarget);
+      }
 
       renderer.render(scene, camera);
       scheduleNext();

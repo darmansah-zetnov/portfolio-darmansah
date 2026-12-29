@@ -25,7 +25,133 @@ export function PhilosophyContents({
   const [expandedChapterId, setExpandedChapterId] = useState<string | null>(null);
   const [instantCollapse, setInstantCollapse] = useState(false);
   const sectionRef = useRef<HTMLElement | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
+  const taglineRef = useRef<HTMLParagraphElement | null>(null);
+  const chapterItemRefs = useRef<Array<HTMLLIElement | null>>([]);
   const pendingJumpIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || typeof window === 'undefined') return;
+
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let rafId = 0;
+
+    const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+    const smootherstep = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+
+    const applyEmergence = () => {
+      const header = headerRef.current;
+      const tagline = taglineRef.current;
+      const items = chapterItemRefs.current;
+
+      if (mq.matches) {
+        if (header) {
+          header.style.opacity = '1';
+          header.style.filter = 'none';
+          header.style.transform = 'none';
+          header.style.willChange = 'auto';
+        }
+        if (tagline) {
+          tagline.style.opacity = '1';
+          tagline.style.filter = 'none';
+          tagline.style.transform = 'none';
+          tagline.style.willChange = 'auto';
+        }
+        for (const li of items) {
+          if (!li) continue;
+          li.style.opacity = '1';
+          li.style.transform = 'none';
+          li.style.willChange = 'auto';
+        }
+        return;
+      }
+
+      const vh = Math.max(window.innerHeight, 480);
+      const vw = Math.max(window.innerWidth, 320);
+      const isCompact = vw < 768 || vh < 560;
+      const rect = section.getBoundingClientRect();
+      // 0 when #contents enters bottom of viewport, 1 once comfortably settled at top
+      const p = clamp01((vh * 0.96 - rect.top) / (vh * 0.88));
+
+      if (header) {
+        const hT = smootherstep(clamp01(p / 0.62));
+        const maxTilt = isCompact ? 3.2 : 5.5;
+        const opacity = 0.18 + 0.82 * hT;
+        const scale = 0.94 + 0.06 * hT;
+        const blur = (1 - hT) * 4.0;
+        const rotX = (1 - hT) * maxTilt;
+        const shiftY = (1 - hT) * (isCompact ? 16 : 24);
+        if (hT >= 0.998) {
+          header.style.opacity = '1';
+          header.style.filter = 'none';
+          header.style.transform = 'none';
+          header.style.willChange = 'auto';
+        } else {
+          header.style.opacity = opacity.toFixed(3);
+          header.style.filter = blur > 0.08 ? `blur(${blur.toFixed(2)}px)` : 'none';
+          header.style.transform = `perspective(960px) translate3d(0, ${shiftY.toFixed(2)}px, 0) scale(${scale.toFixed(4)}) rotateX(${rotX.toFixed(2)}deg)`;
+          header.style.willChange = 'transform, opacity, filter';
+        }
+      }
+
+      if (tagline) {
+        const tT = smootherstep(clamp01((p - 0.12) / 0.56));
+        if (tT >= 0.998) {
+          tagline.style.opacity = '1';
+          tagline.style.filter = 'none';
+          tagline.style.transform = 'none';
+          tagline.style.willChange = 'auto';
+        } else {
+          const blur = (1 - tT) * 2.4;
+          const shiftY = (1 - tT) * 12;
+          tagline.style.opacity = (0.12 + 0.88 * tT).toFixed(3);
+          tagline.style.filter = blur > 0.08 ? `blur(${blur.toFixed(2)}px)` : 'none';
+          tagline.style.transform = `translate3d(0, ${shiftY.toFixed(2)}px, 0)`;
+          tagline.style.willChange = 'transform, opacity, filter';
+        }
+      }
+
+      // Chapter list stays strictly flat (zero perspective tilt), cascading cleanly in order
+      for (let i = 0; i < items.length; i += 1) {
+        const li = items[i];
+        if (!li) continue;
+        const start = 0.28 + i * 0.085;
+        const cT = smootherstep(clamp01((p - start) / 0.34));
+        if (cT >= 0.998) {
+          li.style.opacity = '1';
+          li.style.transform = 'none';
+          li.style.willChange = 'auto';
+        } else {
+          const shiftY = (1 - cT) * 14;
+          li.style.opacity = cT.toFixed(3);
+          li.style.transform = `translate3d(0, ${shiftY.toFixed(2)}px, 0)`;
+          li.style.willChange = 'transform, opacity';
+        }
+      }
+    };
+
+    const schedule = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        applyEmergence();
+      });
+    };
+
+    applyEmergence();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    window.addEventListener('orientationchange', schedule, { passive: true });
+    mq.addEventListener?.('change', schedule);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('orientationchange', schedule);
+      mq.removeEventListener?.('change', schedule);
+    };
+  }, [language]);
 
   useEffect(() => {
     onExpandedChange?.(expandedChapterId !== null);
@@ -97,16 +223,15 @@ export function PhilosophyContents({
       className="relative z-30 mt-0 flex min-h-[100svh] scroll-mt-0 flex-col overflow-x-clip bg-[#000000] pt-16 sm:pt-24 lg:pt-28"
     >
       <div className="philosophy-container mx-auto flex max-w-7xl flex-1 flex-col pb-24 sm:pb-28 lg:pb-36">
-        {/* Heading Area: preserved copy grouped as a unified editorial header */}
+        {/* Heading Area: preserved copy emerging gently from depth with slight perspective tilt returning flat */}
         <header
-          data-editorial-reveal=""
-          style={{ '--reveal-delay': '0ms' } as React.CSSProperties}
-          className="philosophy-type pr-12 sm:pr-14"
+          ref={headerRef}
+          className="philosophy-type origin-top-left pr-12 sm:pr-14"
         >
           <h2 id="contents-heading" className="philo-subheading-1">
             Contents
           </h2>
-          <p className="philo-tagline-1 mt-3.5 max-w-[44ch] sm:mt-4">
+          <p ref={taglineRef} className="philo-tagline-1 mt-3.5 max-w-[44ch] sm:mt-4">
             Five thematic chapters encompassing ten principles.
           </p>
         </header>
@@ -132,9 +257,10 @@ export function PhilosophyContents({
               return (
                 <li
                   key={chapter.id}
+                  ref={(el) => {
+                    chapterItemRefs.current[chapterIdx] = el;
+                  }}
                   data-chapter-active={isActive ? 'true' : undefined}
-                  data-editorial-reveal=""
-                  style={{ '--reveal-delay': `${80 + chapterIdx * 75}ms` } as React.CSSProperties}
                 >
                   <button
                     id={triggerId}

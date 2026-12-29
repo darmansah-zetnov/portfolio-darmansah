@@ -38,18 +38,18 @@ const STAGE2_EDGE_WIDTH_PCT = 16;
 const STAGE2_LINE_LIFT_PX = 10;
 const STAGE2_LINE_STEP_RATIO = 0.78; // next line softly begins as current line reaches ~78%
 
-// Stages 03 & 04: smooth scroll-synchronized word-by-word blur-to-focus wave
-const STAGE3_WORD_BLUR_MAX_PX = 5.5;
-const STAGE3_WORD_BLUR_MOBILE_PX = 4.2;
-const STAGE3_WORD_BASE_OPACITY = 0.28;
+// Stages 03 & 04: smooth scroll-synchronized word-by-word blur-to-focus wave (unified tokens)
+const STAGE3_WORD_BLUR_MAX_PX = 4.5;
+const STAGE3_WORD_BLUR_MOBILE_PX = 4.0;
+const STAGE3_WORD_BASE_OPACITY = 0.44;
 const STAGE3_WORD_OVERLAP = 5.5; // ~5–6 adjacent words blend continuously across the focus front
 
 // Scroll-driven paragraph focus-zoom & vertical settle (Stages 02–04)
 const TEXT_ENTER_SCALE = 0.97;
 const TEXT_ENTER_LIFT_PX = 12;
-const TEXT_EXIT_DRIFT_PX = -14;
-const TEXT_EXIT_BLUR_PX = 4.2;
-const TEXT_EXIT_BLUR_MOBILE_PX = 3.0;
+const TEXT_EXIT_DRIFT_PX = -12;
+const TEXT_EXIT_BLUR_PX = 2.8;
+const TEXT_EXIT_BLUR_MOBILE_PX = 2.2;
 
 const MAX_ORB_ROT = Math.PI / 2; // ±90 degrees on both X and Y axes
 const HALF_FOV_TAN = Math.tan((18 * Math.PI) / 180);
@@ -339,6 +339,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
   const stage4BandRef = useRef<HTMLDivElement | null>(null);
   const stage4TextRef = useRef<HTMLParagraphElement | null>(null);
   const stage4WordRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const portalTrackRef = useRef<HTMLDivElement | null>(null);
 
   const orbContainerRef = useRef<HTMLDivElement | null>(null);
   const orbHandleRef = useRef<HTMLDivElement | null>(null);
@@ -348,8 +349,6 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
   const lowPerfRef = useRef(false);
   const usingFallbackRef = useRef(false);
   const lastStageIdxRef = useRef(0);
-  const s2WordSmoothRef = useRef(0);
-  const s2LastTimeRef = useRef(0);
 
   // Single shared continuous choreography target read by ElectricObsidianCanvas every frame
   const choreoRef = useRef<HeroChoreographyState>({
@@ -361,6 +360,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
     camElDeltaDeg: 0,
     scrollTurn: 0,
     scrollRollZ: 0,
+    portalProgress: 0,
   });
 
   const orbDragRef = useRef<OrbDragState>({
@@ -428,12 +428,14 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
     const exitBlurMax = isLightMotion ? TEXT_EXIT_BLUR_MOBILE_PX : TEXT_EXIT_BLUR_PX;
     const rollAmp = isLightMotion ? 0.72 : 1.0;
 
-    // Normalized top/bottom edges (0 = top of viewport, 1 = bottom of viewport)
+    // Normalized top/bottom edges of actual untransformed paragraph text (immune to padding & scale)
     const s2T = s2Rect.top / vh;
-    const s3T = s3Rect.top / vh;
-    const s4T = s4Rect.top / vh;
-    const s3B = p3.getBoundingClientRect().bottom / vh;
-    const s4B = p4.getBoundingClientRect().bottom / vh;
+    const s3TextTop = s3Rect.top + p3.offsetTop;
+    const s3TextBottom = s3TextTop + p3.offsetHeight;
+    const s4TextTop = s4Rect.top + p4.offsetTop;
+    const s3T = s3TextTop / vh;
+    const s4T = s4TextTop / vh;
+    const s3B = s3TextBottom / vh;
 
     // ── Pinned headline exit choreography (deterministic, reversible, independent lines) ──
     const pinTrackEl = heroPinTrackRef.current;
@@ -512,8 +514,6 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
 
     if (s2PinRect.top > 0 || s2Pin < 0.04) {
       // Strictly invisible before the 3D object finishes docking and reveal activates
-      s2WordSmoothRef.current = 0;
-      s2LastTimeRef.current = performance.now();
       applyStage2LineWipe(
         stage2LineWrapRefs.current,
         stage2LineSharpRefs.current,
@@ -522,7 +522,6 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
         reduced
       );
     } else if (reduced) {
-      s2WordSmoothRef.current = 1;
       applyStage2LineWipe(
         stage2LineWrapRefs.current,
         stage2LineSharpRefs.current,
@@ -531,60 +530,61 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
         true
       );
     } else {
-      // Smooth continuous scroll-linked L->R progression (s2Pin: 0.04 -> 0.74)
+      // Direct deterministic scroll-linked L->R progression (zero timer lag when scroll stops)
       const targetProg = clamp01((s2Pin - 0.04) / 0.7);
-      const now = performance.now();
-      const dt = s2LastTimeRef.current > 0 ? Math.min((now - s2LastTimeRef.current) / 1000, 0.05) : 0.016;
-      s2LastTimeRef.current = now;
-      const diff = targetProg - s2WordSmoothRef.current;
-      if (Math.abs(diff) < 0.0006) {
-        s2WordSmoothRef.current = targetProg;
-      } else {
-        s2WordSmoothRef.current += diff * (1 - Math.exp(-14 * dt));
-      }
       applyStage2LineWipe(
         stage2LineWrapRefs.current,
         stage2LineSharpRefs.current,
         stage2LineEdgeRefs.current,
-        s2WordSmoothRef.current,
+        targetProg,
         false
       );
     }
 
-    // Stage 02 focus-zoom entry (0.97 -> 1.0, +12px -> 0) and gentle scroll-driven exit handoff
-    const s2EnterProg = s2PinRect.top > 0 ? 0 : clamp01((s2Pin - 0.02) / 0.44);
-    const s2ExitProg = s2PinRect.top > 0 ? 0 : clamp01((s2Pin - 0.84) / 0.16);
+    // Stage 02: gentle entry zoom locked to the same reveal coordinate; stays 100% sharp (exitProg = 0)
+    const s2EnterProg = s2PinRect.top > 0 ? 0 : clamp01((s2Pin - 0.04) / 0.42);
     applyParagraphMotion(
       stage2BlockRef.current,
       s2EnterProg,
-      s2ExitProg,
+      0,
       reduced,
       exitBlurMax,
-      0.16
+      1
     );
 
-    // Stage 03: scroll-synchronized word-by-word blur-to-focus wave + focus-zoom entry & exit
-    const s3RevealProg = clamp01((0.86 - s3T) / 0.62);
+    // ── ONE sequential focus handoff chain: Stage 02 -> Stage 03 -> Stage 04 ──
+    // Stage 03 begins only once Stage 02 finishes revealing, and completes across a consistent 0.48vh reading span.
+    const focusSpanPx = 0.48 * vh;
+    const s3DistToStart = 0.88 * vh - s3TextTop;
+    const s3RevealProg = s2RevealingDone ? clamp01(s3DistToStart / focusSpanPx) : 0;
+    const gapAfterS3 = s3DistToStart - focusSpanPx;
+
+    // Stage 04 waits until Stage 03 is 100% sharp, then progresses continuously on the identical reading span.
+    const s4DistToStart = 0.88 * vh - s4TextTop;
+    const s4RevealProg =
+      s3RevealProg < 1 ? 0 : clamp01(Math.min(s4DistToStart, gapAfterS3) / focusSpanPx);
+
+    // Stage 03 stays 100% sharp throughout the entire reading area; subtle exit begins only once 94%+ left top edge.
+    const s3ExitProg = clamp01((0.06 - s3B) / 0.18);
     applyStage3WordReveal(stage3WordRefs.current, s3RevealProg, reduced, wordBlurMax);
     applyParagraphMotion(
       p3,
-      clamp01((0.94 - s3T) / 0.42),
-      clamp01((0.26 - s3B) / 0.28),
+      clamp01(s3RevealProg / 0.65),
+      s3ExitProg,
       reduced,
       exitBlurMax,
-      0.18
+      0.55
     );
 
-    // Stage 04: replicate exact Stage 03 blur-to-focus wave + focus-zoom entry & Contents handoff exit
-    const s4RevealProg = clamp01((0.86 - s4T) / 0.62);
+    // Stage 04 remains 100% sharp until #contents solidly covers it (zero premature blur).
     applyStage3WordReveal(stage4WordRefs.current, s4RevealProg, reduced, wordBlurMax);
     applyParagraphMotion(
       p4,
-      clamp01((0.94 - s4T) / 0.42),
-      clamp01((0.26 - s4B) / 0.28),
+      clamp01(s4RevealProg / 0.65),
+      0,
       reduced,
       exitBlurMax,
-      0.18
+      1
     );
 
     // ── Prominent persistent sculpture framing ──
@@ -605,10 +605,13 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
     const postS2Span = Math.max(s4DoneY - s3StartY, vh * 1.4);
     const postS2Prog = clamp01(-s3StartY / postS2Span);
 
-    // Occlusion guard early-read so final sculpture exit yields gracefully to #contents
+    // Occlusion guard & spatial portal progress (runs strictly between Stage 04 exit and contentsTop === 1.0vh)
     const contentsEl = document.getElementById('contents');
     const contentsTop = contentsEl ? contentsEl.getBoundingClientRect().top : heroRect.bottom;
-    const contentsExitT = smootherstep(0.95, 0.06, contentsTop / vh);
+    const portalEl = portalTrackRef.current;
+    const portalRect = portalEl ? portalEl.getBoundingClientRect() : null;
+    const portalSpan = portalRect ? Math.max(portalRect.height - vh, vh * 0.85) : vh;
+    const portalProg = portalRect ? clamp01(-portalRect.top / portalSpan) : 0;
 
     // Smooth readability dimming based on live vertical overlap with Stage 03 / Stage 04 text
     const dimForRect = (rect: DOMRect, centerY: number) => {
@@ -691,25 +694,39 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
       scrollRollZ = lerp(0.045, 0.105, t) * rollAmp;
       activeIdx = s2RevealingDone ? 1 : 0;
     } else {
-      // ONE uninterrupted continuous downward depth journey across Stage 03 -> Stage 04 -> Contents handoff
-      centerFrac = lerp(s2ExitCenterFrac, finalEndCenterFrac, postS2Prog);
-      offsetXVw = driftX * Math.sin(postS2Prog * Math.PI);
-      // Smooth depth arc: settles cleanly through reading zone, subtle emphasis swell on exit handoff
+      // ONE uninterrupted continuous downward depth journey across Stage 03 -> Stage 04 -> Enter the Möbius portal
+      const baseCenterFrac = lerp(s2ExitCenterFrac, finalEndCenterFrac, postS2Prog);
+      const baseOffsetXVw = driftX * Math.sin(postS2Prog * Math.PI);
       const settleT = smootherstep(0, 0.45, postS2Prog);
-      const journeyScale = lerp(dockScale * 1.06, dockScale, settleT);
-      const exitScaleMul = reduced ? 1 : lerp(1, 1.07, contentsExitT);
-      scale = reduced ? dockScale : journeyScale * exitScaleMul;
+      const journeyScale = reduced ? dockScale : lerp(dockScale * 1.06, dockScale, settleT);
+
+      // During portalProg (0 -> 1): smoothly center the Möbius, raise scale to wide aperture clearance,
+      // restore full metallic brightness before the camera flies through its empty center.
+      const centerPortalT = smootherstep(0, 0.34, portalProg);
+      const portalTargetScale = isNarrow ? 0.94 : 1.02;
+      const portalApproachScale = reduced
+        ? dockScale
+        : lerp(journeyScale, portalTargetScale, smootherstep(0.06, 0.46, portalProg));
+
+      centerFrac = lerp(baseCenterFrac, 0.5, centerPortalT);
+      offsetXVw = lerp(baseOffsetXVw, 0, centerPortalT);
+      scale = portalProg > 0 ? portalApproachScale : journeyScale;
+
       const activeCenterY = centerFrac * vh;
       const textOverlap = Math.max(
         dimForRect(s3Rect, activeCenterY),
         dimForRect(s4Rect, activeCenterY)
       );
       const baseBrightness = lerp(1, isNarrow ? 0.38 : 0.48, textOverlap);
-      brightness = baseBrightness * lerp(1, 0.62, contentsExitT);
+      brightness = lerp(baseBrightness, 1, smootherstep(0, 0.28, portalProg));
       camAzDeltaDeg = lerp(-18, -36, postS2Prog);
       camElDeltaDeg = lerp(7.5, 10.5, postS2Prog);
-      scrollTurn = lerp(0.42, 1.02, postS2Prog);
-      scrollRollZ = lerp(0.105, -0.09, postS2Prog) * rollAmp;
+      scrollTurn = lerp(0.42, 1.02, postS2Prog) * lerp(1, 0.72, centerPortalT);
+      const portalRoll = reduced
+        ? 0
+        : lerp(-0.09, 0.08, smootherstep(0.1, 0.55, portalProg)) *
+          (1 - smootherstep(0.55, 0.85, portalProg));
+      scrollRollZ = (portalProg > 0 ? portalRoll : lerp(0.105, -0.09, postS2Prog)) * rollAmp;
       activeIdx = s4T < 0.72 ? 3 : 2;
     }
 
@@ -728,9 +745,10 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
     choreo.camElDeltaDeg = camElDeltaDeg;
     choreo.scrollTurn = scrollTurn;
     choreo.scrollRollZ = reduced ? 0 : scrollRollZ;
+    choreo.portalProgress = portalProg;
 
-    // Hide sculpture once solid #000000 Contents covers the viewport top
-    const orbHidden = contentsTop <= 0 || heroRect.bottom <= -40;
+    // Hide sculpture once dark spatial exit finishes or solid #000000 Contents covers viewport
+    const orbHidden = contentsTop <= 0 || portalProg >= 0.995 || heroRect.bottom <= -40;
     isOrbHiddenRef.current = orbHidden;
     isVisibleRef.current = !orbHidden && heroRect.top < vh;
 
@@ -1134,6 +1152,14 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
           ))}
         </p>
       </div>
+
+      {/* 5. ENTER THE MÖBIUS — Native scroll spatial runway carrying the camera through the central aperture into #contents */}
+      <div
+        ref={portalTrackRef}
+        data-portal-track="true"
+        aria-hidden="true"
+        className="pointer-events-none relative h-[235svh] w-full sm:h-[265svh]"
+      />
     </section>
   );
 }
