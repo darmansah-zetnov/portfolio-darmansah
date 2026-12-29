@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { ThemeMode } from '../../context/ThemeContext';
 import {
   CENTER_GLITCH_SLITS,
@@ -7,50 +7,69 @@ import {
 } from '../../utils/barcodeProgress';
 
 export interface BarcodeProgressDomRefs {
-  /** Root progressbar element (for updating aria-valuenow). */
+  /** Root positioned progressbar element (glides vertically with translate3d and full-row glitch). */
   rootEl: HTMLElement | null;
   /** Single full-row clipped strip layer revealed strictly left-to-right (0% -> 100%). */
   clipLayerEl: HTMLElement | null;
-  /** Sparse subtle glitch shutter bridges confined exclusively to center barcode slits. */
+  /** Solid left end matching exact rendered width of the active/interpolated left category label. */
+  leftCapEl: HTMLElement | null;
+  /** Solid right end matching exact rendered width of the active/interpolated right year label. */
+  rightCapEl: HTMLElement | null;
+  /** Crisp monochrome base slab group (brief micro opacity modulation during burst peaks). */
+  baseSlabsEl: SVGGElement | null;
+  /** Monochrome counter-displaced echo layer shown briefly on peak glitch spikes. */
+  echoGroupEl: SVGGElement | null;
+  /** Three horizontally clipped barcode slice groups (top, mid, bottom) shifted independently. */
+  glitchBandEls: (SVGGElement | null)[];
+  /** Traveling vertical scan-distortion bar following progress left -> right. */
+  scanSliceEl: SVGRectElement | null;
+  /** Sparse crisp digital shutter bridges confined exclusively to center barcode slits. */
   slitBridgeEls: (SVGRectElement | null)[];
 }
 
 export const BARCODE_VIEWBOX_WIDTH = 1000;
 const VIEWBOX_HEIGHT = 20;
 
+const GLITCH_SLICE_BANDS = [
+  { y: 0, height: 7 },
+  { y: 7, height: 6 },
+  { y: 13, height: 7 },
+] as const;
+
 interface BarcodeProgressBarProps {
   theme: ThemeMode;
-  /** Exact left category label text so the left solid end matches typography width automatically. */
-  leftLabel: string;
-  /** Exact right year/meta text so the right solid end matches typography width automatically. */
-  rightLabel: string;
   ariaLabel: string;
-  /** Used when prefers-reduced-motion is enabled (shows calm static final full-row strip). */
+  /** Used when prefers-reduced-motion is enabled (shows calm static final full-row bar). */
   staticSolid?: boolean;
   onRegisterDom?: (refs: BarcodeProgressDomRefs | null) => void;
 }
 
 /**
- * Unified Typographic Barcode Progress Strip.
- * Spans 100% of the active category row directly behind the label & year typography:
- *   [ SOLID LEFT (exact label width) | STRUCTURED BARCODE CENTER | SOLID RIGHT (exact meta width) ]
- * - Clipped strictly left -> right from 0% (`inset(0 100% 0 0)`) to 100% (`inset(0 0% 0 0)`).
- * - Paired with `mix-blend-difference` typography above it so text automatically turns dark
- *   whenever the bright solid strip sweeps behind it (and stays crisp light over dark background).
- * - Zero grey track, zero border, zero separate progress bar.
+ * Single Persistent Full-Width Editorial Glitch Loading Bar.
+ * One unified continuous strip spanning 100% of the active category row:
+ *   [ LEFT SOLID END | MIDDLE FRAGMENTED GLITCH BARCODE | RIGHT SOLID END ]
+ * - Clipped as ONE continuous surface strictly left -> right from 0% (`inset(0 100% 0 0)`)
+ *   to 100% (`inset(0 0% 0 0)`), with zero unloaded track or preview ahead of progress.
+ * - Paired with permanently mounted base typography (`z-10`) and a per-row contrast text
+ *   overlay (`z-20`) clipped to the exact same intersection rect (zero mix-blend-difference).
  */
 export function BarcodeProgressBar({
   theme,
-  leftLabel,
-  rightLabel,
   ariaLabel,
   staticSolid = false,
   onRegisterDom,
 }: BarcodeProgressBarProps) {
   const isLight = theme === 'light';
+  const uid = useId().replace(/:/g, '');
   const refsContainer = useRef<BarcodeProgressDomRefs>({
     rootEl: null,
     clipLayerEl: null,
+    leftCapEl: null,
+    rightCapEl: null,
+    baseSlabsEl: null,
+    echoGroupEl: null,
+    glitchBandEls: [null, null, null],
+    scanSliceEl: null,
     slitBridgeEls: [],
   });
 
@@ -62,6 +81,7 @@ export function BarcodeProgressBar({
 
   const stripColor = isLight ? '#0D0F14' : '#F4F1F8';
   const solidBgClass = isLight ? 'bg-[#0D0F14]' : 'bg-[#F4F1F8]';
+  const scanAccentColor = isLight ? '#F2F4F7' : '#000000';
   const initialClipPath = staticSolid
     ? 'inset(0 0.000% 0 0)'
     : computeProgressClipPath(0);
@@ -70,39 +90,65 @@ export function BarcodeProgressBar({
     <span
       ref={(el) => {
         refsContainer.current.rootEl = el;
+        if (el && !el.style.transform) {
+          el.style.transform = 'translate3d(0, 0px, 0)';
+        }
       }}
       role="progressbar"
       aria-label={ariaLabel}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={staticSolid ? 100 : 0}
-      className="pointer-events-none absolute inset-0 z-0 block overflow-hidden bg-transparent"
+      className="pointer-events-none absolute left-0 right-0 top-0 z-0 block h-[19px] overflow-hidden bg-transparent will-change-transform sm:h-[21px]"
     >
+      {/* ONE continuous full-row surface clipped strictly left -> right (0% -> 100%) */}
       <span
         ref={(el) => {
           refsContainer.current.clipLayerEl = el;
+          if (el && !el.style.clipPath) {
+            el.style.clipPath = initialClipPath;
+          }
         }}
         className="flex h-full w-full items-stretch bg-transparent will-change-[clip-path]"
-        style={{ clipPath: initialClipPath }}
       >
-        {/* Solid left end matching exact rendered width of left category typography */}
+        {/* Solid left end matching exact width of left category typography */}
         <span
+          ref={(el) => {
+            refsContainer.current.leftCapEl = el;
+          }}
           aria-hidden="true"
-          className={`flex h-full shrink-0 items-center px-1.5 sm:px-2 ${solidBgClass}`}
-        >
-          <span className="invisible select-none whitespace-nowrap text-[11px] font-normal uppercase leading-none tracking-[0.06em] sm:text-[12px]">
-            {leftLabel}
-          </span>
-        </span>
+          className={`h-full shrink-0 ${solidBgClass}`}
+        />
 
-        {/* Center structured barcode dominating the span between left and right typography */}
-        <span aria-hidden="true" className="block h-full min-w-0 flex-1 bg-transparent">
+        {/* Center fragmented barcode with coordinated glitch layers */}
+        <span aria-hidden="true" className="relative block h-full min-w-0 flex-1 overflow-hidden bg-transparent">
           <svg
             viewBox={`0 0 ${BARCODE_VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
             preserveAspectRatio="none"
             className="block h-full w-full bg-transparent"
           >
-            <g fill={stripColor}>
+            {!staticSolid && (
+              <defs>
+                {GLITCH_SLICE_BANDS.map((band, bandIdx) => (
+                  <clipPath key={`clip-${bandIdx}`} id={`barcode-band-${uid}-${bandIdx}`}>
+                    <rect
+                      x={0}
+                      y={band.y}
+                      width={BARCODE_VIEWBOX_WIDTH}
+                      height={band.height}
+                    />
+                  </clipPath>
+                ))}
+              </defs>
+            )}
+
+            {/* Base crisp editorial barcode slabs */}
+            <g
+              ref={(el) => {
+                refsContainer.current.baseSlabsEl = el;
+              }}
+              fill={stripColor}
+            >
               {EDITORIAL_BAR_SLABS.map((slab, i) => (
                 <rect
                   key={`b-${i}`}
@@ -115,38 +161,98 @@ export function BarcodeProgressBar({
             </g>
 
             {!staticSolid && (
-              <g fill={stripColor}>
-                {CENTER_GLITCH_SLITS.map((slit, i) => {
-                  if (!slit.hasPulse) return null;
-                  return (
+              <>
+                {/* Monochrome counter-displaced ghost echo for peak digital interference frames */}
+                <g
+                  ref={(el) => {
+                    refsContainer.current.echoGroupEl = el;
+                  }}
+                  fill={stripColor}
+                  opacity={0}
+                >
+                  {EDITORIAL_BAR_SLABS.map((slab, i) => (
                     <rect
-                      key={`p-${i}`}
-                      ref={(el) => {
-                        refsContainer.current.slitBridgeEls[i] = el;
-                      }}
-                      x={slit.x * BARCODE_VIEWBOX_WIDTH - 0.3}
+                      key={`e-${i}`}
+                      x={slab.x * BARCODE_VIEWBOX_WIDTH}
                       y={0}
-                      width={slit.width * BARCODE_VIEWBOX_WIDTH + 0.6}
+                      width={slab.width * BARCODE_VIEWBOX_WIDTH}
                       height={VIEWBOX_HEIGHT}
-                      opacity={0}
-                      style={{ transformBox: 'fill-box', transformOrigin: 'center center' }}
                     />
-                  );
-                })}
-              </g>
+                  ))}
+                </g>
+
+                {/* Three independently clipped horizontal slices with stepped left/right displacement */}
+                {GLITCH_SLICE_BANDS.map((_, bandIdx) => (
+                  <g
+                    key={`band-clip-${bandIdx}`}
+                    clipPath={`url(#barcode-band-${uid}-${bandIdx})`}
+                  >
+                    <g
+                      ref={(el) => {
+                        refsContainer.current.glitchBandEls[bandIdx] = el;
+                      }}
+                      fill={stripColor}
+                      opacity={0}
+                    >
+                      {EDITORIAL_BAR_SLABS.map((slab, i) => (
+                        <rect
+                          key={`s-${bandIdx}-${i}`}
+                          x={slab.x * BARCODE_VIEWBOX_WIDTH}
+                          y={0}
+                          width={slab.width * BARCODE_VIEWBOX_WIDTH}
+                          height={VIEWBOX_HEIGHT}
+                        />
+                      ))}
+                    </g>
+                  </g>
+                ))}
+
+                {/* Traveling vertical monochrome scan-distortion slice following progress left -> right */}
+                <rect
+                  ref={(el) => {
+                    refsContainer.current.scanSliceEl = el;
+                  }}
+                  x={0}
+                  y={0}
+                  width={BARCODE_VIEWBOX_WIDTH * 0.048}
+                  height={VIEWBOX_HEIGHT}
+                  fill={scanAccentColor}
+                  opacity={0}
+                />
+
+                {/* Crisp shutter bridges on sparse center barcode slits */}
+                <g fill={stripColor}>
+                  {CENTER_GLITCH_SLITS.map((slit, i) => {
+                    if (!slit.hasPulse) return null;
+                    return (
+                      <rect
+                        key={`p-${i}`}
+                        ref={(el) => {
+                          refsContainer.current.slitBridgeEls[i] = el;
+                        }}
+                        x={slit.x * BARCODE_VIEWBOX_WIDTH - 0.3}
+                        y={0}
+                        width={slit.width * BARCODE_VIEWBOX_WIDTH + 0.6}
+                        height={VIEWBOX_HEIGHT}
+                        opacity={0}
+                        style={{ transformBox: 'fill-box', transformOrigin: 'center center' }}
+                      />
+                    );
+                  })}
+                </g>
+              </>
             )}
           </svg>
         </span>
 
-        {/* Solid right end matching exact rendered width of right year/meta typography */}
+        {/* Solid right end matching exact width of right year/meta typography */}
         <span
+          ref={(el) => {
+            refsContainer.current.rightCapEl = el;
+          }}
           aria-hidden="true"
-          className={`flex h-full shrink-0 items-center px-1.5 sm:px-2 ${solidBgClass}`}
-        >
-          <span className="invisible select-none whitespace-nowrap text-[11px] font-normal uppercase leading-none tracking-[0.06em] sm:text-[12px]">
-            {rightLabel}
-          </span>
-        </span>
+          className={`h-full shrink-0 ${solidBgClass}`}
+        />
       </span>
     </span>
   );

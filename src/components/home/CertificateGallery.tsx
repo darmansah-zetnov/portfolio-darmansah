@@ -5,6 +5,7 @@ import {
   useState,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  type RefObject,
 } from 'react';
 import { Link } from 'react-router-dom';
 import gsap from 'gsap';
@@ -22,20 +23,37 @@ import {
 import {
   CENTER_GLITCH_SLITS,
   clampProgress01,
+  computeBarcodeEchoOffset,
+  computeBarcodeGlitchBands,
+  computeBarcodeScanDistortion,
   computeCenterSlitBridgeOpacity,
   computeCenterSlitShutterScale,
+  computeFullRowGlitch,
+  computeGlitchBurstEnergy,
   computeProgressClipPath,
+  computeRightClipInsetPercent,
 } from '../../utils/barcodeProgress';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
 import { CertificatePlate, StationaryCornerFrame } from './CertificatePlate';
 import {
+  BARCODE_VIEWBOX_WIDTH,
   BarcodeProgressBar,
   type BarcodeProgressDomRefs,
 } from './BarcodeProgressBar';
 
+interface IndexCategory {
+  id: string;
+  indexLabel: string;
+  indexMeta: string;
+  route: Exclude<AchievementItem['route'], never>;
+  ctaLabel: LocalizedText;
+  firstSlideIndex: number;
+}
+
 interface ShowcaseEntry {
   id: string;
+  categoryIndex: number;
   indexLabel: string;
   indexMeta: string;
   item: AchievementItem;
@@ -43,13 +61,45 @@ interface ShowcaseEntry {
 }
 
 /**
- * Curated 3-category Editorial Index cycling strictly:
- * LEADERSHIP (2026) -> INNOVATION (2025) -> ENGINEERING (EXPERIENCE) -> repeat.
- * Maps to authentic verified assets in ACHIEVEMENT_ITEMS without fabricating certificates or years.
+ * Strictly three bottom Editorial Index rows:
+ * LEADERSHIP (2026) -> 1× 6s bar
+ * INNOVATION (2025) -> 2× 6s bars (Finalist AI Talent Hub 2025 + Telkom AI Talent Hub Program)
+ * ENGINEERING (EXPERIENCE) -> 1× 6s bar
+ */
+const INDEX_CATEGORIES: IndexCategory[] = [
+  {
+    id: 'leadership',
+    indexLabel: 'LEADERSHIP',
+    indexMeta: '2026',
+    route: '/leadership',
+    ctaLabel: { en: 'Explore Leadership', id: 'Jelajahi Leadership' },
+    firstSlideIndex: 0,
+  },
+  {
+    id: 'innovation',
+    indexLabel: 'INNOVATION',
+    indexMeta: '2025',
+    route: '/innovation',
+    ctaLabel: { en: 'Explore Innovation', id: 'Jelajahi Innovation' },
+    firstSlideIndex: 1,
+  },
+  {
+    id: 'engineering',
+    indexLabel: 'ENGINEERING',
+    indexMeta: 'EXPERIENCE',
+    route: '/engineering',
+    ctaLabel: { en: 'Explore Engineering', id: 'Jelajahi Engineering' },
+    firstSlideIndex: 3,
+  },
+];
+
+/**
+ * Curated 4-slide showcase grouped into the 3 Editorial Index rows above.
  */
 const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
   {
     id: 'leadership',
+    categoryIndex: 0,
     indexLabel: 'LEADERSHIP',
     indexMeta: '2026',
     item: ACHIEVEMENT_ITEMS.find((a) => a.id === 'jcl-best-outlet-head') ?? ACHIEVEMENT_ITEMS[0],
@@ -59,7 +109,8 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
     },
   },
   {
-    id: 'innovation',
+    id: 'innovation-finalist',
+    categoryIndex: 1,
     indexLabel: 'INNOVATION',
     indexMeta: '2025',
     item: ACHIEVEMENT_ITEMS.find((a) => a.id === 'ai-talent-hub-finalist') ?? ACHIEVEMENT_ITEMS[1],
@@ -69,7 +120,19 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
     },
   },
   {
+    id: 'innovation-telkom',
+    categoryIndex: 1,
+    indexLabel: 'INNOVATION',
+    indexMeta: '2025',
+    item: ACHIEVEMENT_ITEMS.find((a) => a.id === 'telkom-ai-talent-hub') ?? ACHIEVEMENT_ITEMS[2],
+    description: {
+      en: 'Certificate of Completion for the AI Talent Hub Program by Telkom Corporate University myDigiLearn, 08 September 2025.',
+      id: 'Sertifikat penyelesaian AI Talent Hub Program oleh Telkom Corporate University myDigiLearn, 08 September 2025.',
+    },
+  },
+  {
     id: 'engineering',
+    categoryIndex: 2,
     indexLabel: 'ENGINEERING',
     indexMeta: 'EXPERIENCE',
     item:
@@ -83,6 +146,12 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
 ];
 
 const TOTAL_SLIDES = SHOWCASE_ENTRIES.length;
+const TOTAL_CATEGORIES = INDEX_CATEGORIES.length;
+
+function getCategoryRowIndex(slideIndex: number): number {
+  const normalized = ((Math.round(slideIndex) % TOTAL_SLIDES) + TOTAL_SLIDES) % TOTAL_SLIDES;
+  return SHOWCASE_ENTRIES[normalized]?.categoryIndex ?? 0;
+}
 /** Exact 6-second auto-rotation dwell per active category. */
 const DWELL_DURATION_MS = 6000;
 /** Smooth flat horizontal carousel transitions. */
@@ -102,9 +171,26 @@ function modIndex(value: number, total: number): number {
 
 interface CertificateGalleryProps {
   ready?: boolean;
+  stageRevealed?: boolean;
+  frameOverlayActive?: boolean;
+  certIntroPhase?: 'hidden' | 'entering' | 'done';
+  onCertEntranceComplete?: () => void;
+  externalFrameAnchorRef?: RefObject<HTMLDivElement | null>;
 }
 
-export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
+export function CertificateGallery({
+  ready = true,
+  stageRevealed,
+  frameOverlayActive = false,
+  certIntroPhase = 'done',
+  onCertEntranceComplete,
+  externalFrameAnchorRef,
+}: CertificateGalleryProps) {
+  const isStageVisible = stageRevealed ?? ready;
+  const certIntroPhaseRef = useRef(certIntroPhase);
+  certIntroPhaseRef.current = certIntroPhase;
+  const onCertEntranceCompleteRef = useRef(onCertEntranceComplete);
+  onCertEntranceCompleteRef.current = onCertEntranceComplete;
   const { language } = useLanguage();
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -113,17 +199,40 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const panelRefs = useRef<(HTMLDivElement | null)[]>([]);
   const frameAnchorRef = useRef<HTMLDivElement | null>(null);
+  const setFrameAnchorNode = useCallback(
+    (el: HTMLDivElement | null) => {
+      frameAnchorRef.current = el;
+      if (externalFrameAnchorRef) {
+        externalFrameAnchorRef.current = el;
+      }
+    },
+    [externalFrameAnchorRef]
+  );
   const barcodeDomRef = useRef<BarcodeProgressDomRefs | null>(null);
+  const indexListRef = useRef<HTMLUListElement | null>(null);
+  const rowRefs = useRef<(HTMLLIElement | null)[]>([]);
+  const leftLabelRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const rightLabelRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const contrastOverlayRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
   // Single unified progress & auto-rotation state (zero duplicate timers)
   const progressRef = useRef(0);
   const activeIndexRef = useRef(0);
   const transitionTweenRef = useRef<gsap.core.Tween | null>(null);
+  const indicatorTweenRef = useRef<gsap.core.Tween | null>(null);
+  const indicatorTargetIndexRef = useRef(0);
+  const isIndicatorGlidingRef = useRef(false);
+  const indicatorStateRef = useRef({
+    initialized: false,
+    yPx: 0,
+    heightPx: 21,
+    leftWidthPx: 0,
+    rightWidthPx: 0,
+    progress: 0,
+  });
   const isTransitioningRef = useRef(false);
   const dwellElapsedRef = useRef(0);
   const isTabVisibleRef = useRef(true);
-  const isKeyboardFocusedRef = useRef(false);
-  const isHoveringActiveRef = useRef(false);
 
   // Pointer drag / touch swipe state
   const pointerDownRef = useRef(false);
@@ -161,28 +270,304 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
   }, []);
 
   /**
-   * Drives the reused 12% / 76% / 12% segmented loading indicator strictly left -> right.
-   * Glitch pulse runs exclusively inside the center segmented zone while progress traverses it.
+   * Measures exact layout position & solid end cap widths for a category row directly
+   * from the permanently mounted left/right typography elements (including horizontal padding).
    */
-  const renderIndicatorDom = useCallback((progressRatio: number) => {
+  const measureRowMetrics = useCallback((index: number) => {
+    const rowEl = rowRefs.current[index];
+    const leftEl = leftLabelRefs.current[index];
+    const rightEl = rightLabelRefs.current[index];
+    if (!rowEl || !leftEl || !rightEl) return null;
+    return {
+      topPx: rowEl.offsetTop,
+      heightPx: rowEl.offsetHeight,
+      leftWidthPx: leftEl.offsetWidth,
+      rightWidthPx: rightEl.offsetWidth,
+    };
+  }, []);
+
+  /**
+   * Paints the single persistent full-width editorial glitch loading bar (clipped strictly
+   * left -> right across left solid cap + center barcode + right solid cap) and keeps the
+   * per-row inverted contrast text overlay clipped to the exact pixel intersection.
+   */
+  const paintIndicatorState = useCallback((allowGlitch: boolean) => {
     const dom = barcodeDomRef.current;
-    if (!dom) return;
-    const clamped = clampProgress01(progressRatio);
-    if (dom.clipLayerEl) {
-      dom.clipLayerEl.style.clipPath = computeProgressClipPath(clamped);
+    const state = indicatorStateRef.current;
+    const clamped = clampProgress01(state.progress);
+    const rightInsetPct = computeRightClipInsetPercent(clamped);
+    const clipPathValue = computeProgressClipPath(clamped);
+    const rowGlitch = allowGlitch ? computeFullRowGlitch(clamped) : null;
+    const rowShiftX = rowGlitch?.active ? rowGlitch.xShiftPx : 0;
+    const rowSkewDeg = rowGlitch?.active ? rowGlitch.skewDeg : 0;
+    const rowTransform =
+      rowGlitch?.active
+        ? `translate3d(${rowShiftX.toFixed(2)}px, ${state.yPx.toFixed(2)}px, 0) skewX(${rowSkewDeg.toFixed(2)}deg)`
+        : `translate3d(0, ${state.yPx.toFixed(2)}px, 0)`;
+    const overlayTransform =
+      rowGlitch?.active
+        ? `translate3d(${rowShiftX.toFixed(2)}px, 0px, 0) skewX(${rowSkewDeg.toFixed(2)}deg)`
+        : 'translate3d(0, 0px, 0)';
+    const overlayTextShadow =
+      rowGlitch?.active && rowGlitch.chromaticOpacity > 0.01
+        ? `${rowGlitch.chromaticOffsetPx.toFixed(2)}px 0 0 rgba(125,211,252,${rowGlitch.chromaticOpacity.toFixed(3)}), ${(-rowGlitch.chromaticOffsetPx).toFixed(2)}px 0 0 rgba(240,171,252,${(rowGlitch.chromaticOpacity * 0.88).toFixed(3)})`
+        : 'none';
+
+    if (dom) {
+      if (dom.rootEl) {
+        dom.rootEl.style.transform = rowTransform;
+        if (state.heightPx > 0) {
+          dom.rootEl.style.height = `${state.heightPx.toFixed(2)}px`;
+        }
+        dom.rootEl.setAttribute('aria-valuenow', String(Math.round(clamped * 100)));
+      }
+      if (dom.clipLayerEl) {
+        dom.clipLayerEl.style.clipPath = clipPathValue;
+      }
+      if (dom.leftCapEl && state.leftWidthPx > 0) {
+        dom.leftCapEl.style.width = `${state.leftWidthPx.toFixed(2)}px`;
+      }
+      if (dom.rightCapEl && state.rightWidthPx > 0) {
+        dom.rightCapEl.style.width = `${state.rightWidthPx.toFixed(2)}px`;
+      }
+
+      const burstEnergy = allowGlitch ? computeGlitchBurstEnergy(clamped) : 0;
+
+      if (dom.baseSlabsEl) {
+        const baseOpacity = burstEnergy > 0.02 ? Math.max(0.7, 1 - burstEnergy * 0.3) : 1;
+        dom.baseSlabsEl.setAttribute('opacity', baseOpacity.toFixed(3));
+      }
+
+      if (dom.echoGroupEl) {
+        if (allowGlitch) {
+          const echo = computeBarcodeEchoOffset(clamped);
+          dom.echoGroupEl.setAttribute('transform', `translate(${echo.xShiftUnits.toFixed(2)} 0)`);
+          dom.echoGroupEl.setAttribute('opacity', echo.opacity.toFixed(3));
+        } else {
+          dom.echoGroupEl.setAttribute('transform', 'translate(0 0)');
+          dom.echoGroupEl.setAttribute('opacity', '0');
+        }
+      }
+
+      const bands = allowGlitch ? computeBarcodeGlitchBands(clamped) : null;
+      for (let b = 0; b < dom.glitchBandEls.length; b += 1) {
+        const bandEl = dom.glitchBandEls[b];
+        if (!bandEl) continue;
+        const bandState = bands ? bands[b] : null;
+        if (bandState && bandState.opacity > 0.001) {
+          bandEl.setAttribute('transform', `translate(${bandState.xShiftUnits.toFixed(2)} 0)`);
+          bandEl.setAttribute('opacity', bandState.opacity.toFixed(3));
+        } else {
+          bandEl.setAttribute('transform', 'translate(0 0)');
+          bandEl.setAttribute('opacity', '0');
+        }
+      }
+
+      if (dom.scanSliceEl) {
+        if (allowGlitch) {
+          const scan = computeBarcodeScanDistortion(clamped);
+          const xUnits = Math.max(
+            0,
+            Math.min(
+              BARCODE_VIEWBOX_WIDTH * (1 - scan.widthNorm),
+              scan.xNorm * BARCODE_VIEWBOX_WIDTH + scan.xShiftUnits
+            )
+          );
+          dom.scanSliceEl.setAttribute('x', xUnits.toFixed(2));
+          dom.scanSliceEl.setAttribute(
+            'width',
+            (scan.widthNorm * BARCODE_VIEWBOX_WIDTH).toFixed(2)
+          );
+          dom.scanSliceEl.setAttribute('opacity', scan.opacity.toFixed(3));
+        } else {
+          dom.scanSliceEl.setAttribute('opacity', '0');
+        }
+      }
+
+      for (let i = 0; i < CENTER_GLITCH_SLITS.length; i += 1) {
+        const bridgeEl = dom.slitBridgeEls[i];
+        if (!bridgeEl) continue;
+        if (allowGlitch) {
+          const opacity = computeCenterSlitBridgeOpacity(i, clamped);
+          const scaleY = computeCenterSlitShutterScale(i, clamped);
+          bridgeEl.setAttribute('opacity', opacity.toFixed(3));
+          bridgeEl.style.transform = `scaleY(${scaleY.toFixed(3)})`;
+        } else {
+          bridgeEl.setAttribute('opacity', '0');
+          bridgeEl.style.transform = 'scaleY(1)';
+        }
+      }
     }
-    if (dom.rootEl) {
-      dom.rootEl.setAttribute('aria-valuenow', String(Math.round(clamped * 100)));
-    }
-    for (let i = 0; i < CENTER_GLITCH_SLITS.length; i += 1) {
-      const bridgeEl = dom.slitBridgeEls[i];
-      if (!bridgeEl) continue;
-      const opacity = computeCenterSlitBridgeOpacity(i, clamped);
-      const scaleY = computeCenterSlitShutterScale(i, clamped);
-      bridgeEl.setAttribute('opacity', opacity.toFixed(3));
-      bridgeEl.style.transform = `scaleY(${scaleY.toFixed(3)})`;
+
+    const activeRowIdx = indicatorTargetIndexRef.current;
+    const barTop = state.yPx;
+    const barBottom = state.yPx + state.heightPx;
+
+    for (let i = 0; i < TOTAL_CATEGORIES; i += 1) {
+      const leftEl = leftLabelRefs.current[i];
+      const rightEl = rightLabelRefs.current[i];
+      const isGlitchTarget = allowGlitch && i === activeRowIdx && Boolean(rowGlitch?.active);
+      const t = isGlitchTarget ? overlayTransform : 'translate3d(0, 0px, 0)';
+      const s = isGlitchTarget ? overlayTextShadow : 'none';
+      if (leftEl) {
+        leftEl.style.transform = t;
+        leftEl.style.textShadow = s;
+      }
+      if (rightEl) {
+        rightEl.style.transform = t;
+        rightEl.style.textShadow = s;
+      }
+
+      const rowEl = rowRefs.current[i];
+      const overlayEl = contrastOverlayRefs.current[i];
+      if (!rowEl || !overlayEl) continue;
+
+      const rowTop = rowEl.offsetTop;
+      const rowHeight = rowEl.offsetHeight;
+      const rowBottom = rowTop + rowHeight;
+      const overlapTop = Math.max(rowTop, barTop);
+      const overlapBottom = Math.min(rowBottom, barBottom);
+
+      if (clamped <= 0.0005 || overlapBottom <= overlapTop) {
+        overlayEl.style.clipPath = 'inset(0 100% 0 0)';
+        overlayEl.style.transform = 'translate3d(0, 0px, 0)';
+        overlayEl.style.textShadow = 'none';
+      } else {
+        const topInset = Math.max(0, overlapTop - rowTop);
+        const bottomInset = Math.max(0, rowBottom - overlapBottom);
+        overlayEl.style.clipPath = `inset(${topInset.toFixed(2)}px ${rightInsetPct.toFixed(3)}% ${bottomInset.toFixed(2)}px 0)`;
+        overlayEl.style.transform = overlayTransform;
+        overlayEl.style.textShadow = overlayTextShadow;
+      }
     }
   }, []);
+
+  /**
+   * Drives the single barcode strip strictly left -> right during active category dwell.
+   */
+  const renderIndicatorDom = useCallback(
+    (progressRatio: number) => {
+      indicatorStateRef.current.progress = clampProgress01(progressRatio);
+      paintIndicatorState(!reducedMotion && !isIndicatorGlidingRef.current);
+    },
+    [paintIndicatorState, reducedMotion]
+  );
+
+  /**
+   * Smoothly repositions the single persistent barcode indicator from its current
+   * interpolated coordinates to the target row without unmounting or duplicating it.
+   */
+  const moveIndicatorToIndex = useCallback(
+    (
+      targetIndex: number,
+      options?: { duration?: number; ease?: string; resetProgress?: boolean }
+    ) => {
+      const normalized = getCategoryRowIndex(targetIndex);
+      const shouldResetProgress = options?.resetProgress ?? true;
+
+      if (
+        indicatorTweenRef.current &&
+        indicatorTargetIndexRef.current === normalized &&
+        shouldResetProgress
+      ) {
+        return;
+      }
+
+      const target = measureRowMetrics(normalized);
+      if (!target) {
+        indicatorTargetIndexRef.current = normalized;
+        return;
+      }
+
+      const state = indicatorStateRef.current;
+
+      if (reducedMotion || !state.initialized) {
+        indicatorTweenRef.current?.kill();
+        indicatorTweenRef.current = null;
+        isIndicatorGlidingRef.current = false;
+        indicatorTargetIndexRef.current = normalized;
+        state.initialized = true;
+        state.yPx = target.topPx;
+        state.heightPx = target.heightPx;
+        state.leftWidthPx = target.leftWidthPx;
+        state.rightWidthPx = target.rightWidthPx;
+        state.progress = reducedMotion
+          ? 1
+          : clampProgress01(dwellElapsedRef.current / DWELL_DURATION_MS);
+        paintIndicatorState(false);
+        return;
+      }
+
+      const targetProgress = shouldResetProgress ? 0 : state.progress;
+      const alreadySettled =
+        Math.abs(state.yPx - target.topPx) < 0.5 &&
+        Math.abs(state.heightPx - target.heightPx) < 0.5 &&
+        Math.abs(state.leftWidthPx - target.leftWidthPx) < 0.5 &&
+        Math.abs(state.rightWidthPx - target.rightWidthPx) < 0.5 &&
+        Math.abs(state.progress - targetProgress) < 0.002;
+
+      if (alreadySettled) {
+        indicatorTweenRef.current?.kill();
+        indicatorTweenRef.current = null;
+        isIndicatorGlidingRef.current = false;
+        indicatorTargetIndexRef.current = normalized;
+        state.yPx = target.topPx;
+        state.heightPx = target.heightPx;
+        state.leftWidthPx = target.leftWidthPx;
+        state.rightWidthPx = target.rightWidthPx;
+        state.progress = targetProgress;
+        paintIndicatorState(false);
+        return;
+      }
+
+      indicatorTweenRef.current?.kill();
+      indicatorTargetIndexRef.current = normalized;
+      isIndicatorGlidingRef.current = true;
+
+      indicatorTweenRef.current = gsap.to(state, {
+        yPx: target.topPx,
+        heightPx: target.heightPx,
+        leftWidthPx: target.leftWidthPx,
+        rightWidthPx: target.rightWidthPx,
+        progress: targetProgress,
+        duration: options?.duration ?? AUTO_TRANSITION_SEC,
+        ease: options?.ease ?? 'power3.inOut',
+        onUpdate: () => {
+          paintIndicatorState(false);
+        },
+        onComplete: () => {
+          state.yPx = target.topPx;
+          state.heightPx = target.heightPx;
+          state.leftWidthPx = target.leftWidthPx;
+          state.rightWidthPx = target.rightWidthPx;
+          state.progress = targetProgress;
+          indicatorTweenRef.current = null;
+          isIndicatorGlidingRef.current = false;
+          paintIndicatorState(false);
+        },
+      });
+    },
+    [measureRowMetrics, paintIndicatorState, reducedMotion]
+  );
+
+  /**
+   * Aligns the settled indicator cleanly after viewport resize or web font layout shifts.
+   */
+  const syncIndicatorToCurrentLayout = useCallback(() => {
+    if (isIndicatorGlidingRef.current) return;
+    const metrics = measureRowMetrics(indicatorTargetIndexRef.current);
+    if (!metrics) return;
+    const state = indicatorStateRef.current;
+    state.initialized = true;
+    state.yPx = metrics.topPx;
+    state.heightPx = metrics.heightPx;
+    state.leftWidthPx = metrics.leftWidthPx;
+    state.rightWidthPx = metrics.rightWidthPx;
+    if (reducedMotion) {
+      state.progress = 1;
+    }
+    paintIndicatorState(false);
+  }, [measureRowMetrics, paintIndicatorState, reducedMotion]);
 
   /**
    * Calm horizontal circular depth rail with flanking neighbor previews.
@@ -222,12 +607,18 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
         transitionTweenRef.current = null;
       }
 
-      // Reset progress strictly back to 0% for the target category
+      // Smoothly glide the single barcode indicator to the target category (never unmount or blank)
       dwellElapsedRef.current = 0;
-      renderIndicatorDom(0);
+      const nextIndex = modIndex(targetContinuousProgress, TOTAL_SLIDES);
+      const transitionDuration = options?.duration ?? AUTO_TRANSITION_SEC;
+      const transitionEase = options?.ease ?? 'power3.inOut';
+      moveIndicatorToIndex(nextIndex, {
+        duration: transitionDuration,
+        ease: transitionEase,
+        resetProgress: true,
+      });
 
       if (reducedMotion) {
-        const nextIndex = modIndex(targetContinuousProgress, TOTAL_SLIDES);
         progressRef.current = nextIndex;
         activeIndexRef.current = nextIndex;
         setActiveIndex(nextIndex);
@@ -240,8 +631,8 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
 
       transitionTweenRef.current = gsap.to(proxy, {
         value: targetContinuousProgress,
-        duration: options?.duration ?? AUTO_TRANSITION_SEC,
-        ease: options?.ease ?? 'power3.inOut',
+        duration: transitionDuration,
+        ease: transitionEase,
         onUpdate: () => {
           progressRef.current = proxy.value;
           renderCarousel(proxy.value);
@@ -253,11 +644,13 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
           renderCarousel(normalized);
           transitionTweenRef.current = null;
           isTransitioningRef.current = false;
-          renderIndicatorDom(0);
+          if (!isIndicatorGlidingRef.current) {
+            renderIndicatorDom(0);
+          }
         },
       });
     },
-    [reducedMotion, renderCarousel, renderIndicatorDom]
+    [moveIndicatorToIndex, reducedMotion, renderCarousel, renderIndicatorDom]
   );
 
   const navigateToIndex = useCallback(
@@ -285,19 +678,52 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
       if (!reducedMotion) {
         renderCarousel(progressRef.current);
       }
+      syncIndicatorToCurrentLayout();
     };
     syncLayout();
     window.addEventListener('resize', syncLayout, { passive: true });
+    let fontsCancelled = false;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!fontsCancelled) {
+          syncIndicatorToCurrentLayout();
+        }
+      });
+    }
     return () => {
+      fontsCancelled = true;
       window.removeEventListener('resize', syncLayout);
       transitionTweenRef.current?.kill();
       transitionTweenRef.current = null;
+      indicatorTweenRef.current?.kill();
+      indicatorTweenRef.current = null;
+      isIndicatorGlidingRef.current = false;
       if (dragResetTimerRef.current !== null) {
         window.clearTimeout(dragResetTimerRef.current);
         dragResetTimerRef.current = null;
       }
     };
-  }, [reducedMotion, renderCarousel]);
+  }, [reducedMotion, renderCarousel, syncIndicatorToCurrentLayout]);
+
+  // Keep single barcode indicator aligned whenever the index list resizes
+  useEffect(() => {
+    const listEl = indexListRef.current;
+    if (!listEl || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      syncIndicatorToCurrentLayout();
+    });
+    observer.observe(listEl);
+    return () => observer.disconnect();
+  }, [reducedMotion, syncIndicatorToCurrentLayout]);
+
+  // Reposition the single barcode indicator whenever activeIndex changes (e.g. manual drag or reducedMotion)
+  useEffect(() => {
+    moveIndicatorToIndex(activeIndex, {
+      duration: MANUAL_TRANSITION_SEC,
+      ease: 'power3.out',
+      resetProgress: !reducedMotion,
+    });
+  }, [activeIndex, moveIndicatorToIndex, reducedMotion]);
 
   // Exact DOM width measurement on the stationary certificate box
   useEffect(() => {
@@ -314,6 +740,83 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
     observer.observe(anchor);
     return () => observer.disconnect();
   }, [reducedMotion, panelWidthPx]);
+
+  // Phase Three: fast right-to-left circular carousel spin from AI Talent Hub Finalist (index 1)
+  // through Engineering (index 2) settling sharply on Leadership / Best Outlet Head KPI Achievement (index 0).
+  useEffect(() => {
+    if (certIntroPhase === 'done') {
+      renderCarousel(progressRef.current);
+      return;
+    }
+
+    const innovationIndex = Math.min(1, TOTAL_SLIDES - 1);
+
+    if (reducedMotion) {
+      if (certIntroPhase === 'hidden') return;
+      const doneTimer = window.setTimeout(() => {
+        progressRef.current = 0;
+        activeIndexRef.current = 0;
+        setActiveIndex(0);
+        onCertEntranceCompleteRef.current?.();
+      }, 220);
+      return () => window.clearTimeout(doneTimer);
+    }
+
+    if (certIntroPhase === 'hidden') {
+      // Seed carousel on AI Talent Hub Finalist while black intro transitions to homepage
+      progressRef.current = innovationIndex;
+      activeIndexRef.current = innovationIndex;
+      setActiveIndex(innovationIndex);
+      renderCarousel(innovationIndex);
+      return;
+    }
+
+    // certIntroPhase === 'entering': spin rapidly right-to-left (progress 1 -> 3 ≡ 0 mod 3)
+    let cancelled = false;
+    let startTimerId: number | null = null;
+    let activeTween: gsap.core.Tween | null = null;
+
+    progressRef.current = innovationIndex;
+    activeIndexRef.current = innovationIndex;
+    setActiveIndex(innovationIndex);
+    renderCarousel(innovationIndex);
+
+    const startSpin = () => {
+      if (cancelled) return;
+      const proxy = { value: innovationIndex };
+      // Advancing progress forward (+delta) scrolls every panel cleanly from RIGHT to LEFT
+      // 1 (Finalist AI Talent Hub) -> 2 (Telkom AI Talent Hub) -> 3 (Engineering) -> 4 ≡ 0 (Best Outlet Head)
+      const targetProgress = TOTAL_SLIDES;
+
+      activeTween = gsap.to(proxy, {
+        value: targetProgress,
+        duration: 1.45,
+        ease: 'power3.out',
+        onUpdate: () => {
+          progressRef.current = proxy.value;
+          renderCarousel(proxy.value);
+        },
+        onComplete: () => {
+          if (cancelled) return;
+          progressRef.current = 0;
+          activeIndexRef.current = 0;
+          setActiveIndex(0);
+          renderCarousel(0);
+          renderIndicatorDom(0);
+          onCertEntranceCompleteRef.current?.();
+        },
+      });
+    };
+
+    // Crisp beat so AI Talent Hub Finalist registers before spinning swiftly to Best Outlet Head
+    startTimerId = window.setTimeout(startSpin, 180);
+
+    return () => {
+      cancelled = true;
+      if (startTimerId !== null) window.clearTimeout(startTimerId);
+      activeTween?.kill();
+    };
+  }, [certIntroPhase, reducedMotion, renderCarousel, renderIndicatorDom]);
 
   // Single unified 6-second auto-rotation loop synced directly to active category & indicator
   useEffect(() => {
@@ -336,8 +839,7 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
         !isTabVisibleRef.current ||
         isDraggingRef.current ||
         isTransitioningRef.current ||
-        isKeyboardFocusedRef.current ||
-        isHoveringActiveRef.current;
+        isIndicatorGlidingRef.current;
 
       if (!paused) {
         dwellElapsedRef.current += dt;
@@ -346,7 +848,6 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
 
         if (dwellElapsedRef.current >= DWELL_DURATION_MS) {
           dwellElapsedRef.current = 0;
-          renderIndicatorDom(0);
           const next = (activeIndexRef.current + 1) % TOTAL_SLIDES;
           navigateToIndex(next, {
             duration: AUTO_TRANSITION_SEC,
@@ -398,7 +899,6 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
       isDraggingRef.current = true;
       didDragRef.current = true;
       dwellElapsedRef.current = 0;
-      renderIndicatorDom(0);
       if (transitionTweenRef.current) {
         transitionTweenRef.current.kill();
         transitionTweenRef.current = null;
@@ -473,11 +973,16 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
   const handleRegisterBarcodeDom = useCallback(
     (refs: BarcodeProgressDomRefs | null) => {
       barcodeDomRef.current = refs;
-      if (refs && !reducedMotion) {
-        renderIndicatorDom(dwellElapsedRef.current / DWELL_DURATION_MS);
+      if (!refs) return;
+      syncIndicatorToCurrentLayout();
+      if (reducedMotion) {
+        indicatorStateRef.current.progress = 1;
+        paintIndicatorState(false);
+      } else {
+        paintIndicatorState(!isIndicatorGlidingRef.current);
       }
     },
-    [reducedMotion, renderIndicatorDom]
+    [paintIndicatorState, reducedMotion, syncIndicatorToCurrentLayout]
   );
 
   const activeEntry = SHOWCASE_ENTRIES[activeIndex] ?? SHOWCASE_ENTRIES[0];
@@ -491,85 +996,109 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
   const renderEditorialIndex = () => (
     <nav
       aria-label={language === 'id' ? 'Indeks Kategori Portfolio' : 'Portfolio Category Index'}
-      className="mx-auto w-full max-w-[920px] shrink-0 px-5 sm:px-8"
+      className="mx-auto max-w-full shrink-0"
+      style={{ width: `${measuredCertWidthPx}px` }}
     >
-      <ul className="m-0 flex list-none flex-col gap-1 p-0 sm:gap-1.5">
-        {SHOWCASE_ENTRIES.map((entry, idx) => {
-          const isActive = idx === activeIndex;
-          const rowColor = isActive ? primaryText : `${inactiveIndexText} ${hoverIndexText}`;
-          const activeBlendText = isLight
-            ? 'text-[#F2F4F7] mix-blend-difference'
-            : 'text-[#F4F1F8] mix-blend-difference';
+      <div className="relative">
+        {/* Layer 0: Single persistent full-width editorial glitch loading bar */}
+        <BarcodeProgressBar
+          theme={theme}
+          staticSolid={reducedMotion}
+          ariaLabel={
+            language === 'id'
+              ? `Kemajuan kategori ${activeEntry.indexLabel}`
+              : `${activeEntry.indexLabel} category progress`
+          }
+          onRegisterDom={handleRegisterBarcodeDom}
+        />
 
-          const rowInner = (
-            <>
-              {isActive && (
-                <BarcodeProgressBar
-                  key={entry.id}
-                  theme={theme}
-                  leftLabel={entry.indexLabel}
-                  rightLabel={entry.indexMeta}
-                  staticSolid={reducedMotion}
-                  ariaLabel={
-                    language === 'id'
-                      ? `Kemajuan kategori ${entry.indexLabel}`
-                      : `${entry.indexLabel} category progress`
-                  }
-                  onRegisterDom={reducedMotion ? undefined : handleRegisterBarcodeDom}
-                />
-              )}
+        {/* Layer 1 (base always-visible typography) + Layer 2 (per-row contrast overlay) */}
+        <ul
+          ref={indexListRef}
+          className="relative z-10 m-0 flex list-none flex-col gap-1 p-0 sm:gap-1.5"
+        >
+          {INDEX_CATEGORIES.map((category, rowIdx) => {
+            const isActive = rowIdx === activeEntry.categoryIndex;
+            const rowColor = isActive ? primaryText : `${inactiveIndexText} ${hoverIndexText}`;
+            const invertedCapClass = isLight
+              ? 'bg-[#0D0F14] text-[#F2F4F7]'
+              : 'bg-[#F4F1F8] text-[#0D0F14]';
+            const initialOverlayClip =
+              reducedMotion && isActive ? 'inset(0 0% 0 0)' : 'inset(0 100% 0 0)';
 
-              <span
-                className={`relative z-10 flex h-full items-center whitespace-nowrap px-1.5 text-left text-[11px] font-normal uppercase leading-none tracking-[0.06em] transition-colors duration-300 sm:px-2 sm:text-[12px] ${
-                  isActive ? activeBlendText : ''
-                }`}
+            return (
+              <li
+                key={category.id}
+                ref={(el) => {
+                  rowRefs.current[rowIdx] = el;
+                }}
+                className="relative w-full"
               >
-                {entry.indexLabel}
-              </span>
-
-              <span
-                className={`relative z-10 flex h-full items-center whitespace-nowrap px-1.5 text-right text-[11px] font-normal uppercase leading-none tracking-[0.06em] transition-colors duration-300 sm:px-2 sm:text-[12px] ${
-                  isActive ? activeBlendText : ''
-                }`}
-              >
-                {entry.indexMeta}
-              </span>
-            </>
-          );
-
-          const rowClass =
-            'relative isolate flex h-[19px] w-full items-center justify-between gap-2 sm:h-[21px]';
-
-          return (
-            <li key={entry.id} className="w-full">
-              {isActive ? (
                 <Link
-                  to={entry.item.route}
-                  aria-current="true"
-                  aria-label={`${entry.indexLabel} ${entry.indexMeta} — ${getAchievementText(entry.item.ctaLabel, language)}`}
-                  className={`${rowClass} no-underline transition-colors duration-300 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[#C7A2F2] ${rowColor}`}
-                >
-                  {rowInner}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigateToIndex(idx, {
-                      duration: MANUAL_TRANSITION_SEC,
-                      ease: 'power3.out',
-                    });
+                  to={category.route}
+                  aria-current={isActive ? 'true' : undefined}
+                  aria-label={
+                    isActive
+                      ? `${category.indexLabel} ${category.indexMeta} — ${getAchievementText(category.ctaLabel, language)}`
+                      : `${category.indexLabel} ${category.indexMeta}`
+                  }
+                  onClick={(event) => {
+                    if (rowIdx !== activeEntry.categoryIndex) {
+                      event.preventDefault();
+                      navigateToIndex(category.firstSlideIndex, {
+                        duration: MANUAL_TRANSITION_SEC,
+                        ease: 'power3.out',
+                      });
+                    }
                   }}
-                  aria-label={`${entry.indexLabel} ${entry.indexMeta}`}
-                  className={`${rowClass} cursor-pointer border-0 bg-transparent p-0 text-left transition-colors duration-300 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[#C7A2F2] ${rowColor}`}
+                  className={`relative z-10 flex h-[19px] w-full cursor-pointer items-center justify-between gap-2 no-underline transition-colors duration-300 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[#C7A2F2] sm:h-[21px] ${rowColor}`}
                 >
-                  {rowInner}
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                  <span
+                    ref={(el) => {
+                      leftLabelRefs.current[rowIdx] = el;
+                    }}
+                    className="flex h-full items-center whitespace-nowrap px-1.5 text-left text-[11px] font-normal uppercase leading-none tracking-[0.06em] will-change-transform sm:px-2 sm:text-[12px]"
+                  >
+                    {category.indexLabel}
+                  </span>
+
+                  <span
+                    ref={(el) => {
+                      rightLabelRefs.current[rowIdx] = el;
+                    }}
+                    className="flex h-full items-center whitespace-nowrap px-1.5 text-right text-[11px] font-normal uppercase leading-none tracking-[0.06em] will-change-transform sm:px-2 sm:text-[12px]"
+                  >
+                    {category.indexMeta}
+                  </span>
+                </Link>
+
+                <span
+                  ref={(el) => {
+                    contrastOverlayRefs.current[rowIdx] = el;
+                    if (el && !el.style.clipPath) {
+                      el.style.clipPath = initialOverlayClip;
+                    }
+                  }}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-20 flex h-full w-full items-center justify-between gap-2 will-change-transform"
+                >
+                  <span
+                    className={`flex h-full items-center whitespace-nowrap px-1.5 text-left text-[11px] font-normal uppercase leading-none tracking-[0.06em] sm:px-2 sm:text-[12px] ${invertedCapClass}`}
+                  >
+                    {category.indexLabel}
+                  </span>
+
+                  <span
+                    className={`flex h-full items-center whitespace-nowrap px-1.5 text-right text-[11px] font-normal uppercase leading-none tracking-[0.06em] sm:px-2 sm:text-[12px] ${invertedCapClass}`}
+                  >
+                    {category.indexMeta}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </nav>
   );
 
@@ -579,18 +1108,22 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
       <section
         aria-label={language === 'id' ? 'Showcase Pencapaian' : 'Achievement Showcase'}
         onKeyDown={handleKeyDown}
-        className="flex min-h-[100svh] w-full flex-col justify-between pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-[calc(4.5rem+env(safe-area-inset-top,0px))] sm:pb-8 sm:pt-[calc(4.75rem+env(safe-area-inset-top,0px))]"
+        className={`flex min-h-[100svh] w-full flex-col justify-between pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-[calc(4.5rem+env(safe-area-inset-top,0px))] sm:pb-8 sm:pt-[calc(4.75rem+env(safe-area-inset-top,0px))] ${
+          isStageVisible ? 'opacity-100' : 'opacity-0'
+        }`}
       >
         <div className="my-auto flex w-full flex-col items-center px-5 sm:px-8">
           <div
-            ref={frameAnchorRef}
+            ref={setFrameAnchorNode}
             className="relative max-w-full"
             style={{ width: `${panelWidthPx}px` }}
           >
             <Link
               to={activeItem.route}
               aria-label={`${activeEntry.indexLabel} ${getAchievementText(activeItem.title, language)}`}
-              className="block focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 focus-visible:outline-[#C7A2F2]"
+              className={`block focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 focus-visible:outline-[#C7A2F2] ${
+                certIntroPhase === 'hidden' ? 'invisible' : ''
+              }`}
             >
               <CertificatePlate
                 item={activeItem}
@@ -599,7 +1132,9 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
                 isActive={true}
               />
             </Link>
-            <StationaryCornerFrame theme={theme} widthPx={measuredCertWidthPx} />
+            <div className={frameOverlayActive ? 'invisible' : undefined}>
+              <StationaryCornerFrame theme={theme} widthPx={measuredCertWidthPx} />
+            </div>
           </div>
 
           <div
@@ -629,17 +1164,9 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
       aria-label={language === 'id' ? 'Showcase Pencapaian' : 'Achievement Showcase'}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      onFocusCapture={() => {
-        isKeyboardFocusedRef.current = true;
-      }}
-      onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          isKeyboardFocusedRef.current = false;
-        }
-      }}
-      className={`relative flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-[calc(4.25rem+env(safe-area-inset-top,0px))] transition-opacity duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none sm:pb-9 sm:pt-[calc(4.75rem+env(safe-area-inset-top,0px))] ${
-        ready ? 'opacity-100' : 'opacity-0'
-      }`}
+      className={`relative flex min-h-[100svh] w-full flex-col justify-between overflow-x-clip pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-[calc(4.25rem+env(safe-area-inset-top,0px))] focus:outline-none sm:pb-9 sm:pt-[calc(4.75rem+env(safe-area-inset-top,0px))] ${
+        frameOverlayActive ? '' : 'transition-opacity duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+      } ${isStageVisible ? 'opacity-100' : 'opacity-0'}`}
     >
       {/* Center Stage: stationary 4-corner bracket frame + smooth horizontal circular showcase */}
       <div className="my-auto flex w-full flex-col items-center">
@@ -673,12 +1200,6 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
                     width: `${panelWidthPx}px`,
                     maxWidth: '100%',
                     transform: 'translate3d(-50%, -50%, 0)',
-                  }}
-                  onPointerEnter={() => {
-                    if (isActive) isHoveringActiveRef.current = true;
-                  }}
-                  onPointerLeave={() => {
-                    if (isActive) isHoveringActiveRef.current = false;
                   }}
                 >
                   {isActive ? (
@@ -728,7 +1249,7 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
 
           {/* Exact measurement anchor matching displayed certificate width */}
           <div
-            ref={frameAnchorRef}
+            ref={setFrameAnchorNode}
             aria-hidden="true"
             className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
             style={{ width: `${panelWidthPx}px`, maxWidth: '100%' }}
@@ -736,7 +1257,9 @@ export function CertificateGallery({ ready = true }: CertificateGalleryProps) {
             <div className="aspect-[1414/1000] w-full" />
           </div>
 
-          <StationaryCornerFrame theme={theme} widthPx={measuredCertWidthPx} />
+          <div className={frameOverlayActive ? 'invisible' : undefined}>
+            <StationaryCornerFrame theme={theme} widthPx={measuredCertWidthPx} />
+          </div>
         </div>
 
         {/* Clean editorial caption aligned with certificate frame (no Explore button) */}

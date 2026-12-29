@@ -43,80 +43,168 @@ export function StationaryCornerFrame({
   );
 }
 
-function EngineeringEditorialSurface({
-  item,
-  language,
-  theme,
-}: {
-  item: AchievementItem;
-  language: LanguageCode;
-  theme: ThemeMode;
-}) {
-  const isLight = theme === 'light';
+interface EngineeringLogoItem {
+  name: string;
+  srcLightBg: string;
+  srcDarkBg: string;
+  heightLightBgClass: string;
+  heightDarkBgClass: string;
+}
 
-  const bgClass = isLight
-    ? 'bg-gradient-to-br from-[#F4F6F9] via-[#EAEFF4] to-[#E1E7EE] text-[#0D0F14]'
-    : 'bg-gradient-to-br from-[#0A0A10] via-[#060609] to-[#0C0914] text-[#F4F1F8]';
+const ENGINEERING_CERTIFICATION_LOGOS: readonly EngineeringLogoItem[] = [
+  {
+    name: 'ISC2',
+    srcLightBg: '/assets/logos/isc2.svg',
+    srcDarkBg: '/assets/logos/isc2-light.svg',
+    heightLightBgClass: 'h-[6.4cqw]',
+    heightDarkBgClass: 'h-[6.4cqw]',
+  },
+  {
+    name: 'CompTIA',
+    srcLightBg: '/assets/logos/comptia.svg',
+    srcDarkBg: '/assets/logos/comptia.svg',
+    heightLightBgClass: 'h-[4.7cqw]',
+    heightDarkBgClass: 'h-[4.7cqw]',
+  },
+  {
+    name: 'Cisco',
+    srcLightBg: '/assets/logos/cisco.svg',
+    srcDarkBg: '/assets/logos/cisco.svg',
+    heightLightBgClass: 'h-[8.6cqw]',
+    heightDarkBgClass: 'h-[8.6cqw]',
+  },
+  {
+    name: 'EC-Council Certified Ethical Hacker CEH',
+    srcLightBg: '/assets/logos/ceh-emblem.png',
+    srcDarkBg: '/assets/logos/ceh-emblem.png',
+    heightLightBgClass: 'h-[11.0cqw]',
+    heightDarkBgClass: 'h-[11.0cqw]',
+  },
+];
 
-  const lineColor = isLight ? 'bg-[#0D0F14]/[0.08]' : 'bg-[#F4F1F8]/[0.08]';
-  const borderColor = isLight ? 'border-[#0D0F14]/[0.1]' : 'border-[#F4F1F8]/[0.1]';
-  const mutedColor = isLight ? 'text-[#4A5260]' : 'text-[#9F99AA]';
-  const subtleColor = isLight ? 'text-[#5C6472]' : 'text-[#7F798A]';
+const ENGINEERING_ECOSYSTEM_LOGOS: readonly EngineeringLogoItem[] = [
+  {
+    name: 'Hack The Box',
+    srcLightBg: '/assets/logos/hackthebox.png',
+    srcDarkBg: '/assets/logos/hackthebox-light.svg',
+    heightLightBgClass: 'h-[6.1cqw]',
+    heightDarkBgClass: 'h-[5.75cqw]',
+  },
+  {
+    name: 'TryHackMe',
+    srcLightBg: '/assets/logos/tryhackme.svg',
+    srcDarkBg: '/assets/logos/tryhackme-light.svg',
+    heightLightBgClass: 'h-[11.4cqw]',
+    heightDarkBgClass: 'h-[10.4cqw]',
+  },
+  {
+    name: 'Linux',
+    srcLightBg: '/assets/logos/linux.svg',
+    srcDarkBg: '/assets/logos/linux.svg',
+    heightLightBgClass: 'h-[11.1cqw]',
+    heightDarkBgClass: 'h-[11.1cqw]',
+  },
+];
+
+/**
+ * Clean Technical Editorial Document for the ENGINEERING showcase category.
+ * Polarity intentionally contrasts the page canvas via app theme state:
+ * - Dark Theme website  -> off-white / light silver document with charcoal ink & color logos.
+ * - Light Theme website -> pure black (#000000) document with white ink & official reversed logos.
+ * Zero internal decorative lines, grids, crosshairs, badges, or repeated brand text labels.
+ */
+function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
+  const isLightPage = theme === 'light';
+  const useDarkDoc = isLightPage;
+
+  const surfaceClass = useDarkDoc
+    ? 'border-[#F4F1F8]/[0.14] bg-[#000000] text-[#F5F6FA]'
+    : 'border-[#111318]/[0.1] bg-[linear-gradient(145deg,#F9FAFC_0%,#F2F4F8_54%,#E8ECF2_100%)] text-[#111318]';
+
+  const statusColorClass = useDarkDoc ? 'text-[#F5F6FA]' : 'text-[#1A1E26]';
+  const taglineColorClass = useDarkDoc ? 'text-[#C9CDD8]' : 'text-[#3B4250]';
+  const sectionLabelColorClass = useDarkDoc ? 'text-[#E4E7EE]' : 'text-[#262B35]';
 
   return (
     <div
-      className={`relative flex h-full w-full flex-col justify-between overflow-hidden border p-6 sm:p-10 md:p-12 ${bgClass} ${borderColor}`}
+      className={`relative flex h-full w-full flex-col justify-between overflow-hidden border px-[5.5cqw] py-[5.2cqw] transition-colors duration-500 [container-type:inline-size] [font-family:var(--font-philosophy)] ${surfaceClass}`}
+      role="group"
+      aria-label="ENGINEERING Technical Editorial Document In Progress"
     >
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div className={`absolute inset-x-0 top-[24%] h-px ${lineColor}`} />
-        <div className={`absolute inset-x-0 bottom-[22%] h-px ${lineColor}`} />
-        <div className={`absolute inset-y-0 left-[22%] w-px ${lineColor}`} />
-        <div className={`absolute inset-y-0 right-[18%] w-px ${lineColor}`} />
-        <div
-          className={`absolute -right-[12%] -top-[18%] h-[68%] w-[68%] rounded-full border ${
-            isLight ? 'border-[#0D0F14]/[0.055]' : 'border-[#C7A2F2]/[0.09]'
-          }`}
-        />
-        <div
-          className={`absolute -bottom-[22%] -left-[10%] h-[58%] w-[58%] rounded-full border ${
-            isLight ? 'border-[#0D0F14]/[0.045]' : 'border-[#F4F1F8]/[0.06]'
-          }`}
-        />
-      </div>
-
-      <div className="relative z-10 flex items-start justify-between">
-        <p
-          className={`text-[10px] font-light uppercase tracking-[0.1em] sm:text-[11px] ${subtleColor}`}
+      {/* Main Editorial Hero */}
+      <div className="flex flex-col items-start">
+        <span
+          className={`whitespace-nowrap text-[2.25cqw] font-semibold uppercase leading-none tracking-[0.14em] transition-colors duration-500 ${statusColorClass}`}
         >
-          {language === 'id' ? 'SISTEM DAN STRUKTUR' : 'SYSTEMS AND STRUCTURE'}
-        </p>
-        <p className={`text-[10px] font-light uppercase tracking-[0.1em] ${subtleColor}`}>02</p>
-      </div>
+          CYBERSECURITY LEARNING IN PROGRESS
+        </span>
 
-      <div className="relative z-10 my-auto">
-        <p className="philosophy-heading text-[clamp(2rem,5.4vw,4.35rem)] font-light leading-[0.98] tracking-[-0.045em]">
+        <h2 className="mt-[1.4cqw] whitespace-nowrap text-[8.6cqw] font-light leading-[0.92] tracking-[-0.042em]">
           ENGINEERING
-        </p>
+        </h2>
+
         <p
-          className={`mt-3 max-w-[34ch] text-[clamp(0.76rem,1.25vw,0.95rem)] font-light leading-[1.55] sm:mt-4 ${mutedColor}`}
+          className={`mt-[2.1cqw] max-w-[54cqw] text-[2.55cqw] font-normal leading-[1.38] tracking-[-0.006em] transition-colors duration-500 [text-wrap:balance] ${taglineColorClass}`}
         >
-          {getAchievementText(item.institution, language)}
+          Building technical foundations through systems thinking and problem solving.
         </p>
       </div>
 
-      <div className="relative z-10 flex flex-wrap items-end justify-between gap-2 pt-3">
-        {item.editorialLines && (
-          <p className={`text-[9.5px] font-light tracking-[0.04em] sm:text-[11px] ${subtleColor}`}>
-            {getAchievementText(item.editorialLines, language)}
-          </p>
-        )}
-        {item.editorialPlatforms && (
-          <p
-            className={`text-[9.5px] font-light uppercase tracking-[0.1em] sm:text-[10.5px] ${mutedColor}`}
+      {/* Bottom Official Logo Groups (two airy stacked rows, zero lines or repeated labels) */}
+      <div className="flex flex-col gap-[3.4cqw]">
+        {/* Certification Goals: 4 official target organization/certification logos */}
+        <div className="min-w-0">
+          <span
+            className={`block whitespace-nowrap text-[2.45cqw] font-semibold uppercase leading-none tracking-[0.07em] transition-colors duration-500 ${sectionLabelColorClass}`}
           >
-            {item.editorialPlatforms}
-          </p>
-        )}
+            CERTIFICATION GOALS
+          </span>
+          <div className="mt-[1.6cqw] flex h-[11.0cqw] items-center gap-[4.2cqw]">
+            {ENGINEERING_CERTIFICATION_LOGOS.map((logo) => (
+              <img
+                key={logo.name}
+                src={useDarkDoc ? logo.srcDarkBg : logo.srcLightBg}
+                alt={logo.name}
+                draggable={false}
+                decoding="async"
+                loading="eager"
+                onError={(event) => {
+                  event.currentTarget.style.visibility = 'hidden';
+                }}
+                className={`block w-auto shrink-0 select-none object-contain ${
+                  useDarkDoc ? logo.heightDarkBgClass : logo.heightLightBgClass
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Learning Ecosystem: 3 official platform & ecosystem logos */}
+        <div className="min-w-0">
+          <span
+            className={`block whitespace-nowrap text-[2.45cqw] font-semibold uppercase leading-none tracking-[0.07em] transition-colors duration-500 ${sectionLabelColorClass}`}
+          >
+            LEARNING ECOSYSTEM
+          </span>
+          <div className="mt-[1.6cqw] flex h-[11.4cqw] items-center gap-[6.2cqw]">
+            {ENGINEERING_ECOSYSTEM_LOGOS.map((logo) => (
+              <img
+                key={logo.name}
+                src={useDarkDoc ? logo.srcDarkBg : logo.srcLightBg}
+                alt={logo.name}
+                draggable={false}
+                decoding="async"
+                loading="eager"
+                onError={(event) => {
+                  event.currentTarget.style.visibility = 'hidden';
+                }}
+                className={`block w-auto shrink-0 select-none object-contain ${
+                  useDarkDoc ? logo.heightDarkBgClass : logo.heightLightBgClass
+                }`}
+              />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -144,7 +232,7 @@ export function CertificatePlate({ item, language, theme, isActive }: Certificat
       className={`relative aspect-[1414/1000] w-full overflow-hidden transition-shadow duration-500 ${shadowClass}`}
     >
       {isEditorial ? (
-        <EngineeringEditorialSurface item={item} language={language} theme={theme} />
+        <EngineeringEditorialSurface theme={theme} />
       ) : (
         <img
           src={item.imageSrc}

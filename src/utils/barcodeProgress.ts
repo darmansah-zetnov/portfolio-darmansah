@@ -99,8 +99,8 @@ export function computeProgressClipPath(progressRatio: number): string {
 }
 
 /**
- * Very subtle horizontal-feeling digital shutter pulse on sparse center barcode slits
- * strictly while progress sweeps past the middle span (zero at 0% and zero at 100%).
+ * Crisp digital shutter pulse on sparse center barcode slits strictly while progress
+ * traverses the middle span (strictly zero at 0%, 0.08, 0.95, and 1.0).
  */
 export function computeCenterSlitBridgeOpacity(
   slitIndex: number,
@@ -111,21 +111,218 @@ export function computeCenterSlitBridgeOpacity(
   const p = clampProgress01(progressRatio);
   if (p <= 0.1 || p >= 0.92) return 0;
 
-  const halfWindow = 0.032;
+  const halfWindow = 0.038;
   const dist = Math.abs(p - slit.pulseCenter);
   if (dist >= halfWindow) return 0;
 
   const env = Math.cos((dist / halfWindow) * Math.PI * 0.5);
-  const flicker = 0.5 + 0.5 * Math.sin(p * 175 + slitIndex * 2.3);
-  return Math.max(0, Math.min(0.45, env * env * (0.2 + 0.25 * flicker)));
+  const stepFlicker = Math.sin(p * 260 + slitIndex * 2.7) > -0.15 ? 1 : 0.25;
+  return Math.max(0, Math.min(0.72, env * env * 0.72 * stepFlicker));
 }
 
-/** Gentle vertical micro-shutter scale for pulsed slits only; returns 1 when settled. */
+/** Crisp vertical micro-shutter scale for pulsed slits only; returns 1 when settled. */
 export function computeCenterSlitShutterScale(
   slitIndex: number,
   progressRatio: number
 ): number {
   const opacity = computeCenterSlitBridgeOpacity(slitIndex, progressRatio);
   if (opacity <= 0.001) return 1;
-  return 0.55 + 0.45 * (opacity / 0.45);
+  return 0.48 + 0.52 * (opacity / 0.72);
+}
+
+export interface GlitchBurstWindow {
+  center: number;
+  halfWidth: number;
+  intensity: number;
+  polarity: 1 | -1;
+}
+
+/**
+ * Four short coordinated digital-interference bursts across the 6-second dwell.
+ * Outside these windows (~80% of the cycle), the barcode rests razor-sharp and still.
+ */
+export const GLITCH_BURST_WINDOWS: GlitchBurstWindow[] = [
+  { center: 0.22, halfWidth: 0.038, intensity: 0.85, polarity: 1 },
+  { center: 0.43, halfWidth: 0.046, intensity: 1.0, polarity: -1 },
+  { center: 0.64, halfWidth: 0.04, intensity: 0.92, polarity: 1 },
+  { center: 0.81, halfWidth: 0.032, intensity: 0.78, polarity: -1 },
+];
+
+export interface BarcodeGlitchBandState {
+  /** Horizontal displacement in SVG viewBox units (0..1000 space). */
+  xShiftUnits: number;
+  /** Overlay opacity in [0, 1]. Strictly 0 outside burst windows. */
+  opacity: number;
+}
+
+export interface BarcodeEchoState {
+  xShiftUnits: number;
+  opacity: number;
+}
+
+export interface BarcodeScanState {
+  /** Normalized left coordinate inside [0, 1] of the center barcode span. */
+  xNorm: number;
+  /** Normalized width of the traveling scan slice inside [0, 1]. */
+  widthNorm: number;
+  /** Short horizontal micro-shift of the scan slice in viewBox units. */
+  xShiftUnits: number;
+  /** Strictly 0 at start, end, and between active scan intervals. */
+  opacity: number;
+}
+
+function getActiveBurst(progressRatio: number): {
+  window: GlitchBurstWindow;
+  env: number;
+  localT: number;
+} | null {
+  const p = clampProgress01(progressRatio);
+  if (p <= 0.12 || p >= 0.91) return null;
+  for (const w of GLITCH_BURST_WINDOWS) {
+    const dist = Math.abs(p - w.center);
+    if (dist < w.halfWidth) {
+      const normalized = dist / w.halfWidth;
+      const env = Math.cos(normalized * Math.PI * 0.5);
+      const localT = (p - (w.center - w.halfWidth)) / (w.halfWidth * 2);
+      return { window: w, env: env * env * w.intensity, localT };
+    }
+  }
+  return null;
+}
+
+/** Deterministic burst energy in [0, 1]; strictly 0 at rest and edges. */
+export function computeGlitchBurstEnergy(progressRatio: number): number {
+  const active = getActiveBurst(progressRatio);
+  return active ? active.env : 0;
+}
+
+/**
+ * Stepped horizontal displacement for 3 independently clipped horizontal slices
+ * (top, middle, bottom) of the center barcode SVG.
+ * Uses crisp discrete frame steps so motion reads as authentic signal displacement
+ * rather than continuous wobble.
+ */
+export function computeBarcodeGlitchBands(
+  progressRatio: number
+): [BarcodeGlitchBandState, BarcodeGlitchBandState, BarcodeGlitchBandState] {
+  const active = getActiveBurst(progressRatio);
+  if (!active || active.env < 0.02) {
+    return [
+      { xShiftUnits: 0, opacity: 0 },
+      { xShiftUnits: 0, opacity: 0 },
+      { xShiftUnits: 0, opacity: 0 },
+    ];
+  }
+
+  const { window: w, env, localT } = active;
+  // Crisp 6-step quantization across each short burst window
+  const step = Math.floor(localT * 6);
+  const pulseMask = step === 0 || step === 5 ? 0.55 : step === 2 || step === 3 ? 1.0 : 0.72;
+  const dirA = step % 2 === 0 ? w.polarity : -w.polarity;
+  const dirB = step % 3 === 0 ? -w.polarity : w.polarity;
+  const dirC = step % 2 === 0 ? -w.polarity : w.polarity;
+
+  const mag = env * pulseMask;
+
+  return [
+    {
+      xShiftUnits: Number((dirA * 18 * mag).toFixed(2)),
+      opacity: Number(Math.min(0.92, mag * 0.92).toFixed(3)),
+    },
+    {
+      xShiftUnits: Number((dirB * 28 * mag).toFixed(2)),
+      opacity: Number(Math.min(0.96, mag * 0.96).toFixed(3)),
+    },
+    {
+      xShiftUnits: Number((dirC * 14 * mag).toFixed(2)),
+      opacity: Number(Math.min(0.86, mag * 0.86).toFixed(3)),
+    },
+  ];
+}
+
+/** Subtle monochrome counter-displaced ghost echo during strongest burst frames only. */
+export function computeBarcodeEchoOffset(progressRatio: number): BarcodeEchoState {
+  const active = getActiveBurst(progressRatio);
+  if (!active || active.env < 0.18) {
+    return { xShiftUnits: 0, opacity: 0 };
+  }
+  const { window: w, env, localT } = active;
+  const step = Math.floor(localT * 6);
+  const spike = step === 2 || step === 3 ? 1 : 0.45;
+  const dir = step % 2 === 0 ? -w.polarity : w.polarity;
+  return {
+    xShiftUnits: Number((dir * 12 * env * spike).toFixed(2)),
+    opacity: Number(Math.min(0.34, env * spike * 0.34).toFixed(3)),
+  };
+}
+
+/**
+ * Traveling vertical scan distortion bar moving progressively left -> right
+ * strictly following indicator progress inside the center barcode span.
+ */
+export function computeBarcodeScanDistortion(progressRatio: number): BarcodeScanState {
+  const p = clampProgress01(progressRatio);
+  if (p <= 0.04 || p >= 0.96) {
+    return { xNorm: 0, widthNorm: 0.048, xShiftUnits: 0, opacity: 0 };
+  }
+  const centerProgress = (p - 0.04) / (0.96 - 0.04);
+  const widthNorm = 0.048;
+  const xNorm = Math.max(0, Math.min(1 - widthNorm, centerProgress * (1 - widthNorm)));
+  const burst = getActiveBurst(p);
+  const step = burst ? Math.floor(burst.localT * 6) : 0;
+  const xShiftUnits = burst ? (step % 2 === 0 ? 1 : -1) * 10 * burst.env : 0;
+  const baseOpacity = 0.14;
+  const opacity = burst ? Math.min(0.88, baseOpacity + burst.env * 0.72) : baseOpacity;
+  return {
+    xNorm: Number(xNorm.toFixed(4)),
+    widthNorm,
+    xShiftUnits: Number(xShiftUnits.toFixed(2)),
+    opacity: Number(opacity.toFixed(3)),
+  };
+}
+
+export interface FullRowGlitchState {
+  /** Whether a coordinated burst frame is currently active. */
+  active: boolean;
+  /** Unified horizontal shift in pixels applied to the active row indicator + contrast text. */
+  xShiftPx: number;
+  /** Subtle digital skew angle in degrees applied strictly during peak burst frames. */
+  skewDeg: number;
+  /** Very subtle horizontal chromatic displacement in pixels (0 outside burst). */
+  chromaticOffsetPx: number;
+  /** Opacity for the ultra-thin chromatic text-shadow fringe in [0, 0.42]. */
+  chromaticOpacity: number;
+}
+
+/**
+ * Coordinates the active category's LEFT LABEL + CENTER BARCODE + RIGHT YEAR as one
+ * unified digital signal-interference unit during the 4 short burst windows.
+ * Returns strictly zero/inactive outside bursts and at start/end of the 6-second cycle.
+ */
+export function computeFullRowGlitch(progressRatio: number): FullRowGlitchState {
+  const active = getActiveBurst(progressRatio);
+  if (!active || active.env < 0.08) {
+    return {
+      active: false,
+      xShiftPx: 0,
+      skewDeg: 0,
+      chromaticOffsetPx: 0,
+      chromaticOpacity: 0,
+    };
+  }
+
+  const { window: w, env, localT } = active;
+  // 6 crisp stepped sub-frames inside each short burst window
+  const step = Math.floor(localT * 6);
+  const dir = step % 2 === 0 ? w.polarity : -w.polarity;
+  const spike = step === 2 || step === 3 ? 1.0 : step === 1 || step === 4 ? 0.72 : 0.42;
+  const mag = env * spike;
+
+  return {
+    active: true,
+    xShiftPx: Number((dir * 4.5 * mag).toFixed(2)),
+    skewDeg: Number((-dir * 3.8 * mag).toFixed(2)),
+    chromaticOffsetPx: Number((dir * 1.4 * mag).toFixed(2)),
+    chromaticOpacity: Number(Math.min(0.42, mag * 0.42).toFixed(3)),
+  };
 }
