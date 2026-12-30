@@ -6,6 +6,7 @@ import {
   createIdleSnapshot,
   decayValue,
   normalizeScrollVelocity,
+  type HoverVariant,
   type InteractionSnapshot,
 } from './types';
 
@@ -38,6 +39,19 @@ function isMeaningfulTarget(target: EventTarget | null): HTMLElement | null {
   if (!(match instanceof HTMLElement)) return null;
   if (match.closest(EXCLUDED_SELECTOR)) return null;
   return match;
+}
+
+function detectHoverVariant(el: HTMLElement): HoverVariant {
+  if (el.classList.contains('site-nav-link') || el.closest('#site-navigation-overlay nav')) {
+    return 'nav';
+  }
+  if (
+    el.closest('[aria-roledescription="carousel"]') ||
+    el.classList.contains('leadership-artifact-frame')
+  ) {
+    return 'media';
+  }
+  return 'default';
 }
 
 /**
@@ -164,7 +178,7 @@ export class SoundInteractionManager {
 
     const w = Math.max(1, window.innerWidth || 1);
     const xNorm = clampRange((event.clientX / w) * 2 - 1, -1, 1);
-    this.composition.triggerHoverAccent(xNorm);
+    this.composition.triggerHoverAccent(xNorm, detectHoverVariant(el));
   }
 
   private handlePointerOut(event: PointerEvent) {
@@ -183,7 +197,7 @@ export class SoundInteractionManager {
     const touch = event.touches?.[0];
     const w = Math.max(1, window.innerWidth || 1);
     const xNorm = touch ? clampRange((touch.clientX / w) * 2 - 1, -1, 1) : 0;
-    this.composition.triggerHoverAccent(xNorm);
+    this.composition.triggerHoverAccent(xNorm, detectHoverVariant(el));
   }
 
   private computeElementPan(el: HTMLElement, clientX?: number, usePointerX = true): number {
@@ -205,8 +219,8 @@ export class SoundInteractionManager {
     const el = isMeaningfulTarget(event.target);
     if (!el) return;
 
-    // Certificate carousel slide buttons fire their own dedicated delicate harmonic click
-    if (el.closest('[aria-roledescription="carousel"] button')) return;
+    // Certificate carousel controls fire their own dedicated detent / navigation sounds
+    if (el.closest('[aria-roledescription="carousel"] button, [aria-roledescription="carousel"] a')) return;
     // Controls with dedicated animation-matched foley skip the generic click micro-tick
     if (el.closest('[data-sound-custom="true"]')) return;
 
@@ -231,7 +245,7 @@ export class SoundInteractionManager {
     // Native buttons, links, and summary elements automatically emit a click event on Enter/Space
     const tag = el.tagName.toLowerCase();
     if (tag === 'button' || tag === 'a' || tag === 'summary') return;
-    if (el.closest('[aria-roledescription="carousel"] button')) return;
+    if (el.closest('[aria-roledescription="carousel"] button, [aria-roledescription="carousel"] a')) return;
     if (el.closest('[data-sound-custom="true"]')) return;
 
     this.lastKeyTriggerAtMs = performance.now();

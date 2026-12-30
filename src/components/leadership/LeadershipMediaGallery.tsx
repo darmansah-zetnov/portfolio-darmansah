@@ -20,7 +20,7 @@ export function LeadershipMediaGallery({
   language,
   onSelect,
 }: LeadershipMediaGalleryProps) {
-  const { triggerInteractionSound } = useSound();
+  const { triggerStepSound } = useSound();
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
@@ -61,7 +61,7 @@ export function LeadershipMediaGallery({
     if (nextIndex >= 0) {
       event.preventDefault();
       const target = artifacts[nextIndex];
-      triggerInteractionSound(0);
+      triggerStepSound(nextIndex > currentIndex ? 1 : -1, nextIndex > currentIndex ? 0.25 : -0.25);
       onSelect(target.id);
       itemRefs.current[nextIndex]?.focus();
     }
@@ -84,9 +84,12 @@ export function LeadershipMediaGallery({
                 itemRefs.current[idx] = el;
               }}
               type="button"
+              data-sound-custom="true"
               onClick={() => {
                 if (item.id === activeId) return;
-                triggerInteractionSound(0);
+                const activeIndex = artifacts.findIndex((entry) => entry.id === activeId);
+                const dir = idx >= activeIndex ? 1 : -1;
+                triggerStepSound(dir, dir * 0.22);
                 onSelect(item.id);
               }}
               aria-pressed={isActive}

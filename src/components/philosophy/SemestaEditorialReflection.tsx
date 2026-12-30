@@ -1,5 +1,6 @@
 import { useCallback, useId, useMemo, useState } from 'react';
 import { ArrowDownRight } from 'lucide-react';
+import { useSound } from '../../context/SoundContext';
 import type { LanguageCode } from '../../data/philosophy';
 
 interface SemestaEditorialReflectionProps {
@@ -57,6 +58,7 @@ export function SemestaEditorialReflection({
   language,
   reflectionLabel,
 }: SemestaEditorialReflectionProps) {
+  const { triggerPanelSound } = useSound();
   const [isExpanded, setIsExpanded] = useState(false);
   const expansionId = useId();
 
@@ -69,8 +71,12 @@ export function SemestaEditorialReflection({
 
   const handleToggle = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
-    setIsExpanded((prev) => !prev);
-  }, []);
+    setIsExpanded((prev) => {
+      const next = !prev;
+      triggerPanelSound(next, 0);
+      return next;
+    });
+  }, [triggerPanelSound]);
 
   return (
     <div
@@ -93,6 +99,7 @@ export function SemestaEditorialReflection({
               {' '}
               <button
                 type="button"
+                data-sound-custom="true"
                 aria-expanded={isExpanded}
                 aria-controls={expansionId}
                 onClick={handleToggle}
@@ -129,6 +136,7 @@ export function SemestaEditorialReflection({
                           {' '}
                           <button
                             type="button"
+                            data-sound-custom="true"
                             aria-expanded={isExpanded}
                             aria-controls={expansionId}
                             tabIndex={isExpanded ? 0 : -1}

@@ -2,27 +2,41 @@ import { AudioEngine } from './AudioEngine';
 import {
   GLOBAL_SONIC_PROFILE,
   INTERACTION_SFX_TRIM_GAIN,
+  computeCarouselPanFromDirection,
   computePanFromPointer,
   computeScrollModulation,
+  computeZoomPitchScale,
   isCooldownElapsed,
   shouldPlayRouteFallbackClick,
+  type HoverVariant,
   type InteractionSnapshot,
 } from './types';
 
-const MIN_HOVER_INTERVAL_MS = 180;
-const MIN_CLICK_INTERVAL_MS = 95;
+const MIN_HOVER_INTERVAL_MS = 165;
+const MIN_CLICK_INTERVAL_MS = 90;
 const MIN_MENU_INTERVAL_MS = 160;
 const MIN_LIGHTS_INTERVAL_MS = 180;
 const MIN_LANG_INTERVAL_MS = 110;
 const MIN_NAV_INTERVAL_MS = 180;
 const MIN_CERT_CLICK_INTERVAL_MS = 85;
+const MIN_PANEL_INTERVAL_MS = 120;
+const MIN_VIEWER_INTERVAL_MS = 150;
+const MIN_ZOOM_INTERVAL_MS = 80;
+const MIN_STEP_INTERVAL_MS = 65;
 
 /**
- * Tactile futuristic UI sound engine inspired by the analyzed reference recording:
- * zero background drones, zero piano chimes, razor-clean precision digital clicks
- * (`525 Hz` body + `7200 -> 6300 Hz` crystalline double-ping), subtle `7400 Hz`
- * hover micro-ticks, and short portal transition pulse. Preserves the delicate
- * certificate-transition click completely untouched.
+ * Architectural Glass & Ceramic UI sound engine tailored to the Jamaludin
+ * Darmansah portfolio:
+ * - Inspired by the precision tactile discipline of the reference recording
+ *   (tight ceramic double-transient clicks, feather-light dry micro-detents,
+ *   and seamless click-to-portal transitions)
+ * - Softened and harmonically tuned to the site's warm D-major / Lydian palette
+ *   (zero harsh 7.4 kHz needle spikes, zero background drones)
+ * - Envelope durations matched to the site's real CSS/GSAP choreography:
+ *   radial menu aperture (760/640ms), lights wave (780ms), global radial
+ *   route transition (620/640ms), accordion fold (360ms), FLIP viewer (300ms).
+ * - Preserves the beloved certificate-transition FM micro-grain + detent,
+ *   enriched with directional stereo pan and gentle harmonic progression.
  */
 export class AmbientComposition {
   private readonly engine: AudioEngine;
@@ -42,6 +56,10 @@ export class AmbientComposition {
   private lastLangAtMs = 0;
   private lastNavAtMs = 0;
   private lastCertClickAtMs = 0;
+  private lastPanelAtMs = 0;
+  private lastViewerAtMs = 0;
+  private lastZoomAtMs = 0;
+  private lastStepAtMs = 0;
 
   constructor(engine: AudioEngine) {
     this.engine = engine;
@@ -55,9 +73,6 @@ export class AmbientComposition {
     const profile = GLOBAL_SONIC_PROFILE;
     const now = ctx.currentTime;
 
-    // Independent gain bus exclusively for user interaction sound effects
-    // (hover, click, navigation fallback click, certificate transition click).
-    // Preserves original timbre, filters, pan, and master gain untouched.
     const interactionDryGain = ctx.createGain();
     interactionDryGain.gain.setValueAtTime(INTERACTION_SFX_TRIM_GAIN, now);
     this.engine.connectOutput(interactionDryGain, { dry: true, reverb: false, delay: false });
@@ -92,16 +107,29 @@ export class AmbientComposition {
   ) {
     const safePan =
       typeof pan === 'number' && Number.isFinite(pan)
-        ? Math.max(-0.55, Math.min(0.55, pan))
+        ? Math.max(-0.52, Math.min(0.52, pan))
         : 0;
     if (this.engine.hasStereoPanner && Math.abs(safePan) > 0.005) {
       const panner = ctx.createStereoPanner();
       panner.pan.setValueAtTime(safePan, ctx.currentTime);
       node.connect(panner);
-      this.routeLayerDOutput(panner, { ...routing, isUserInteraction: true });
+      this.routeInteractionOutput(panner, routing);
       return;
     }
-    this.routeLayerDOutput(node, { ...routing, isUserInteraction: true });
+    this.routeInteractionOutput(node, routing);
+  }
+
+  private routeInteractionOutput(
+    node: AudioNode,
+    options: { dry: boolean; reverb: boolean; delay: boolean }
+  ) {
+    if (this.interactionDryGain && this.interactionReverbGain && this.interactionDelayGain) {
+      if (options.dry) node.connect(this.interactionDryGain);
+      if (options.reverb) node.connect(this.interactionReverbGain);
+      if (options.delay) node.connect(this.interactionDelayGain);
+      return;
+    }
+    this.engine.connectOutput(node, options);
   }
 
   /**
@@ -120,7 +148,7 @@ export class AmbientComposition {
   }
 
   setAmbientTrimGain(_gain: number) {
-    // Background ambient layers have been removed; kept as no-op for API compatibility.
+    // Kept as no-op for API compatibility.
   }
 
   setInteractionSfxGain(gain: number) {
@@ -149,58 +177,130 @@ export class AmbientComposition {
     });
 
     const targetPan = computePanFromPointer(snapshot.pointerX, profile.stereoWidth);
-    this.engine.setStereoPan(targetPan * 0.45, 0.38);
-  }
-
-  private routeLayerDOutput(
-    node: AudioNode,
-    options: { dry: boolean; reverb: boolean; delay: boolean; isUserInteraction: boolean }
-  ) {
-    if (options.isUserInteraction && this.interactionDryGain && this.interactionReverbGain && this.interactionDelayGain) {
-      if (options.dry) node.connect(this.interactionDryGain);
-      if (options.reverb) node.connect(this.interactionReverbGain);
-      if (options.delay) node.connect(this.interactionDelayGain);
-      return;
-    }
-    this.engine.connectOutput(node, {
-      dry: options.dry,
-      reverb: options.reverb,
-      delay: options.delay,
-    });
+    this.engine.setStereoPan(targetPan * 0.42, 0.38);
   }
 
   /**
-   * Core Pixelvault-style precision digital UI click analyzed from the reference
-   * recording:
-   *  1. Crisp damped low-mid body (~430–560 Hz, ~48 ms exponential decay)
-   *  2. Immediate ultra-clean metallic spark (~6200–7400 Hz, ~16 ms)
-   *  3. Signature second crystalline ring at +24 ms (~5100–6600 Hz, ~52–90 ms)
-   * Zero swoosh, zero piano tone, razor-clean futuristic tactile feedback.
+   * Short filtered noise micro-impulse that adds genuine physical ceramic/glass
+   * tactility without sounding digital or harsh.
    */
-  private playPixelvaultClick(
+  private playMicroImpulse(
     ctx: AudioContext,
     options: {
-      bodyHz: number;
-      sparkHz: number;
-      ringHz: number;
-      tailSec: number;
-      level: number;
+      startTime: number;
+      centerHz: number;
+      q: number;
+      durationSec: number;
+      gain: number;
       pan: number;
       useReverb?: boolean;
     }
   ) {
-    const now = ctx.currentTime;
-    const lvl = Math.max(0.2, Math.min(1.2, options.level));
+    const noiseBuffer = this.engine.getNoiseBuffer();
+    if (!noiseBuffer) return;
 
-    // 1. Solid tactile body (~525 Hz default)
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(options.centerHz, options.startTime);
+    filter.Q.setValueAtTime(options.q, options.startTime);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, options.startTime);
+    env.gain.linearRampToValueAtTime(options.gain, options.startTime + 0.0014);
+    env.gain.exponentialRampToValueAtTime(0.0001, options.startTime + options.durationSec);
+
+    src.connect(filter).connect(env);
+    this.connectWithPan(ctx, env, options.pan, {
+      dry: true,
+      reverb: Boolean(options.useReverb),
+      delay: false,
+    });
+    const maxOffset = Math.max(0, noiseBuffer.duration - options.durationSec - 0.02);
+    const offset = Math.random() * maxOffset;
+    src.start(options.startTime, offset, options.durationSec + 0.01);
+  }
+
+  /**
+   * Soft filtered air sweep synchronized to spatial UI motion (radial aperture,
+   * light wave, accordion fold, FLIP media viewer).
+   */
+  private playFilteredAirSweep(
+    ctx: AudioContext,
+    options: {
+      startTime: number;
+      fromHz: number;
+      toHz: number;
+      durationSec: number;
+      q: number;
+      gain: number;
+      pan: number;
+      useReverb?: boolean;
+    }
+  ) {
+    const noiseBuffer = this.engine.getNoiseBuffer();
+    if (!noiseBuffer) return;
+
+    const t0 = options.startTime;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    src.loop = true;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(options.fromHz, t0);
+    bp.frequency.exponentialRampToValueAtTime(options.toHz, t0 + options.durationSec);
+    bp.Q.setValueAtTime(options.q, t0);
+
+    const env = ctx.createGain();
+    const peakTime = t0 + options.durationSec * 0.28;
+    env.gain.setValueAtTime(0.0001, t0);
+    env.gain.linearRampToValueAtTime(options.gain, peakTime);
+    env.gain.exponentialRampToValueAtTime(0.0001, t0 + options.durationSec);
+
+    src.connect(bp).connect(env);
+    this.connectWithPan(ctx, env, options.pan, {
+      dry: true,
+      reverb: Boolean(options.useReverb),
+      delay: false,
+    });
+    src.start(t0, Math.random() * 0.2);
+    src.stop(t0 + options.durationSec + 0.02);
+  }
+
+  /**
+   * Core Architectural Glass & Ceramic tactile click — preserves the signature
+   * crisp double-transient rhythm of the reference recording while replacing
+   * piercing 7.2 kHz sine needles with warm machined ceramic + silky sapphire
+   * harmonics tuned to the portfolio's acoustic palette.
+   */
+  private playTactileDetent(
+    ctx: AudioContext,
+    options: {
+      bodyHz: number;
+      impulseHz: number;
+      ringHz?: number;
+      ringDelaySec?: number;
+      tailSec: number;
+      level: number;
+      pan: number;
+      useReverb?: boolean;
+      useDelay?: boolean;
+    }
+  ) {
+    const now = ctx.currentTime;
+    const lvl = Math.max(0.18, Math.min(1.2, options.level));
+
+    // 1. Damped ceramic body (warm tactile weight)
     const body = ctx.createOscillator();
     const bodyEnv = ctx.createGain();
     body.type = 'sine';
-    body.frequency.setValueAtTime(options.bodyHz * 1.04, now);
-    body.frequency.exponentialRampToValueAtTime(options.bodyHz * 0.94, now + 0.045);
+    body.frequency.setValueAtTime(options.bodyHz * 1.07, now);
+    body.frequency.exponentialRampToValueAtTime(options.bodyHz * 0.86, now + 0.042);
     bodyEnv.gain.setValueAtTime(0.0001, now);
-    bodyEnv.gain.linearRampToValueAtTime(0.16 * lvl, now + 0.0016);
-    bodyEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.056);
+    bodyEnv.gain.linearRampToValueAtTime(0.145 * lvl, now + 0.0018);
+    bodyEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.052);
     body.connect(bodyEnv);
     this.connectWithPan(ctx, bodyEnv, options.pan, {
       dry: true,
@@ -208,55 +308,54 @@ export class AmbientComposition {
       delay: false,
     });
     body.start(now);
-    body.stop(now + 0.064);
+    body.stop(now + 0.06);
 
-    // 2. Attack crystalline spark (~7200 Hz default, tight 16 ms)
-    const spark = ctx.createOscillator();
-    const sparkFilter = ctx.createBiquadFilter();
-    const sparkEnv = ctx.createGain();
-    spark.type = 'sine';
-    spark.frequency.setValueAtTime(options.sparkHz, now);
-    spark.frequency.exponentialRampToValueAtTime(options.sparkHz * 0.9, now + 0.015);
-    sparkFilter.type = 'bandpass';
-    sparkFilter.frequency.setValueAtTime(options.sparkHz, now);
-    sparkFilter.Q.setValueAtTime(1.6, now);
-    sparkEnv.gain.setValueAtTime(0.0001, now);
-    sparkEnv.gain.linearRampToValueAtTime(0.095 * lvl, now + 0.0012);
-    sparkEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
-    spark.connect(sparkFilter).connect(sparkEnv);
-    this.connectWithPan(ctx, sparkEnv, options.pan, {
-      dry: true,
-      reverb: false,
-      delay: false,
+    // 2. Micro-physical ceramic/glass transient impulse (replaces harsh 7.2kHz sine spark)
+    this.playMicroImpulse(ctx, {
+      startTime: now,
+      centerHz: options.impulseHz,
+      q: 2.2,
+      durationSec: 0.011,
+      gain: 0.11 * lvl,
+      pan: options.pan,
+      useReverb: false,
     });
-    spark.start(now);
-    spark.stop(now + 0.024);
 
-    // 3. Signature delayed crystalline ring (+24 ms, ~6300 Hz default)
-    const ringStart = now + 0.024;
-    const ring = ctx.createOscillator();
-    const ringEnv = ctx.createGain();
-    ring.type = 'sine';
-    ring.frequency.setValueAtTime(options.ringHz, ringStart);
-    ring.frequency.exponentialRampToValueAtTime(options.ringHz * 0.985, ringStart + options.tailSec);
-    ringEnv.gain.setValueAtTime(0.0001, ringStart);
-    ringEnv.gain.linearRampToValueAtTime(0.072 * lvl, ringStart + 0.0018);
-    ringEnv.gain.exponentialRampToValueAtTime(0.0001, ringStart + options.tailSec);
-    ring.connect(ringEnv);
-    this.connectWithPan(ctx, ringEnv, options.pan, {
-      dry: true,
-      reverb: Boolean(options.useReverb),
-      delay: false,
-    });
-    ring.start(ringStart);
-    ring.stop(ringStart + options.tailSec + 0.008);
+    // 3. Signature delayed glassy harmonic reply (+22ms, silky 2.3–3.5 kHz range)
+    if (options.ringHz && options.ringHz > 0) {
+      const ringStart = now + (options.ringDelaySec ?? 0.022);
+      const ring = ctx.createOscillator();
+      const ringFilter = ctx.createBiquadFilter();
+      const ringEnv = ctx.createGain();
+
+      ring.type = 'sine';
+      ring.frequency.setValueAtTime(options.ringHz, ringStart);
+      ring.frequency.exponentialRampToValueAtTime(options.ringHz * 0.992, ringStart + options.tailSec);
+
+      ringFilter.type = 'lowpass';
+      ringFilter.frequency.setValueAtTime(Math.min(4800, options.ringHz * 1.45), ringStart);
+
+      ringEnv.gain.setValueAtTime(0.0001, ringStart);
+      ringEnv.gain.linearRampToValueAtTime(0.048 * lvl, ringStart + 0.0028);
+      ringEnv.gain.exponentialRampToValueAtTime(0.0001, ringStart + options.tailSec);
+
+      ring.connect(ringFilter).connect(ringEnv);
+      this.connectWithPan(ctx, ringEnv, options.pan, {
+        dry: true,
+        reverb: Boolean(options.useReverb),
+        delay: Boolean(options.useDelay),
+      });
+      ring.start(ringStart);
+      ring.stop(ringStart + options.tailSec + 0.01);
+    }
   }
 
   /**
-   * Subtle Pixelvault thumbnail/scroll micro-tick (~7400 Hz crisp 9 ms tick +
-   * faint 160 Hz damped thump). Quiet, dry, ultra-clean on hover & touch.
+   * Feather-light dry micro-tick on hover/touch — differentiated subtly by
+   * element scale so large editorial nav links feel calmer & deeper while
+   * compact buttons and media frames stay crisp and responsive.
    */
-  triggerHoverAccent(pointerXNorm = 0) {
+  triggerHoverAccent(pointerXNorm = 0, variant: HoverVariant = 'default') {
     if (!this.engine.isRunning) return;
     const ctx = this.engine.context;
     if (!ctx) return;
@@ -266,37 +365,42 @@ export class AmbientComposition {
     this.lastHoverAtMs = nowMs;
 
     const now = ctx.currentTime;
-    const pan = pointerXNorm * 0.35;
+    const pan = pointerXNorm * 0.32;
 
-    const tick = ctx.createOscillator();
-    const tickEnv = ctx.createGain();
-    tick.type = 'sine';
-    tick.frequency.setValueAtTime(7400 + (Math.random() * 240 - 120), now);
-    tickEnv.gain.setValueAtTime(0.0001, now);
-    tickEnv.gain.linearRampToValueAtTime(0.022, now + 0.0008);
-    tickEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.011);
-    tick.connect(tickEnv);
-    this.connectWithPan(ctx, tickEnv, pan, { dry: true, reverb: false, delay: false });
-    tick.start(now);
-    tick.stop(now + 0.015);
+    const isNav = variant === 'nav';
+    const isMedia = variant === 'media';
+    const impulseHz = (isNav ? 2450 : isMedia ? 3100 : 3750) + (Math.random() * 180 - 90);
+    const bodyHz = isNav ? 210 : isMedia ? 245 : 275;
+    const gainScale = isNav ? 0.85 : isMedia ? 0.92 : 1.0;
 
+    // Soft ceramic brush impulse (warm, zero harshness)
+    this.playMicroImpulse(ctx, {
+      startTime: now,
+      centerHz: impulseHz,
+      q: isNav ? 2.6 : 3.1,
+      durationSec: isNav ? 0.014 : 0.009,
+      gain: 0.036 * gainScale,
+      pan,
+      useReverb: isNav,
+    });
+
+    // Subtle damped velvet body tap
     const thump = ctx.createOscillator();
     const thumpEnv = ctx.createGain();
     thump.type = 'sine';
-    thump.frequency.setValueAtTime(165, now);
-    thump.frequency.exponentialRampToValueAtTime(125, now + 0.012);
+    thump.frequency.setValueAtTime(bodyHz, now);
+    thump.frequency.exponentialRampToValueAtTime(bodyHz * 0.72, now + 0.016);
     thumpEnv.gain.setValueAtTime(0.0001, now);
-    thumpEnv.gain.linearRampToValueAtTime(0.032, now + 0.0012);
-    thumpEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
+    thumpEnv.gain.linearRampToValueAtTime(0.026 * gainScale, now + 0.0014);
+    thumpEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
     thump.connect(thumpEnv);
     this.connectWithPan(ctx, thumpEnv, pan, { dry: true, reverb: false, delay: false });
     thump.start(now);
-    thump.stop(now + 0.022);
+    thump.stop(now + 0.026);
   }
 
   /**
-   * Clean Pixelvault UI tap for general buttons, social links, email, and
-   * viewer/gallery controls.
+   * Clean tactile detent for general controls, social links, and secondary actions.
    */
   triggerClickAccent(pointerXNorm = 0) {
     if (!this.engine.isRunning) return;
@@ -307,21 +411,47 @@ export class AmbientComposition {
     if (!isCooldownElapsed(this.lastClickAtMs, nowMs, MIN_CLICK_INTERVAL_MS)) return;
     this.lastClickAtMs = nowMs;
 
-    this.playPixelvaultClick(ctx, {
-      bodyHz: 500,
-      sparkHz: 7000,
-      ringHz: 6100,
-      tailSec: 0.055,
-      level: 0.78,
-      pan: pointerXNorm * 0.32,
+    this.playTactileDetent(ctx, {
+      bodyHz: 465,
+      impulseHz: 3250,
+      ringHz: 2637.02, // E7 softened through lowpass for silky glass shimmer
+      ringDelaySec: 0.02,
+      tailSec: 0.052,
+      level: 0.8,
+      pan: pointerXNorm * 0.3,
       useReverb: false,
     });
   }
 
   /**
-   * Signature Pixelvault overlay open/close click (MENU -> CLOSE / Escape).
-   * Open: crisp 525 Hz / 7200 -> 6300 Hz crystalline double-ping.
-   * Close: subtly tighter/lower 460 Hz / 6500 -> 5500 Hz settle ping.
+   * Dry watch-detent step micro-click inspired by the reference's crisp
+   * thumbnail stepping — ideal for prev/next pagination and gallery switching.
+   */
+  triggerSelectionStep(direction = 1, pan = 0) {
+    if (!this.engine.isRunning) return;
+    const ctx = this.engine.context;
+    if (!ctx) return;
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (!isCooldownElapsed(this.lastStepAtMs, nowMs, MIN_STEP_INTERVAL_MS)) return;
+    this.lastStepAtMs = nowMs;
+
+    const forward = direction >= 0;
+    this.playTactileDetent(ctx, {
+      bodyHz: forward ? 495 : 440,
+      impulseHz: forward ? 3500 : 3000,
+      ringHz: forward ? 2349.32 : 2093.0, // D7 / C7 softened via LPF — super tight crisp tick
+      ringDelaySec: 0.016,
+      tailSec: 0.036,
+      level: 0.72,
+      pan: pan !== 0 ? pan * 0.32 : computeCarouselPanFromDirection(direction),
+      useReverb: false,
+    });
+  }
+
+  /**
+   * Radial MENU / CLOSE aperture synchronized with CSS clip-path animation
+   * (760ms open cubic-bezier(0.22,1,0.36,1) / 640ms close cubic-bezier(0.65,0,0.35,1)).
    */
   triggerMenuToggle(opening: boolean, pan = 0.32) {
     if (!this.engine.isRunning) return;
@@ -332,19 +462,53 @@ export class AmbientComposition {
     if (!isCooldownElapsed(this.lastMenuAtMs, nowMs, MIN_MENU_INTERVAL_MS)) return;
     this.lastMenuAtMs = nowMs;
 
-    this.playPixelvaultClick(ctx, {
-      bodyHz: opening ? 525 : 460,
-      sparkHz: opening ? 7200 : 6500,
-      ringHz: opening ? 6300 : 5500,
-      tailSec: opening ? 0.082 : 0.068,
-      level: opening ? 1.0 : 0.92,
+    const now = ctx.currentTime;
+
+    // 1. Crisp anchor detent
+    this.playTactileDetent(ctx, {
+      bodyHz: opening ? 493.88 : 440, // B4 / A4 warm architectural pair
+      impulseHz: opening ? 3350 : 2850,
+      ringHz: opening ? 2959.96 : 2349.32, // F#7 / D7 softened glass reply
+      ringDelaySec: 0.022,
+      tailSec: opening ? 0.095 : 0.072,
+      level: opening ? 0.96 : 0.88,
       pan,
       useReverb: true,
     });
+
+    // 2. Smooth expanding/contracting radial aperture breath
+    this.playFilteredAirSweep(ctx, {
+      startTime: now + 0.012,
+      fromHz: opening ? 420 : 1280,
+      toHz: opening ? 1520 : 340,
+      durationSec: opening ? 0.42 : 0.31,
+      q: 1.35,
+      gain: opening ? 0.042 : 0.036,
+      pan,
+      useReverb: true,
+    });
+
+    // 3. Faint harmonic veil matching the staggered typography reveal
+    const swell = ctx.createOscillator();
+    const swellEnv = ctx.createGain();
+    swell.type = 'sine';
+    const startHz = opening ? 587.33 : 493.88; // D5 / B4
+    const endHz = opening ? 739.99 : 369.99; // F#5 / F#4
+    swell.frequency.setValueAtTime(startHz, now + 0.025);
+    swell.frequency.exponentialRampToValueAtTime(endHz, now + (opening ? 0.36 : 0.26));
+    swellEnv.gain.setValueAtTime(0.0001, now + 0.025);
+    swellEnv.gain.linearRampToValueAtTime(opening ? 0.024 : 0.018, now + (opening ? 0.11 : 0.07));
+    swellEnv.gain.exponentialRampToValueAtTime(0.0001, now + (opening ? 0.44 : 0.31));
+    swell.connect(swellEnv);
+    this.connectWithPan(ctx, swellEnv, pan * 0.65, { dry: true, reverb: true, delay: false });
+    swell.start(now + 0.025);
+    swell.stop(now + 0.48);
   }
 
   /**
-   * Pixelvault-style optical click for LIGHTS ON / OFF theme switching.
+   * LIGHTS ON / OFF circular color-wave switch synchronized to the 780ms sweep.
+   * ON: brightens gracefully like daylight washing over paper (F#5 + A5 glass).
+   * OFF: dims smoothly into serene OLED silence (D4 warm settle).
    */
   triggerLightsToggle(lightsOn: boolean, pan = -0.32) {
     if (!this.engine.isRunning) return;
@@ -355,19 +519,53 @@ export class AmbientComposition {
     if (!isCooldownElapsed(this.lastLightsAtMs, nowMs, MIN_LIGHTS_INTERVAL_MS)) return;
     this.lastLightsAtMs = nowMs;
 
-    this.playPixelvaultClick(ctx, {
-      bodyHz: lightsOn ? 560 : 430,
-      sparkHz: lightsOn ? 7400 : 6200,
-      ringHz: lightsOn ? 6600 : 5100,
-      tailSec: lightsOn ? 0.086 : 0.074,
-      level: lightsOn ? 0.96 : 0.9,
+    const now = ctx.currentTime;
+
+    this.playTactileDetent(ctx, {
+      bodyHz: lightsOn ? 523.25 : 392.0, // C5 optical lift / G4 calm settle
+      impulseHz: lightsOn ? 3600 : 2550,
+      ringHz: lightsOn ? 2959.96 : 1975.53, // F#7 bright / B6 dim
+      ringDelaySec: 0.02,
+      tailSec: lightsOn ? 0.11 : 0.088,
+      level: lightsOn ? 0.94 : 0.88,
       pan,
       useReverb: true,
+    });
+
+    // Optical wave air wash (~440ms matches the leading edge of the 780ms circle wave)
+    this.playFilteredAirSweep(ctx, {
+      startTime: now + 0.015,
+      fromHz: lightsOn ? 460 : 1650,
+      toHz: lightsOn ? 2250 : 300,
+      durationSec: lightsOn ? 0.46 : 0.4,
+      q: 1.15,
+      gain: lightsOn ? 0.036 : 0.034,
+      pan,
+      useReverb: true,
+    });
+
+    // Soft glass harmonic chord blooming gently behind the wave
+    const freqs = lightsOn ? [587.33, 880.0] : [293.66, 440.0]; // D5+A5 vs D4+A4
+    freqs.forEach((hz, idx) => {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      const start = now + 0.03 + idx * 0.035;
+      const dur = lightsOn ? 0.48 : 0.38;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(hz, start);
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.linearRampToValueAtTime(lightsOn ? 0.022 : 0.026, start + 0.075);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(env);
+      this.connectWithPan(ctx, env, pan * 0.5, { dry: true, reverb: true, delay: lightsOn });
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
     });
   }
 
   /**
-   * Tight Pixelvault micro-click switch for ID ON / OFF language toggle.
+   * Tight precision micro-switch for ID ON / OFF language toggle.
+   * Dry and understated to match the subtle 480ms ink transition.
    */
   triggerLanguageToggle(isIndonesian: boolean, pan = -0.32) {
     if (!this.engine.isRunning) return;
@@ -378,41 +576,58 @@ export class AmbientComposition {
     if (!isCooldownElapsed(this.lastLangAtMs, nowMs, MIN_LANG_INTERVAL_MS)) return;
     this.lastLangAtMs = nowMs;
 
-    this.playPixelvaultClick(ctx, {
-      bodyHz: isIndonesian ? 540 : 470,
-      sparkHz: isIndonesian ? 7200 : 6400,
-      ringHz: isIndonesian ? 6400 : 5600,
-      tailSec: isIndonesian ? 0.058 : 0.052,
-      level: isIndonesian ? 0.85 : 0.82,
+    this.playTactileDetent(ctx, {
+      bodyHz: isIndonesian ? 520 : 445,
+      impulseHz: isIndonesian ? 3450 : 2900,
+      ringHz: isIndonesian ? 2959.96 : 2349.32,
+      ringDelaySec: 0.018,
+      tailSec: isIndonesian ? 0.056 : 0.048,
+      level: isIndonesian ? 0.84 : 0.8,
       pan,
       useReverb: false,
     });
   }
 
   /**
-   * Immediate crisp Pixelvault signature click confirming SOUND ON.
+   * Poised acoustic signature confirming SOUND ON (warm D5+A5 glass bloom).
    */
   triggerSoundToggleConfirm(pan = 0.25) {
     if (!this.engine.isRunning) return;
     const ctx = this.engine.context;
     if (!ctx) return;
 
-    this.playPixelvaultClick(ctx, {
-      bodyHz: 525,
-      sparkHz: 7200,
-      ringHz: 6300,
-      tailSec: 0.078,
-      level: 0.95,
+    const now = ctx.currentTime;
+    this.playTactileDetent(ctx, {
+      bodyHz: 493.88,
+      impulseHz: 3300,
+      ringHz: 2349.32,
+      ringDelaySec: 0.022,
+      tailSec: 0.095,
+      level: 0.92,
       pan,
       useReverb: true,
     });
+
+    const bloom = ctx.createOscillator();
+    const bloomEnv = ctx.createGain();
+    bloom.type = 'sine';
+    bloom.frequency.setValueAtTime(587.33, now + 0.028); // D5
+    bloomEnv.gain.setValueAtTime(0.0001, now + 0.028);
+    bloomEnv.gain.linearRampToValueAtTime(0.028, now + 0.068);
+    bloomEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+    bloom.connect(bloomEnv);
+    this.connectWithPan(ctx, bloomEnv, pan * 0.5, { dry: true, reverb: true, delay: true });
+    bloom.start(now + 0.028);
+    bloom.stop(now + 0.36);
   }
 
   /**
-   * Exact Pixelvault page-portal transition analyzed from t=18.58s..18.91s:
-   *  1. Signature Pixelvault click (525 Hz + 7200 -> 6300 Hz)
-   *  2. Short warm mid-bass pulse at +110 ms (250 -> 300 -> 350 Hz + 600 Hz overtone)
-   *  3. Subtle 1550 Hz crystalline harmonic fade tail
+   * Editorial Radial Page Portal synchronized to GlobalTransitionContext
+   * (620ms cover -> route swap -> 640ms reveal):
+   *  1. Crisp signature detent anchoring the exact click frame.
+   *  2. Velvety architectural tonal glide (D4/220 -> 293.66 Hz) + gentle lowpass
+   *     air sweep bridging the visual cover & reveal smoothly.
+   *  3. Delicate glassy D6 harmonic tail fading naturally into the room reverb.
    */
   triggerNavigationTransition(pan = 0) {
     if (!this.engine.isRunning) return;
@@ -426,19 +641,32 @@ export class AmbientComposition {
     const safePan = pan * 0.28;
     const now = ctx.currentTime;
 
-    // 1. Signature Pixelvault click transient
-    this.playPixelvaultClick(ctx, {
-      bodyHz: 525,
-      sparkHz: 7200,
-      ringHz: 6300,
-      tailSec: 0.075,
-      level: 0.96,
+    // 1. Crisp anchor click
+    this.playTactileDetent(ctx, {
+      bodyHz: 493.88,
+      impulseHz: 3350,
+      ringHz: 2637.02,
+      ringDelaySec: 0.022,
+      tailSec: 0.085,
+      level: 0.94,
       pan: safePan,
       useReverb: true,
     });
 
-    // 2. Warm short cyber-pulse (250 -> 300 -> 350 Hz) + gentle 600 Hz harmonic
-    const pulseStart = now + 0.11;
+    // 2. Smooth architectural air bridge across cover -> reveal
+    this.playFilteredAirSweep(ctx, {
+      startTime: now + 0.025,
+      fromHz: 380,
+      toHz: 1180,
+      durationSec: 0.44,
+      q: 1.2,
+      gain: 0.04,
+      pan: safePan,
+      useReverb: true,
+    });
+
+    // 3. Velvety warm portal swell (A3 -> D4 with soft 5th overtone)
+    const pulseStart = now + 0.045;
     const pulseOsc = ctx.createOscillator();
     const pulseHarm = ctx.createOscillator();
     const pulseHarmGain = ctx.createGain();
@@ -446,22 +674,22 @@ export class AmbientComposition {
     const pulseEnv = ctx.createGain();
 
     pulseOsc.type = 'sine';
-    pulseOsc.frequency.setValueAtTime(250, pulseStart);
-    pulseOsc.frequency.exponentialRampToValueAtTime(300, pulseStart + 0.045);
-    pulseOsc.frequency.exponentialRampToValueAtTime(350, pulseStart + 0.11);
+    pulseOsc.frequency.setValueAtTime(220.0, pulseStart); // A3
+    pulseOsc.frequency.exponentialRampToValueAtTime(293.66, pulseStart + 0.32); // D4
 
     pulseHarm.type = 'triangle';
-    pulseHarm.frequency.setValueAtTime(520, pulseStart);
-    pulseHarm.frequency.exponentialRampToValueAtTime(600, pulseStart + 0.09);
-    pulseHarmGain.gain.setValueAtTime(0.24, pulseStart);
+    pulseHarm.frequency.setValueAtTime(329.63, pulseStart); // E4
+    pulseHarm.frequency.exponentialRampToValueAtTime(440.0, pulseStart + 0.32); // A4
+    pulseHarmGain.gain.setValueAtTime(0.18, pulseStart);
 
     pulseFilter.type = 'lowpass';
-    pulseFilter.frequency.setValueAtTime(1100, pulseStart);
-    pulseFilter.frequency.exponentialRampToValueAtTime(420, pulseStart + 0.15);
+    pulseFilter.frequency.setValueAtTime(420, pulseStart);
+    pulseFilter.frequency.exponentialRampToValueAtTime(1120, pulseStart + 0.16);
+    pulseFilter.frequency.exponentialRampToValueAtTime(380, pulseStart + 0.42);
 
     pulseEnv.gain.setValueAtTime(0.0001, pulseStart);
-    pulseEnv.gain.linearRampToValueAtTime(0.115, pulseStart + 0.028);
-    pulseEnv.gain.exponentialRampToValueAtTime(0.0001, pulseStart + 0.16);
+    pulseEnv.gain.linearRampToValueAtTime(0.072, pulseStart + 0.095);
+    pulseEnv.gain.exponentialRampToValueAtTime(0.0001, pulseStart + 0.44);
 
     pulseOsc.connect(pulseFilter);
     pulseHarm.connect(pulseHarmGain).connect(pulseFilter);
@@ -470,32 +698,132 @@ export class AmbientComposition {
 
     pulseOsc.start(pulseStart);
     pulseHarm.start(pulseStart);
-    pulseOsc.stop(pulseStart + 0.175);
-    pulseHarm.stop(pulseStart + 0.175);
+    pulseOsc.stop(pulseStart + 0.46);
+    pulseHarm.stop(pulseStart + 0.46);
 
-    // 3. Faint crystalline harmonic fade (1550 Hz)
-    const shimmerStart = now + 0.2;
+    // 4. Delicate D6 glass tail lingering into the destination reveal
+    const shimmerStart = now + 0.18;
     const shimmer = ctx.createOscillator();
     const shimmerEnv = ctx.createGain();
     shimmer.type = 'sine';
-    shimmer.frequency.setValueAtTime(1550, shimmerStart);
+    shimmer.frequency.setValueAtTime(1174.66, shimmerStart); // D6
     shimmerEnv.gain.setValueAtTime(0.0001, shimmerStart);
-    shimmerEnv.gain.linearRampToValueAtTime(0.024, shimmerStart + 0.014);
-    shimmerEnv.gain.exponentialRampToValueAtTime(0.0001, shimmerStart + 0.095);
+    shimmerEnv.gain.linearRampToValueAtTime(0.02, shimmerStart + 0.045);
+    shimmerEnv.gain.exponentialRampToValueAtTime(0.0001, shimmerStart + 0.36);
     shimmer.connect(shimmerEnv);
-    this.connectWithPan(ctx, shimmerEnv, safePan, { dry: true, reverb: true, delay: false });
+    this.connectWithPan(ctx, shimmerEnv, safePan * 0.4, { dry: true, reverb: true, delay: true });
     shimmer.start(shimmerStart);
-    shimmer.stop(shimmerStart + 0.11);
+    shimmer.stop(shimmerStart + 0.38);
   }
 
   /**
-   * Preserves the exact beloved delicate certificate-transition click at full
-   * interaction presence (bypasses ambientBedGain trim):
-   *  1. Delicate 18ms–32ms harmonic FM/sine micro-grain (1174Hz / 1760Hz ±1.8%
-   *     pitch jitter routed into stereo delay/reverb tail).
-   *  2. Crisp 6ms tactile mechanical detent (340Hz–396Hz -> 108Hz).
+   * Soft editorial accordion/disclosure fold & unfold (PhilosophyContents &
+   * SemestaEditorialReflection — 360ms grid-template-rows ease).
    */
-  triggerCertificateTransition(intensity = 1, _targetIndex = 0, _direction = 1) {
+  triggerPanelToggle(expanded: boolean, pan = 0) {
+    if (!this.engine.isRunning) return;
+    const ctx = this.engine.context;
+    if (!ctx) return;
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (!isCooldownElapsed(this.lastPanelAtMs, nowMs, MIN_PANEL_INTERVAL_MS)) return;
+    this.lastPanelAtMs = nowMs;
+
+    const now = ctx.currentTime;
+    this.playTactileDetent(ctx, {
+      bodyHz: expanded ? 480 : 415,
+      impulseHz: expanded ? 3200 : 2600,
+      ringHz: expanded ? 2349.32 : 1975.53,
+      ringDelaySec: 0.02,
+      tailSec: expanded ? 0.068 : 0.052,
+      level: 0.72,
+      pan: pan * 0.25,
+      useReverb: true,
+    });
+
+    this.playFilteredAirSweep(ctx, {
+      startTime: now + 0.01,
+      fromHz: expanded ? 520 : 1200,
+      toHz: expanded ? 1320 : 440,
+      durationSec: expanded ? 0.26 : 0.2,
+      q: 1.5,
+      gain: 0.026,
+      pan: pan * 0.2,
+      useReverb: true,
+    });
+  }
+
+  /**
+   * LeadershipMediaViewer FLIP zoom open/close (300ms transition).
+   * Feels like a precision glass optical element focusing into view.
+   */
+  triggerViewerToggle(opening: boolean, pan = 0) {
+    if (!this.engine.isRunning) return;
+    const ctx = this.engine.context;
+    if (!ctx) return;
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (!isCooldownElapsed(this.lastViewerAtMs, nowMs, MIN_VIEWER_INTERVAL_MS)) return;
+    this.lastViewerAtMs = nowMs;
+
+    const now = ctx.currentTime;
+    this.playTactileDetent(ctx, {
+      bodyHz: opening ? 466.16 : 392.0,
+      impulseHz: opening ? 3100 : 2500,
+      ringHz: opening ? 2637.02 : 1975.53,
+      ringDelaySec: 0.022,
+      tailSec: opening ? 0.095 : 0.072,
+      level: 0.88,
+      pan: pan * 0.2,
+      useReverb: true,
+    });
+
+    this.playFilteredAirSweep(ctx, {
+      startTime: now + 0.012,
+      fromHz: opening ? 460 : 1480,
+      toHz: opening ? 1580 : 380,
+      durationSec: 0.28,
+      q: 1.4,
+      gain: 0.032,
+      pan: 0,
+      useReverb: true,
+    });
+  }
+
+  /**
+   * Calibrated optical lens ring click for media viewer zoom cycling.
+   */
+  triggerViewerZoom(zoomLevel = 1) {
+    if (!this.engine.isRunning) return;
+    const ctx = this.engine.context;
+    if (!ctx) return;
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (!isCooldownElapsed(this.lastZoomAtMs, nowMs, MIN_ZOOM_INTERVAL_MS)) return;
+    this.lastZoomAtMs = nowMs;
+
+    const ratio = computeZoomPitchScale(zoomLevel);
+    this.playTactileDetent(ctx, {
+      bodyHz: 430 * ratio,
+      impulseHz: 2950 * ratio,
+      ringHz: 2093 * ratio,
+      ringDelaySec: 0.016,
+      tailSec: 0.044,
+      level: 0.72,
+      pan: 0,
+      useReverb: false,
+    });
+  }
+
+  /**
+   * Preserves the beloved delicate certificate-transition click at full
+   * interaction presence, enriched with subtle directional stereo pan and
+   * musical step direction so dragging/clicking feels organically spatial:
+   *  1. Delicate 18ms–32ms harmonic FM/sine micro-grain (1174Hz / 1760Hz, warm tuning)
+   *  2. Crisp 6ms tactile mechanical detent (340Hz–396Hz -> 108Hz)
+   *  3. Subtle feather-light ceramic micro-impulse tying it into the global DNA
+   */
+  triggerCertificateTransition(intensity = 1, _targetIndex = 0, direction = 1) {
     if (!this.engine.isRunning) return;
     const ctx = this.engine.context;
     if (!ctx) return;
@@ -506,11 +834,13 @@ export class AmbientComposition {
 
     const now = ctx.currentTime;
     const safeIntensity = Math.max(0.55, Math.min(1.15, Number.isFinite(intensity) ? intensity : 1));
+    const pan = computeCarouselPanFromDirection(direction);
+    const dirPitch = direction >= 0 ? 1.02 : 0.98;
 
-    // --- 1. Delicate 18ms–32ms harmonic FM/sine micro-grain (1174Hz / 1760Hz, pure warm tuning) ---
-    const jitter = 1 + (Math.random() * 0.016 - 0.008);
+    // 1. Beloved delicate harmonic FM/sine micro-grain
+    const jitter = 1 + (Math.random() * 0.014 - 0.007);
     const grainDuration = 0.018 + Math.random() * 0.014;
-    const carrierBaseHz = (Math.random() > 0.42 ? 1174.66 : 1760.0) * jitter;
+    const carrierBaseHz = (Math.random() > 0.42 ? 1174.66 : 1760.0) * jitter * dirPitch;
 
     const carrier = ctx.createOscillator();
     const mod = ctx.createOscillator();
@@ -520,28 +850,27 @@ export class AmbientComposition {
 
     carrier.type = 'sine';
     carrier.frequency.setValueAtTime(carrierBaseHz, now);
-    carrier.frequency.exponentialRampToValueAtTime(carrierBaseHz * 0.965, now + grainDuration);
+    carrier.frequency.exponentialRampToValueAtTime(carrierBaseHz * 0.968, now + grainDuration);
 
     mod.type = 'sine';
     mod.frequency.setValueAtTime(carrierBaseHz * 1.5, now);
-    modGain.gain.setValueAtTime(carrierBaseHz * 0.19, now);
+    modGain.gain.setValueAtTime(carrierBaseHz * 0.18, now);
     modGain.gain.exponentialRampToValueAtTime(1, now + grainDuration);
 
     grainFilter.type = 'bandpass';
     grainFilter.frequency.setValueAtTime(carrierBaseHz * 1.04, now);
-    grainFilter.Q.setValueAtTime(2.6, now);
+    grainFilter.Q.setValueAtTime(2.5, now);
 
     grainEnv.gain.setValueAtTime(0.0001, now);
-    grainEnv.gain.linearRampToValueAtTime(0.115 * safeIntensity, now + 0.0025);
-    grainEnv.gain.exponentialRampToValueAtTime(0.0001, now + grainDuration + 0.014);
+    grainEnv.gain.linearRampToValueAtTime(0.112 * safeIntensity, now + 0.0025);
+    grainEnv.gain.exponentialRampToValueAtTime(0.0001, now + grainDuration + 0.015);
 
     mod.connect(modGain).connect(carrier.frequency);
     carrier.connect(grainFilter).connect(grainEnv);
-    this.routeLayerDOutput(grainEnv, {
+    this.connectWithPan(ctx, grainEnv, pan, {
       dry: true,
       reverb: true,
       delay: true,
-      isUserInteraction: true,
     });
 
     mod.start(now);
@@ -549,8 +878,8 @@ export class AmbientComposition {
     mod.stop(now + grainDuration + 0.025);
     carrier.stop(now + grainDuration + 0.025);
 
-    // --- 2. Crisp 6ms tactile mechanical detent (340Hz–396Hz -> 108Hz) ---
-    const detentStartHz = 340 + Math.random() * 56;
+    // 2. Crisp 6ms tactile mechanical detent (340Hz–396Hz -> 108Hz)
+    const detentStartHz = (340 + Math.random() * 52) * dirPitch;
     const detent = ctx.createOscillator();
     const detentEnv = ctx.createGain();
 
@@ -559,19 +888,29 @@ export class AmbientComposition {
     detent.frequency.exponentialRampToValueAtTime(108, now + 0.006);
 
     detentEnv.gain.setValueAtTime(0.0001, now);
-    detentEnv.gain.linearRampToValueAtTime(0.16 * safeIntensity, now + 0.0012);
+    detentEnv.gain.linearRampToValueAtTime(0.155 * safeIntensity, now + 0.0012);
     detentEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.009);
 
     detent.connect(detentEnv);
-    this.routeLayerDOutput(detentEnv, {
+    this.connectWithPan(ctx, detentEnv, pan * 0.8, {
       dry: true,
       reverb: false,
       delay: false,
-      isUserInteraction: true,
     });
 
     detent.start(now);
     detent.stop(now + 0.013);
+
+    // 3. Feather-light ceramic micro-impulse tying carousel feel to global UI family
+    this.playMicroImpulse(ctx, {
+      startTime: now,
+      centerHz: direction >= 0 ? 3300 : 2950,
+      q: 2.8,
+      durationSec: 0.008,
+      gain: 0.042 * safeIntensity,
+      pan,
+      useReverb: false,
+    });
   }
 
   dispose() {

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { PHILOSOPHY_CHAPTERS, type LanguageCode } from '../../data/philosophy';
+import { useSound } from '../../context/SoundContext';
 import {
   getPrincipleSlug,
   getPrinciplesForChapter,
@@ -41,6 +42,7 @@ export function PhilosophyContents({
   onExpandedChange,
 }: PhilosophyContentsProps) {
   // Strict requirement: all five accordion chapters start CLOSED and open only on explicit click/tap.
+  const { triggerPanelSound, triggerStepSound } = useSound();
   const [expandedChapterId, setExpandedChapterId] = useState<string | null>(null);
   const [instantCollapse, setInstantCollapse] = useState(false);
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -239,6 +241,8 @@ export function PhilosophyContents({
   const handleToggleChapter = (chapterId: string) => {
     pendingJumpIdRef.current = null;
     setInstantCollapse(false);
+    const nextExpanded = expandedChapterId !== chapterId;
+    triggerPanelSound(nextExpanded, 0);
     setExpandedChapterId((prev) => (prev === chapterId ? null : chapterId));
   };
 
@@ -257,6 +261,7 @@ export function PhilosophyContents({
     }
     event.preventDefault();
     event.stopPropagation();
+    triggerStepSound(1, 0);
     if (expandedChapterId !== null) {
       pendingJumpIdRef.current = principleId;
       setInstantCollapse(true);
@@ -320,6 +325,7 @@ export function PhilosophyContents({
                   <button
                     id={triggerId}
                     type="button"
+                    data-sound-custom="true"
                     aria-expanded={isExpanded}
                     aria-controls={panelId}
                     onClick={() => handleToggleChapter(chapter.id)}
@@ -418,6 +424,7 @@ export function PhilosophyContents({
                               >
                                 <a
                                   href={`#${slug}`}
+                                  data-sound-custom="true"
                                   tabIndex={isExpanded ? 0 : -1}
                                   aria-current={isCurrent ? 'location' : undefined}
                                   onClick={(e) => handlePrincipleLinkClick(e, principle.id)}

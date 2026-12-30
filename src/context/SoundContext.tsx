@@ -22,6 +22,10 @@ interface SoundContextValue {
   triggerLightsSound: (lightsOn: boolean) => void;
   triggerLanguageSound: (isIndonesian: boolean) => void;
   triggerNavigationSound: (pointerXNorm?: number) => void;
+  triggerPanelSound: (expanded: boolean, pointerXNorm?: number) => void;
+  triggerViewerSound: (opening: boolean, pointerXNorm?: number) => void;
+  triggerZoomSound: (zoomLevel: number) => void;
+  triggerStepSound: (direction?: number, pointerXNorm?: number) => void;
   notifyRouteChange: (pathname: string) => void;
 }
 
@@ -102,6 +106,22 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     runtimeRef.current?.composition.triggerNavigationTransition(pointerXNorm);
   }, []);
 
+  const triggerPanelSound = useCallback((expanded: boolean, pointerXNorm = 0) => {
+    runtimeRef.current?.composition.triggerPanelToggle(expanded, pointerXNorm);
+  }, []);
+
+  const triggerViewerSound = useCallback((opening: boolean, pointerXNorm = 0) => {
+    runtimeRef.current?.composition.triggerViewerToggle(opening, pointerXNorm);
+  }, []);
+
+  const triggerZoomSound = useCallback((zoomLevel: number) => {
+    runtimeRef.current?.composition.triggerViewerZoom(zoomLevel);
+  }, []);
+
+  const triggerStepSound = useCallback((direction = 1, pointerXNorm = 0) => {
+    runtimeRef.current?.composition.triggerSelectionStep(direction, pointerXNorm);
+  }, []);
+
   const notifyRouteChange = useCallback((pathname: string) => {
     const normalized = pathname.trim().toLowerCase().replace(/\/+$/, '') || '/';
     const isInitialMount = lastPathnameRef.current === null;
@@ -153,6 +173,10 @@ export function SoundProvider({ children }: { children: ReactNode }) {
       triggerLightsSound,
       triggerLanguageSound,
       triggerNavigationSound,
+      triggerPanelSound,
+      triggerViewerSound,
+      triggerZoomSound,
+      triggerStepSound,
       notifyRouteChange,
     }),
     [
@@ -165,6 +189,10 @@ export function SoundProvider({ children }: { children: ReactNode }) {
       triggerLightsSound,
       triggerLanguageSound,
       triggerNavigationSound,
+      triggerPanelSound,
+      triggerViewerSound,
+      triggerZoomSound,
+      triggerStepSound,
       notifyRouteChange,
     ]
   );

@@ -275,3 +275,24 @@ export function isCooldownElapsed(lastTimestampMs: number, nowMs: number, cooldo
   if (lastTimestampMs <= 0) return true;
   return nowMs - lastTimestampMs >= cooldownMs;
 }
+
+export type HoverVariant = 'default' | 'nav' | 'media';
+
+/**
+ * Maps an optical viewer zoom factor (1x..3x) into a gentle musical pitch ratio
+ * so zooming feels like turning a calibrated camera lens ring.
+ */
+export function computeZoomPitchScale(zoomLevel: number): number {
+  const safe = clampRange(zoomLevel, 1, 3);
+  return 1 + (safe - 1) * 0.14;
+}
+
+/**
+ * Subtle restrained stereo pan derived from carousel step direction so moving
+ * right leans slightly right and moving left leans slightly left.
+ */
+export function computeCarouselPanFromDirection(direction: number): number {
+  if (!Number.isFinite(direction) || direction === 0) return 0;
+  return direction > 0 ? 0.2 : -0.2;
+}
+

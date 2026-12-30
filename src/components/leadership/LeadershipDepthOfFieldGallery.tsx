@@ -46,7 +46,7 @@ export function LeadershipDepthOfFieldGallery({
   onHeroProgressFrame,
 }: LeadershipDepthOfFieldGalleryProps) {
   const { theme } = useTheme();
-  const { triggerInteractionSound } = useSound();
+  const { triggerViewerSound, triggerStepSound } = useSound();
   const isLightTheme = theme === 'light';
   const count = artifacts.length;
   const isSingle = count === 1;
@@ -325,8 +325,9 @@ export function LeadershipDepthOfFieldGallery({
               >
                 <button
                   type="button"
+                  data-sound-custom="true"
                   onClick={(event) => {
-                    triggerInteractionSound(0);
+                    triggerViewerSound(true, 0);
                     onInspect(0, event.currentTarget);
                   }}
                   aria-label={inspectAriaLabel}
@@ -404,8 +405,9 @@ export function LeadershipDepthOfFieldGallery({
               <div ref={actionRef} className={reducedMotion ? 'pt-1' : 'pt-1 will-change-[transform,opacity]'}>
                 <button
                   type="button"
+                  data-sound-custom="true"
                   onClick={(event) => {
-                    triggerInteractionSound(0);
+                    triggerViewerSound(true, 0);
                     onInspect(0, event.currentTarget);
                   }}
                   aria-label={inspectAriaLabel}
@@ -435,12 +437,13 @@ export function LeadershipDepthOfFieldGallery({
                   >
                     <button
                       type="button"
+                      data-sound-custom="true"
                       onClick={(event) => {
                         if (isFocused) {
-                          triggerInteractionSound(0);
+                          triggerViewerSound(true, 0);
                           onInspect(idx, event.currentTarget);
                         } else {
-                          triggerInteractionSound(idx > activeIndex ? 0.3 : -0.3);
+                          triggerStepSound(idx > activeIndex ? 1 : -1, idx > activeIndex ? 0.3 : -0.3);
                           scrollToArtifactIndex(idx);
                         }
                       }}
@@ -515,8 +518,9 @@ export function LeadershipDepthOfFieldGallery({
 
                 <button
                   type="button"
+                  data-sound-custom="true"
                   onClick={(event) => {
-                    triggerInteractionSound(0);
+                    triggerViewerSound(true, 0);
                     onInspect(activeIndex, event.currentTarget);
                   }}
                   aria-label={inspectAriaLabel}

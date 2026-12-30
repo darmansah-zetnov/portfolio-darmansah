@@ -24,7 +24,7 @@ export function LeadershipArtifactStage({
   imageRef,
   onInspect,
 }: LeadershipArtifactStageProps) {
-  const { triggerInteractionSound } = useSound();
+  const { triggerViewerSound } = useSound();
 
   if (!artifact) return null;
 
@@ -44,8 +44,9 @@ export function LeadershipArtifactStage({
       <button
         key={artifact.id}
         type="button"
+        data-sound-custom="true"
         onClick={(event) => {
-          triggerInteractionSound(0);
+          triggerViewerSound(true, 0);
           onInspect(event.currentTarget);
         }}
         aria-label={inspectAriaLabel}

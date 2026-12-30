@@ -11,9 +11,11 @@ import {
   NAVIGATION_CLICK_DEDUP_MS,
   ROUTE_SONIC_PROFILES,
   clamp01,
+  computeCarouselPanFromDirection,
   computeMonochromeFocus,
   computePanFromPointer,
   computeScrollModulation,
+  computeZoomPitchScale,
   createIdleSnapshot,
   decayValue,
   isCooldownElapsed,
@@ -132,4 +134,16 @@ test('clamp01, normalizeScrollVelocity, decayValue, and cooldown behave determin
   assert.equal(isCooldownElapsed(0, 100, 250), true);
   assert.equal(isCooldownElapsed(100, 250, 200), false);
   assert.equal(isCooldownElapsed(100, 350, 200), true);
+});
+
+test('computeZoomPitchScale and computeCarouselPanFromDirection stay smooth and clamped', () => {
+  assert.equal(computeZoomPitchScale(1), 1);
+  assert.ok(computeZoomPitchScale(2) > computeZoomPitchScale(1));
+  assert.equal(computeZoomPitchScale(5), computeZoomPitchScale(3));
+  assert.equal(computeZoomPitchScale(0.2), 1);
+
+  assert.equal(computeCarouselPanFromDirection(1), 0.2);
+  assert.equal(computeCarouselPanFromDirection(-1), -0.2);
+  assert.equal(computeCarouselPanFromDirection(0), 0);
+  assert.equal(computeCarouselPanFromDirection(Number.NaN), 0);
 });

@@ -60,7 +60,7 @@ export function LeadershipMediaViewer({
   restoreFocusEl,
   getSourceRect,
 }: LeadershipMediaViewerProps) {
-  const { triggerInteractionSound } = useSound();
+  const { triggerViewerSound, triggerZoomSound, triggerStepSound } = useSound();
   const [rendered, setRendered] = useState(isOpen);
   const [closing, setClosing] = useState(false);
   const [backdropVisible, setBackdropVisible] = useState(false);
@@ -226,17 +226,17 @@ export function LeadershipMediaViewer({
 
   const handleClose = useCallback(() => {
     if (closing) return;
-    triggerInteractionSound(0);
+    triggerViewerSound(false, 0);
     onClose();
-  }, [closing, onClose, triggerInteractionSound]);
+  }, [closing, onClose, triggerViewerSound]);
 
   const handleStep = useCallback(
     (delta: number) => {
       if (!hasMultiple || closing) return;
-      triggerInteractionSound(delta > 0 ? 0.35 : -0.35);
+      triggerStepSound(delta > 0 ? 1 : -1, delta > 0 ? 0.32 : -0.32);
       onChangeIndex(wrapArtifactIndex(safeIndex + delta, total));
     },
-    [closing, hasMultiple, onChangeIndex, safeIndex, total, triggerInteractionSound]
+    [closing, hasMultiple, onChangeIndex, safeIndex, total, triggerStepSound]
   );
 
   const clampPan = useCallback((x: number, y: number, scale: number) => {
@@ -250,9 +250,9 @@ export function LeadershipMediaViewer({
   }, []);
 
   const handleCycleZoom = useCallback(() => {
-    triggerInteractionSound(0);
     setZoom((current) => {
       const next = getNextViewerZoom(current);
+      triggerZoomSound(next);
       if (next <= 1) {
         setPan({ x: 0, y: 0 });
       } else {
@@ -260,13 +260,13 @@ export function LeadershipMediaViewer({
       }
       return next;
     });
-  }, [clampPan, triggerInteractionSound]);
+  }, [clampPan, triggerZoomSound]);
 
   const handleResetZoom = useCallback(() => {
-    triggerInteractionSound(0);
+    triggerZoomSound(1);
     setZoom(1);
     setPan({ x: 0, y: 0 });
-  }, [triggerInteractionSound]);
+  }, [triggerZoomSound]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -441,6 +441,7 @@ export function LeadershipMediaViewer({
           {zoom > 1.02 ? (
             <button
               type="button"
+              data-sound-custom="true"
               onClick={handleResetZoom}
               className="cursor-pointer text-[11px] font-normal uppercase tracking-[0.14em] text-[var(--spec-text-muted)] transition-colors duration-200 hover:text-[var(--spec-text-primary)] focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
             >
@@ -450,6 +451,7 @@ export function LeadershipMediaViewer({
 
           <button
             type="button"
+            data-sound-custom="true"
             onClick={handleCycleZoom}
             aria-label={
               language === 'id'
@@ -464,6 +466,7 @@ export function LeadershipMediaViewer({
           <button
             ref={closeBtnRef}
             type="button"
+            data-sound-custom="true"
             onClick={handleClose}
             className="cursor-pointer text-[11px] font-normal uppercase tracking-[0.16em] text-[var(--spec-text-primary)] transition-opacity duration-200 hover:opacity-65 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
           >
@@ -535,6 +538,7 @@ export function LeadershipMediaViewer({
           <div className="flex items-center gap-6">
             <button
               type="button"
+              data-sound-custom="true"
               onClick={() => handleStep(-1)}
               className="cursor-pointer text-[11px] font-normal uppercase tracking-[0.14em] text-[var(--spec-text-secondary)] transition-colors duration-200 hover:text-[var(--spec-text-primary)] focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
             >
@@ -542,6 +546,7 @@ export function LeadershipMediaViewer({
             </button>
             <button
               type="button"
+              data-sound-custom="true"
               onClick={() => handleStep(1)}
               className="cursor-pointer text-[11px] font-normal uppercase tracking-[0.14em] text-[var(--spec-text-secondary)] transition-colors duration-200 hover:text-[var(--spec-text-primary)] focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
             >

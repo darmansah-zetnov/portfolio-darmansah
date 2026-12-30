@@ -37,7 +37,7 @@ export function LeadershipSpatialMosaic({
   onChangeIndex,
   onInspect,
 }: LeadershipSpatialMosaicProps) {
-  const { triggerInteractionSound } = useSound();
+  const { triggerViewerSound, triggerStepSound } = useSound();
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const tileRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -350,6 +350,7 @@ export function LeadershipSpatialMosaic({
                   tileRefs.current[tile.index] = el;
                 }}
                 type="button"
+                data-sound-custom="true"
                 aria-current={isSelected ? 'true' : undefined}
                 aria-label={
                   isSelected
@@ -363,10 +364,13 @@ export function LeadershipSpatialMosaic({
                 onClick={(event) => {
                   if (suppressClickRef.current) return;
                   if (isSelected) {
-                    triggerInteractionSound(0);
+                    triggerViewerSound(true, 0);
                     onInspect(event.currentTarget);
                   } else {
-                    triggerInteractionSound(tile.index > activeIndex ? 0.3 : -0.3);
+                    triggerStepSound(
+                      tile.index > activeIndex ? 1 : -1,
+                      tile.index > activeIndex ? 0.3 : -0.3
+                    );
                     onChangeIndex(tile.index);
                   }
                 }}

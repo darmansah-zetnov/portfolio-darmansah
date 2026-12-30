@@ -192,6 +192,7 @@ export function SiteFooter() {
                       <NavLink
                         to={route.path}
                         end={route.path === '/'}
+                        data-sound-custom="true"
                         onClick={createLinkClickHandler(route.path)}
                         aria-label={`${route.chapterIndex} ${label}`}
                         className={({ isActive }) =>

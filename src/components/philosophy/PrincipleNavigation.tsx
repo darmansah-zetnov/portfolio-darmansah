@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react';
+import { useSound } from '../../context/SoundContext';
 import { getAdjacentPrinciple } from '../../utils/philosophyState';
 
 interface PrincipleNavigationProps {
@@ -10,6 +11,7 @@ export function PrincipleNavigation({
   currentPrincipleId,
   onNavigate,
 }: PrincipleNavigationProps) {
+  const { triggerStepSound } = useSound();
   const prev = getAdjacentPrinciple(currentPrincipleId, -1);
   const next = getAdjacentPrinciple(currentPrincipleId, 1);
 
@@ -20,7 +22,11 @@ export function PrincipleNavigation({
     >
       <button
         type="button"
-        onClick={() => onNavigate(prev.id)}
+        data-sound-custom="true"
+        onClick={() => {
+          triggerStepSound(-1, -0.32);
+          onNavigate(prev.id);
+        }}
         aria-label={`Previous principle ${prev.number}`}
         className="group inline-flex min-h-[44px] cursor-pointer items-center gap-2 pr-3 text-[#A5A0AD] transition-colors duration-200 hover:text-[#DFC4FF] active:text-[#D8B8FF] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[#D8B8FF]"
       >
@@ -39,7 +45,11 @@ export function PrincipleNavigation({
 
       <button
         type="button"
-        onClick={() => onNavigate(next.id)}
+        data-sound-custom="true"
+        onClick={() => {
+          triggerStepSound(1, 0.32);
+          onNavigate(next.id);
+        }}
         aria-label={`Next principle ${next.number}`}
         className="group inline-flex min-h-[44px] cursor-pointer items-center gap-2 pl-3 text-[#A5A0AD] transition-colors duration-200 hover:text-[#DFC4FF] active:text-[#D8B8FF] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[#D8B8FF]"
       >

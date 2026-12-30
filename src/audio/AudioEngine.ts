@@ -42,6 +42,23 @@ function createWarmImpulseResponse(ctx: AudioContext): AudioBuffer {
 }
 
 /**
+ * Generates a short deterministic stereo white-noise buffer once per AudioContext
+ * for crisp physical micro-impulses (ceramic detent click, soft aperture air).
+ */
+function createSoftNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  const sampleRate = ctx.sampleRate || 44100;
+  const length = Math.max(1, Math.floor(sampleRate * 0.65));
+  const buffer = ctx.createBuffer(1, length, sampleRate);
+  const data = buffer.getChannelData(0);
+  let seed = 918273;
+  for (let i = 0; i < length; i += 1) {
+    seed = (seed * 16807) % 2147483647;
+    data[i] = (seed - 1) / 1073741823.5 - 1;
+  }
+  return buffer;
+}
+
+/**
  * Manages a single shared Web Audio API AudioContext, safety dynamics limiter,
  * gentle high-frequency comfort smoothing, shared warm stereo ConvolverNode
  * reverb, cross-feedback stereo DelayNode, smooth gain ramps, visibility
@@ -60,6 +77,7 @@ export class AudioEngine {
   private feedbackL: GainNode | null = null;
   private feedbackR: GainNode | null = null;
   private globalPanNode: StereoPannerNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
 
   private enabled = false;
   private tabHidden = false;
@@ -94,6 +112,14 @@ export class AudioEngine {
     return Boolean(this.ctx && typeof this.ctx.createStereoPanner === 'function');
   }
 
+  getNoiseBuffer(): AudioBuffer | null {
+    if (!this.ctx || this.disposed) return null;
+    if (!this.noiseBuffer) {
+      this.noiseBuffer = createSoftNoiseBuffer(this.ctx);
+    }
+    return this.noiseBuffer;
+  }
+
   /**
    * Initializes the AudioContext strictly inside an explicit user gesture path.
    */
@@ -119,11 +145,11 @@ export class AudioEngine {
       this.stateChangeHandler = onStateChange;
       ctx.addEventListener?.('statechange', onStateChange);
 
-      // Gentle listening-comfort high shelf softly takes sharp edges off highs without dulling clarity
+      // Gentle listening-comfort high shelf keeps crystalline transients silky without harshness
       const comfortShelf = ctx.createBiquadFilter();
       comfortShelf.type = 'highshelf';
-      comfortShelf.frequency.setValueAtTime(6400, ctx.currentTime);
-      comfortShelf.gain.setValueAtTime(-1.8, ctx.currentTime);
+      comfortShelf.frequency.setValueAtTime(5400, ctx.currentTime);
+      comfortShelf.gain.setValueAtTime(-2.4, ctx.currentTime);
 
       // Gentle master limiter prevents sudden volume spikes or clipping
       const limiter = ctx.createDynamicsCompressor();
@@ -391,6 +417,7 @@ export class AudioEngine {
     this.feedbackL = null;
     this.feedbackR = null;
     this.globalPanNode = null;
+    this.noiseBuffer = null;
     this.graphReady = false;
   }
 }

@@ -36,7 +36,7 @@ export function LeadershipScrollArtifact({
   onInspect,
   onHeroProgressFrame,
 }: LeadershipScrollArtifactProps) {
-  const { triggerInteractionSound } = useSound();
+  const { triggerViewerSound } = useSound();
   const runwayRef = useRef<HTMLDivElement | null>(null);
   const artifactWrapRef = useRef<HTMLDivElement | null>(null);
   const haloRef = useRef<HTMLDivElement | null>(null);
@@ -199,8 +199,9 @@ export function LeadershipScrollArtifact({
             >
               <button
                 type="button"
+                data-sound-custom="true"
                 onClick={(event) => {
-                  triggerInteractionSound(0);
+                  triggerViewerSound(true, 0);
                   onInspect(artifactIndex, event.currentTarget);
                 }}
                 aria-label={inspectAriaLabel}
@@ -280,8 +281,9 @@ export function LeadershipScrollArtifact({
             <div ref={actionRef} className="pt-1 will-change-[transform,opacity]">
               <button
                 type="button"
+                data-sound-custom="true"
                 onClick={(event) => {
-                  triggerInteractionSound(0);
+                  triggerViewerSound(true, 0);
                   onInspect(artifactIndex, event.currentTarget);
                 }}
                 aria-label={inspectAriaLabel}

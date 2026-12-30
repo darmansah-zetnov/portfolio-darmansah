@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { useSound } from './SoundContext';
 import { useTheme } from './ThemeContext';
 import {
   RADIAL_COVER_DURATION_MS,
@@ -80,6 +81,7 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const { theme } = useTheme();
+  const { triggerNavigationSound } = useSound();
 
   const hasRadialClipSupport = useRef<boolean>(supportsRadialClipPath()).current;
 
@@ -319,6 +321,12 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
       const reduced = prefersReducedMotionNow();
       const fromMenu = Boolean(options?.fromMenu);
 
+      // Compute normalized stereo pan from the transition origin so the portal glide follows the click
+      if (!fromMenu) {
+        const originPan = Math.max(-1, Math.min(1, (geo.originX / Math.max(1, vw)) * 2 - 1));
+        triggerNavigationSound(originPan);
+      }
+
       // Compute context-aware return-home payload when returning to "/" from any specialist route
       const computedState =
         options?.preserveExplicitState || options?.state !== undefined
@@ -391,6 +399,7 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
       resetTransition,
       setScrollLock,
       theme,
+      triggerNavigationSound,
     ]
   );
 
