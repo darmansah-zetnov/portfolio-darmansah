@@ -46,7 +46,7 @@ export function PhilosophyIntroduction({ language }: PhilosophyIntroductionProps
                 className={
                   index === 0
                     ? 'philosophy-italic text-[clamp(1.25rem,2.2vw,1.6rem)] font-normal leading-[1.42] text-[#F4F1F8]'
-                    : 'break-normal text-justify text-[13.5px] font-normal leading-[1.65] text-[#D4D4D8] sm:text-[14px] lg:text-[14.5px]'
+                    : 'break-normal text-justify text-[15px] font-normal leading-[1.62] tracking-[-0.006em] text-[#D4D4D8] sm:text-[15.5px] lg:text-[16px]'
                 }
               >
                 {text}

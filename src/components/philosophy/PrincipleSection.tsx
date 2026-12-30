@@ -153,7 +153,7 @@ export function PrincipleSection({
                     <p
                       key={`${principle.id}-${language}`}
                       lang={language}
-                      className="philosophy-body-justify reflection-gradient-text max-w-none overflow-visible text-[clamp(0.875rem,0.16vw+0.84rem,0.96rem)] font-normal leading-[1.6] text-[#D4D4D8] min-[1025px]:max-w-[52ch] min-[1025px]:text-[15px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#D4D4D8]"
+                      className="philosophy-body-justify reflection-gradient-text max-w-none overflow-visible text-[clamp(0.95rem,0.14vw+0.91rem,1rem)] font-normal leading-[1.6] text-[#D4D4D8] min-[1025px]:max-w-[52ch] min-[1025px]:text-[15.5px] min-[1025px]:leading-[1.62] min-[1025px]:text-[#D4D4D8]"
                     >
                       {paragraphs.join(' ')}
                     </p>
@@ -161,7 +161,7 @@ export function PrincipleSection({
                 ) : (
                   <p
                     lang={language}
-                    className="philosophy-body-justify reflection-gradient-text max-w-none overflow-visible text-[clamp(0.875rem,0.16vw+0.84rem,0.96rem)] font-normal leading-[1.6] text-[#D4D4D8]/80 min-[1025px]:max-w-[52ch] min-[1025px]:text-[15px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#D4D4D8]/80"
+                    className="philosophy-body-justify reflection-gradient-text max-w-none overflow-visible text-[clamp(0.95rem,0.14vw+0.91rem,1rem)] font-normal leading-[1.6] text-[#D4D4D8]/80 min-[1025px]:max-w-[52ch] min-[1025px]:text-[15.5px] min-[1025px]:leading-[1.62] min-[1025px]:text-[#D4D4D8]/80"
                   >
                     {pendingCopy.reflectionPending}
                   </p>

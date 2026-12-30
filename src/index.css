@@ -12,13 +12,13 @@
   --color-soft-magenta: #c13ceb;
 
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-sans: var(--font-mono);
-  --font-body: var(--font-mono);
-  --font-display: var(--font-mono);
-  --font-serif: var(--font-mono);
-  --font-instrument-serif: var(--font-mono);
-  --font-playfair: var(--font-mono);
-  --font-philosophy: var(--font-mono);
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-body: var(--font-sans);
+  --font-display: var(--font-sans);
+  --font-serif: var(--font-sans);
+  --font-instrument-serif: var(--font-sans);
+  --font-playfair: var(--font-sans);
+  --font-philosophy: var(--font-sans);
   --font-heading-weight: 500;
   --font-principle-numeral: var(--font-mono);
 }
@@ -27,8 +27,8 @@
   html {
     background-color: #000000;
     color: #f4f1f8;
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums lining-nums;
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
     scroll-behavior: smooth;
     color-scheme: dark;
     overflow-x: clip;
@@ -42,12 +42,12 @@
     color: #f4f1f8;
     min-height: 100vh;
     overflow-x: clip;
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
     font-weight: 400;
-    font-variant-numeric: tabular-nums lining-nums;
     scrollbar-width: none;
     -ms-overflow-style: none;
-    letter-spacing: -0.005em;
+    letter-spacing: -0.006em;
   }
 
   /* Cross-browser hidden scrollbar (Chrome, Safari, iOS, Android, Brave) */
@@ -90,7 +90,7 @@
 }
 
 .font-editorial {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-style: italic;
   font-weight: 400;
 }
@@ -101,9 +101,11 @@
 }
 
 /* ============================================================================
- * Centralized IBM Plex Mono Typography System (Single Global Typeface)
- *   Single Family: IBM Plex Mono (400 Regular / 500 Medium / 400 Italic)
- *   Hierarchy via size, weight, line-height, tracking, opacity, and alignment.
+ * Two-Family Typography System
+ *   Technical / Chrome: IBM Plex Mono (400 Regular / 500 Medium)
+ *     -> navbar, footer signature, category/year indicators, controls, metadata
+ *   Primary Content: Inter (400 Regular / 500 Medium / 400–500 Italic, opsz)
+ *     -> headings, certificate titles & descriptions, prose, storytelling
  * ============================================================================ */
 @layer components {
   /* Navbar & uppercase interface labels — IBM Plex Mono Medium, exact 0.06em tracking */
@@ -126,42 +128,43 @@
     line-height: 1;
   }
 
-  /* Hero & primary page headings — IBM Plex Mono Regular (400) */
+  /* Hero & primary page headings — Inter Regular (400) */
   .type-display {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
     font-weight: 400;
-    font-variant-numeric: tabular-nums lining-nums;
-    letter-spacing: -0.02em;
-    line-height: 1.08;
+    letter-spacing: -0.028em;
+    line-height: 1.14;
     text-wrap: balance;
   }
 
-  /* Section & project headings — IBM Plex Mono Medium (500) */
+  /* Section & project headings — Inter Medium (500) */
   .type-heading {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
     font-weight: 500;
-    font-variant-numeric: tabular-nums lining-nums;
-    letter-spacing: -0.015em;
-    line-height: 1.24;
+    letter-spacing: -0.02em;
+    line-height: 1.22;
     text-wrap: balance;
   }
 
-  /* Supporting titles / lead subtitles — IBM Plex Mono Regular (400) */
+  /* Supporting titles / lead subtitles — Inter Regular (400) */
   .type-subtitle {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
     font-weight: 400;
-    font-variant-numeric: tabular-nums lining-nums;
-    letter-spacing: -0.005em;
+    letter-spacing: -0.01em;
     line-height: 1.5;
   }
 
-  /* Body prose & descriptions — IBM Plex Mono Regular (400), comfortable reading rhythm */
+  /* Body prose & descriptions — Inter Regular (400), comfortable reading rhythm */
   .type-body {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
     font-weight: 400;
-    font-size: clamp(0.875rem, 0.14vw + 0.84rem, 0.9375rem);
-    line-height: 1.72;
-    letter-spacing: -0.005em;
+    font-size: clamp(0.96875rem, 0.1vw + 0.94rem, 1rem);
+    line-height: 1.62;
+    letter-spacing: -0.006em;
   }
 
   /* Technical metadata — IDs, numbers, years, dimensions, category indicators */
@@ -173,32 +176,36 @@
     text-transform: uppercase;
   }
 
-  /* Homepage Certificate Showcase — IBM Plex Mono Medium (500) + Regular (400) */
+  /* Homepage Certificate Showcase — Inter Medium (500) + Regular (400) */
   .type-cert-title {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
     font-weight: 500;
-    font-size: clamp(1.18rem, 0.55vw + 1.05rem, 1.5rem);
-    line-height: 1.26;
-    letter-spacing: -0.018em;
+    font-size: clamp(1.1875rem, 0.45vw + 1.06rem, 1.4375rem);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
     text-wrap: balance;
   }
 
   .type-cert-desc {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
     font-weight: 400;
-    font-size: clamp(0.84rem, 0.12vw + 0.81rem, 0.90625rem);
-    line-height: 1.66;
-    letter-spacing: -0.004em;
+    font-size: clamp(0.875rem, 0.1vw + 0.85rem, 0.9375rem);
+    line-height: 1.6;
+    letter-spacing: -0.005em;
   }
 
   .philosophy-type {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
   }
 
   .philosophy-heading {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
     font-weight: var(--font-heading-weight, 500);
-    letter-spacing: -0.016em;
+    letter-spacing: -0.022em;
   }
 }
 
@@ -225,25 +232,25 @@
 }
 
 .philosophy-italic {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-style: italic;
   font-weight: 400;
 }
 
 .philosophy-subtitle {
   display: block;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-style: italic;
   font-weight: 400;
-  font-size: clamp(0.95rem, 1.8vw, 1.2rem);
-  line-height: 1.4;
-  letter-spacing: -0.004em;
+  font-size: clamp(1rem, 1.8vw, 1.25rem);
+  line-height: 1.42;
+  letter-spacing: -0.008em;
   color: rgba(244, 241, 248, 0.68);
 }
 
 @media (min-width: 1025px) {
   .philosophy-subtitle {
-    font-size: 1.125rem;
+    font-size: 1.1875rem;
   }
 }
 
@@ -407,24 +414,26 @@
 }
 
 .philosophy-hero-lead {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
   font-weight: 400;
   font-style: normal;
   color: #f5f5f7;
-  letter-spacing: -0.025em;
-  line-height: 1.02;
+  letter-spacing: -0.032em;
+  line-height: 1.06;
   text-shadow:
     0 6px 30px rgba(0, 0, 0, 0.94),
     0 2px 8px rgba(0, 0, 0, 0.88);
 }
 
 .philosophy-hero-emphasis {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
   font-style: italic;
   font-weight: 400;
   color: #ffffff;
-  letter-spacing: -0.02em;
-  line-height: 1.02;
+  letter-spacing: -0.028em;
+  line-height: 1.06;
   text-shadow:
     0 6px 30px rgba(0, 0, 0, 0.94),
     0 2px 8px rgba(0, 0, 0, 0.88);
@@ -456,42 +465,44 @@
 /* Shared horizontal alignment token & container matching SiteHeader's fixed hamburger button
    outer boundary (right-4 = 1rem on <640px, sm:right-7 = 1.75rem on >=640px). */
 :root {
+  /* Shared global horizontal gutter matching SiteHeader, homepage content, index, and footer */
+  --page-gutter: 1rem;
   --philosophy-content-gutter: 1.5rem;
 
-  /* 8-tier Philosophy Editorial Typography Hierarchy (Unified IBM Plex Mono) */
+  /* 8-tier Philosophy Editorial Typography Hierarchy (Inter content + IBM Plex Mono metadata) */
   /* 1. Main Title */
-  --philo-main-title-size: clamp(2.15rem, 4.8vw, 4rem);
+  --philo-main-title-size: clamp(2rem, 4.8vw, 4rem);
   --philo-main-title-weight: 400;
-  --philo-main-title-tracking: -0.024em;
-  --philo-main-title-leading: 1.08;
+  --philo-main-title-tracking: -0.03em;
+  --philo-main-title-leading: 1.12;
   --philo-main-title-color: #f5f5f7;
 
   /* 2. Subheading 1 */
-  --philo-subheading-1-size: clamp(1.8rem, 3.4vw, 2.75rem);
+  --philo-subheading-1-size: clamp(1.75rem, 3.4vw, 2.75rem);
   --philo-subheading-1-weight: 500;
-  --philo-subheading-1-tracking: -0.022em;
-  --philo-subheading-1-leading: 1.12;
+  --philo-subheading-1-tracking: -0.026em;
+  --philo-subheading-1-leading: 1.16;
   --philo-subheading-1-color: #f4f1f8;
 
   /* 3. Subheading 2 */
-  --philo-subheading-2-size: clamp(1.1rem, 1.75vw, 1.4rem);
+  --philo-subheading-2-size: clamp(1.15rem, 1.75vw, 1.45rem);
   --philo-subheading-2-weight: 500;
-  --philo-subheading-2-tracking: -0.015em;
-  --philo-subheading-2-leading: 1.28;
+  --philo-subheading-2-tracking: -0.02em;
+  --philo-subheading-2-leading: 1.24;
   --philo-subheading-2-color: #f4f1f8;
 
   /* 4. Tagline 1 */
-  --philo-tagline-1-size: clamp(0.875rem, 0.2vw + 0.82rem, 0.9375rem);
+  --philo-tagline-1-size: clamp(0.96875rem, 0.2vw + 0.92rem, 1.0625rem);
   --philo-tagline-1-weight: 400;
-  --philo-tagline-1-tracking: -0.004em;
-  --philo-tagline-1-leading: 1.66;
+  --philo-tagline-1-tracking: -0.008em;
+  --philo-tagline-1-leading: 1.6;
   --philo-tagline-1-color: #a5a0ad;
 
   /* 5. Tagline 2 */
-  --philo-tagline-2-size: clamp(0.8125rem, 0.18vw + 0.77rem, 0.9rem);
+  --philo-tagline-2-size: clamp(0.9rem, 0.18vw + 0.85rem, 0.96875rem);
   --philo-tagline-2-weight: 400;
-  --philo-tagline-2-tracking: -0.002em;
-  --philo-tagline-2-leading: 1.52;
+  --philo-tagline-2-tracking: -0.005em;
+  --philo-tagline-2-leading: 1.5;
   --philo-tagline-2-color: rgba(244, 241, 248, 0.64);
 
   /* 6. Tagline 3 */
@@ -502,22 +513,28 @@
   --philo-tagline-3-color: rgba(165, 160, 173, 0.78);
 
   /* 7. Body Text 1 */
-  --philo-body-1-size: clamp(0.875rem, 0.16vw + 0.84rem, 0.95rem);
+  --philo-body-1-size: clamp(0.96875rem, 0.12vw + 0.94rem, 1.03125rem);
   --philo-body-1-weight: 400;
-  --philo-body-1-tracking: -0.004em;
-  --philo-body-1-leading: 1.72;
+  --philo-body-1-tracking: -0.006em;
+  --philo-body-1-leading: 1.62;
   --philo-body-1-color: #d8d4df;
 
   /* 8. Body Text 2 */
-  --philo-body-2-size: clamp(0.82rem, 0.14vw + 0.79rem, 0.9rem);
+  --philo-body-2-size: clamp(0.9rem, 0.12vw + 0.87rem, 0.96875rem);
   --philo-body-2-weight: 400;
-  --philo-body-2-tracking: -0.002em;
-  --philo-body-2-leading: 1.68;
+  --philo-body-2-tracking: -0.004em;
+  --philo-body-2-leading: 1.6;
   --philo-body-2-color: #b5b0be;
 
   /* Monochromatic editorial accents for index markers & hairlines */
   --philo-roman-color: rgba(244, 241, 248, 0.56);
   --philo-divider-color: rgba(244, 241, 248, 0.09);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --page-gutter: 1.75rem;
+  }
 }
 
 @media (min-width: 768px) {
@@ -541,7 +558,8 @@
 
 /* Reusable 8-tier typography utility classes (opt-in per section) */
 .philo-main-title {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
   font-size: var(--philo-main-title-size);
   font-weight: var(--philo-main-title-weight);
   letter-spacing: var(--philo-main-title-tracking);
@@ -550,7 +568,8 @@
 }
 
 .philo-subheading-1 {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
   font-size: var(--philo-subheading-1-size);
   font-weight: var(--philo-subheading-1-weight);
   letter-spacing: var(--philo-subheading-1-tracking);
@@ -559,7 +578,8 @@
 }
 
 .philo-subheading-2 {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
   font-size: var(--philo-subheading-2-size);
   font-weight: var(--philo-subheading-2-weight);
   letter-spacing: var(--philo-subheading-2-tracking);
@@ -568,7 +588,8 @@
 }
 
 .philo-tagline-1 {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
   font-size: var(--philo-tagline-1-size);
   font-weight: var(--philo-tagline-1-weight);
   letter-spacing: var(--philo-tagline-1-tracking);
@@ -578,6 +599,7 @@
 
 .philo-tagline-2 {
   font-family: var(--font-philosophy);
+  font-optical-sizing: auto;
   font-size: var(--philo-tagline-2-size);
   font-weight: var(--philo-tagline-2-weight);
   font-style: italic;
@@ -1029,31 +1051,34 @@ html.dark[data-specialist-route="true"] body {
 }
 
 .specialist-hero-title {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
   font-weight: 400;
-  font-size: clamp(2.15rem, 5vw, 4.15rem);
-  line-height: 1.08;
-  letter-spacing: -0.024em;
+  font-size: clamp(1.875rem, 4.8vw, 3.85rem);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
   color: var(--spec-text-primary);
   text-wrap: balance;
 }
 
 .specialist-hero-subtitle {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
   font-style: normal;
   font-weight: 400;
-  font-size: clamp(0.95rem, 1.2vw, 1.15rem);
-  line-height: 1.56;
-  letter-spacing: -0.005em;
+  font-size: clamp(1rem, 0.35vw + 0.92rem, 1.1875rem);
+  line-height: 1.58;
+  letter-spacing: -0.01em;
   color: var(--spec-text-secondary);
 }
 
 .specialist-section-title {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
   font-weight: 500;
-  font-size: clamp(1.2rem, 1.5vw, 1.5rem);
-  line-height: 1.24;
-  letter-spacing: -0.015em;
+  font-size: clamp(1.25rem, 1.5vw, 1.625rem);
+  line-height: 1.22;
+  letter-spacing: -0.02em;
   color: var(--spec-text-primary);
   text-wrap: balance;
 }

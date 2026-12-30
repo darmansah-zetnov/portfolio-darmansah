@@ -51,7 +51,7 @@ const EDGE_BLUR_PX = 3.2;
 const LIFT_PX = 6.5;
 
 const UNIFIED_TYPOGRAPHY_CLASS =
-  'philosophy-type closing-editorial-text w-full max-w-[58ch] text-[clamp(0.9375rem,0.18vw+0.89rem,1.0625rem)] font-normal leading-[1.68] tracking-[-0.006em] text-[#F4F1F8] sm:leading-[1.72]';
+  'philosophy-type closing-editorial-text w-full max-w-[58ch] text-[clamp(0.96875rem,0.16vw+0.92rem,1.0625rem)] font-normal leading-[1.62] tracking-[-0.008em] text-[#F4F1F8] sm:leading-[1.64]';
 
 interface ZoneMetrics {
   baseScale: number;

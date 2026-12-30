@@ -350,7 +350,7 @@ export function ArchivePreloader({
         isDissolving ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >
-      <div className="philosophy-type w-full max-w-[440px]">
+      <div className="font-mono w-full max-w-[440px]">
         {/* Top editorial status header */}
         <div className="mb-2.5 flex items-baseline justify-between gap-4">
           <span

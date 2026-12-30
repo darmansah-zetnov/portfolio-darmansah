@@ -44,7 +44,7 @@ export function PlaceholderPage({ routePath }: PlaceholderPageProps) {
 
         <h1 className="type-display text-[clamp(2.25rem,5.5vw,4.35rem)] font-normal leading-[1.04] tracking-[-0.024em] text-[#F4F1F8]">
           {content.heading}{' '}
-          <span className="font-mono italic font-normal text-[#F4F1F8]">
+          <span className="font-sans italic font-normal text-[#F4F1F8]">
             {content.headingEmphasis}
           </span>
         </h1>

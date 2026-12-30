@@ -1399,7 +1399,7 @@ export function CertificateGallery({
       aria-label={language === 'id' ? 'Indeks Kategori Portfolio' : 'Portfolio Category Index'}
       className="w-full shrink-0"
     >
-      <div className="relative">
+      <div className="relative -mx-1.5 sm:-mx-2">
         {/* Layer 0: Single persistent full-width editorial glitch loading bar */}
         <BarcodeProgressBar
           theme={theme}
@@ -1521,7 +1521,7 @@ export function CertificateGallery({
         }`}
       >
         <div className="home-showcase-group flex w-full flex-1 flex-col justify-center">
-          <div className="flex w-full flex-col items-center px-4 sm:px-7">
+          <div className="flex w-full flex-col items-center px-[var(--page-gutter)]">
             <div
               ref={setFrameAnchorNode}
               className="relative max-w-full"
@@ -1552,20 +1552,17 @@ export function CertificateGallery({
             </div>
           </div>
 
-          <div className="home-caption-gap w-full shrink-0 px-4 sm:px-7">
-            <div
-              className="mx-auto max-w-full text-left"
-              style={{ width: `${panelWidthPx}px` }}
-            >
+          <div className="home-caption-gap w-full shrink-0 px-[var(--page-gutter)]">
+            <div className="w-full text-left">
               {renderCaption(
                 `type-cert-title ${primaryText}`,
-                `type-cert-desc mt-2.5 max-w-[54ch] ${mutedText}`
+                `type-cert-desc mt-2.5 max-w-[56ch] ${mutedText}`
               )}
             </div>
           </div>
         </div>
 
-        <div className="relative z-20 w-full shrink-0 px-4 sm:px-7">
+        <div className="relative z-20 w-full shrink-0 px-[var(--page-gutter)]">
           {renderEditorialIndex()}
           <HomeFooterSignature theme={theme} />
         </div>
@@ -1709,22 +1706,19 @@ export function CertificateGallery({
         </div>
         </div>
 
-        {/* Structured caption aligned directly with the active certificate frame */}
-        <div className="home-caption-gap relative z-20 w-full shrink-0 px-4 sm:px-7">
-          <div
-            className="mx-auto max-w-full text-left"
-            style={{ width: `${panelWidthPx}px` }}
-          >
+        {/* Structured caption aligned with the shared global left gutter */}
+        <div className="home-caption-gap relative z-20 w-full shrink-0 px-[var(--page-gutter)]">
+          <div className="w-full text-left">
             {renderCaption(
               `type-cert-title transition-colors duration-500 ${primaryText}`,
-              `type-cert-desc mt-2.5 max-w-[54ch] transition-colors duration-500 ${mutedText}`
+              `type-cert-desc mt-2.5 max-w-[56ch] transition-colors duration-500 ${mutedText}`
             )}
           </div>
         </div>
       </div>
 
       {/* Bottom Editorial Index & minimal 2027 edition signature aligned to global navbar */}
-      <div className="relative z-20 w-full shrink-0 px-4 sm:px-7">
+      <div className="relative z-20 w-full shrink-0 px-[var(--page-gutter)]">
         {renderEditorialIndex()}
         <HomeFooterSignature theme={theme} />
       </div>

@@ -180,8 +180,9 @@ export async function renderEngineeringEditorialCanvas(
   const padX = width * 0.055;
   const padY = width * 0.052;
   const monoFont = '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
-  const displayFont = monoFont;
-  const bodyFont = monoFont;
+  const sansFont = '"Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  const displayFont = sansFont;
+  const bodyFont = sansFont;
 
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
@@ -196,9 +197,9 @@ export async function renderEngineeringEditorialCanvas(
 
   // Main display title
   ctx.fillStyle = useDarkDoc ? '#F5F6FA' : '#111318';
-  ctx.font = `400 ${width * 0.078}px ${displayFont}`;
+  ctx.font = `500 ${width * 0.078}px ${displayFont}`;
   if ('letterSpacing' in ctx) {
-    (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${-width * 0.0016}px`;
+    (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${-width * 0.0023}px`;
   }
   const titleY = padY + width * 0.044;
   ctx.fillText('ENGINEERING', padX, titleY);

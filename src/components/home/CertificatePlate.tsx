@@ -182,7 +182,7 @@ function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
           CYBERSECURITY LEARNING IN PROGRESS
         </span>
 
-        <h2 className="mt-[1.3cqw] whitespace-nowrap text-[7.8cqw] font-normal leading-[0.98] tracking-[-0.02em] [font-family:var(--font-mono)]">
+        <h2 className="mt-[1.3cqw] whitespace-nowrap text-[7.8cqw] font-medium leading-[1.02] tracking-[-0.03em] [font-family:var(--font-sans)]">
           ENGINEERING
         </h2>
 

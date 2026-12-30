@@ -471,14 +471,14 @@ export function SiteHeader() {
     <>
       <div
         data-nav-visible={navVisible ? 'true' : 'false'}
-        className="pointer-events-none fixed inset-x-0 top-0 z-50 flex items-center justify-between px-4 pt-[calc(0.25rem+env(safe-area-inset-top,0px))] sm:px-7 sm:pt-[calc(0.5rem+env(safe-area-inset-top,0px))]"
+        className="pointer-events-none fixed inset-x-0 top-0 z-50 flex items-center justify-between px-[var(--page-gutter)] pt-[calc(0.25rem+env(safe-area-inset-top,0px))] sm:pt-[calc(0.5rem+env(safe-area-inset-top,0px))]"
       >
         {isPhilosophyRoute ? (
           <div className="inline-grid items-center justify-items-start">
             <span
               aria-hidden={!labelVisible}
               data-label-visible={labelVisible ? 'true' : 'false'}
-              className={`type-subtitle col-start-1 row-start-1 inline-flex min-h-[44px] items-center text-[13.5px] font-normal leading-none tracking-[-0.01em] text-[#F0EEF2] transition-[transform,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
+              className={`type-subtitle font-mono col-start-1 row-start-1 inline-flex min-h-[44px] items-center text-[13.5px] font-normal leading-none tracking-[-0.01em] text-[#F0EEF2] transition-[transform,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
                 !isAtTop
                   ? '-translate-y-full opacity-0'
                   : menuOpen
@@ -701,7 +701,7 @@ export function SiteHeader() {
         <div className="philosophy-container relative z-10 flex min-h-full flex-col pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-[calc(0.25rem+env(safe-area-inset-top,0px))] sm:pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:pt-[calc(0.5rem+env(safe-area-inset-top,0px))]">
           {/* Top utility row: structural clearance aligned with fixed JN DARMANSAH and CLOSE controls */}
           <div
-            className="philosophy-type flex min-h-[44px] w-full shrink-0 items-center justify-between"
+            className="font-mono flex min-h-[44px] w-full shrink-0 items-center justify-between"
             aria-hidden="true"
           >
             <div className="h-11 w-40 shrink-0" />
@@ -711,7 +711,7 @@ export function SiteHeader() {
           {/* Primary editorial navigation — pure Inter Light 300 neutral typography, balanced slightly upward via Flexbox */}
           <nav
             aria-label="Primary navigation"
-            className="philosophy-type mt-[clamp(1.25rem,5svh,4.5rem)] w-full shrink-0 pb-[clamp(1rem,2.5svh,2rem)]"
+            className="font-mono mt-[clamp(1.25rem,5svh,4.5rem)] w-full shrink-0 pb-[clamp(1rem,2.5svh,2rem)]"
           >
             <ul className="flex flex-col items-start gap-[clamp(0.2rem,0.55svh,0.35rem)]">
               {ROUTES.map((route, idx) => {
@@ -777,7 +777,7 @@ export function SiteHeader() {
                   : 'none',
               willChange: menuOpen || isClosing ? 'transform, opacity, filter' : 'auto',
             }}
-            className="philosophy-type mt-auto flex shrink-0 flex-col items-start pb-1 pt-4 sm:pb-2 motion-reduce:!transform-none motion-reduce:!filter-none motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms]"
+            className="font-mono mt-auto flex shrink-0 flex-col items-start pb-1 pt-4 sm:pb-2 motion-reduce:!transform-none motion-reduce:!filter-none motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms]"
           >
             <nav aria-label="Social links" className="mb-[clamp(2.5rem,7svh,4.5rem)] w-full">
               <ul className="flex flex-col items-start gap-y-1.5 md:flex-row md:flex-wrap md:items-center md:gap-x-7 md:gap-y-1.5">
