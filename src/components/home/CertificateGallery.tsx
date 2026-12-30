@@ -1313,7 +1313,7 @@ export function CertificateGallery({
   const activeFrameGeo = computeCornerFrameGeometry(panelWidthPx, activeItem.aspectRatio);
 
   const primaryText = isLight ? 'text-[#0D0F14]' : 'text-[#F4F1F8]';
-  const mutedText = isLight ? 'text-[#2C3340]' : 'text-[#C8C3D2]';
+  const mutedText = isLight ? 'text-[#525252]' : 'text-[#A3A3A3]';
   const inactiveIndexText = isLight ? 'text-[#6A717E]' : 'text-[#777380]';
   const hoverIndexText = isLight ? 'hover:text-[#0D0F14]' : 'hover:text-[#D9D4E2]';
 
@@ -1495,7 +1495,7 @@ export function CertificateGallery({
           isStageVisible ? 'opacity-100' : 'opacity-0'
         }`}
       >
-        <div className="flex w-full flex-1 flex-col justify-center pb-[clamp(3.5rem,10svh,7rem)]">
+        <div className="home-showcase-group flex w-full flex-1 flex-col justify-center">
           <div className="flex w-full flex-col items-center px-4 sm:px-7">
             <div
               ref={setFrameAnchorNode}
@@ -1527,11 +1527,14 @@ export function CertificateGallery({
             </div>
           </div>
 
-          <div className="mt-[clamp(1.15rem,2.6svh,1.85rem)] w-full shrink-0 px-4 sm:px-7">
-            <div className="text-left">
+          <div className="home-caption-gap w-full shrink-0 px-4 sm:px-7">
+            <div
+              className="mx-auto max-w-full text-left"
+              style={{ width: `${panelWidthPx}px` }}
+            >
               {renderCaption(
-                `philosophy-heading text-[16px] font-normal leading-[1.24] tracking-[-0.025em] sm:text-[18.5px] ${primaryText}`,
-                `mt-1.5 max-w-[54ch] text-[12.5px] font-normal leading-[1.5] tracking-[-0.005em] sm:text-[13.5px] ${mutedText}`
+                `philosophy-heading text-[clamp(1.0625rem,0.45vw+0.96rem,1.3125rem)] font-medium leading-[1.28] tracking-[-0.02em] text-balance ${primaryText}`,
+                `mt-2 max-w-[56ch] text-[clamp(0.8125rem,0.18vw+0.78rem,0.9375rem)] font-light leading-[1.6] tracking-[0em] ${mutedText}`
               )}
             </div>
           </div>
@@ -1558,7 +1561,7 @@ export function CertificateGallery({
       } ${isStageVisible ? 'opacity-100' : 'opacity-0'}`}
     >
       {/* Unified upper-center gallery group: certificate -> structured caption */}
-      <div className="flex w-full flex-1 flex-col justify-center pb-[clamp(3.5rem,10svh,7rem)]">
+      <div className="home-showcase-group flex w-full flex-1 flex-col justify-center">
         {/* Center Stage: stationary 4-corner bracket frame */}
         <div className="flex w-full flex-col items-center">
         <div
@@ -1678,12 +1681,15 @@ export function CertificateGallery({
         </div>
         </div>
 
-        {/* Structured caption flush with navbar left edge */}
-        <div className="relative z-20 mt-[clamp(1.15rem,2.6svh,1.85rem)] w-full shrink-0 px-4 sm:px-7">
-          <div className="text-left">
+        {/* Structured caption aligned directly with the active certificate frame */}
+        <div className="home-caption-gap relative z-20 w-full shrink-0 px-4 sm:px-7">
+          <div
+            className="mx-auto max-w-full text-left"
+            style={{ width: `${panelWidthPx}px` }}
+          >
             {renderCaption(
-              `philosophy-heading text-[16px] font-normal leading-[1.24] tracking-[-0.025em] transition-colors duration-500 sm:text-[18.5px] ${primaryText}`,
-              `mt-1.5 max-w-[54ch] text-[12.5px] font-normal leading-[1.5] tracking-[-0.005em] transition-colors duration-500 sm:text-[13.5px] ${mutedText}`
+              `philosophy-heading text-[clamp(1.0625rem,0.45vw+0.96rem,1.3125rem)] font-medium leading-[1.28] tracking-[-0.02em] text-balance transition-colors duration-500 ${primaryText}`,
+              `mt-2 max-w-[56ch] text-[clamp(0.8125rem,0.18vw+0.78rem,0.9375rem)] font-light leading-[1.6] tracking-[0em] transition-colors duration-500 ${mutedText}`
             )}
           </div>
         </div>
