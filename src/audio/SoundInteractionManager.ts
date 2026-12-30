@@ -79,6 +79,8 @@ export class SoundInteractionManager {
 
   private rafId: number | null = null;
   private lastFrameMs = 0;
+  private lastEmitMs = 0;
+  private lastEmittedSig = '';
 
   // Bound listener references for guaranteed cleanup
   private readonly onScroll = () => this.handleScroll();
@@ -178,6 +180,7 @@ export class SoundInteractionManager {
 
     const w = Math.max(1, window.innerWidth || 1);
     const xNorm = clampRange((event.clientX / w) * 2 - 1, -1, 1);
+    this.snapshot.activity = Math.max(this.snapshot.activity, 0.28);
     this.composition.triggerHoverAccent(xNorm, detectHoverVariant(el));
   }
 
@@ -197,6 +200,7 @@ export class SoundInteractionManager {
     const touch = event.touches?.[0];
     const w = Math.max(1, window.innerWidth || 1);
     const xNorm = touch ? clampRange((touch.clientX / w) * 2 - 1, -1, 1) : 0;
+    this.snapshot.activity = Math.max(this.snapshot.activity, 0.35);
     this.composition.triggerHoverAccent(xNorm, detectHoverVariant(el));
   }
 
@@ -232,6 +236,7 @@ export class SoundInteractionManager {
     // pan from the element's actual horizontal center instead of hard left.
     const isPointerClick = event.detail > 0 || event.clientX !== 0 || event.clientY !== 0;
     const xNorm = this.computeElementPan(el, event.clientX, isPointerClick);
+    this.snapshot.activity = Math.max(this.snapshot.activity, 0.5);
     this.composition.triggerClickAccent(xNorm);
   }
 
@@ -250,6 +255,7 @@ export class SoundInteractionManager {
 
     this.lastKeyTriggerAtMs = performance.now();
     const xNorm = this.computeElementPan(el, undefined, false);
+    this.snapshot.activity = Math.max(this.snapshot.activity, 0.5);
     this.composition.triggerClickAccent(xNorm);
   }
 
@@ -262,9 +268,15 @@ export class SoundInteractionManager {
       this.lastFrameMs = nowMs;
 
       if (this.pointerDirty) {
-        this.pointerDirty = false;
-        this.snapshot.pointerX += (this.pendingPointerX - this.snapshot.pointerX) * 0.14;
-        this.snapshot.pointerY += (this.pendingPointerY - this.snapshot.pointerY) * 0.14;
+        const dx = this.pendingPointerX - this.snapshot.pointerX;
+        const dy = this.pendingPointerY - this.snapshot.pointerY;
+        this.snapshot.pointerX += dx * 0.14;
+        this.snapshot.pointerY += dy * 0.14;
+        if (Math.abs(dx) < 0.002 && Math.abs(dy) < 0.002) {
+          this.snapshot.pointerX = this.pendingPointerX;
+          this.snapshot.pointerY = this.pendingPointerY;
+          this.pointerDirty = false;
+        }
       } else if (this.isCoarsePointer) {
         this.snapshot.pointerX = 0;
         this.snapshot.pointerY = 0;
@@ -275,8 +287,17 @@ export class SoundInteractionManager {
       this.snapshot.dragVelocity = decayValue(this.snapshot.dragVelocity, dtSec, 0.34);
       this.snapshot.activity = decayValue(this.snapshot.activity, dtSec, 0.55);
 
-      if (this.engine.isRunning) {
-        this.composition.updateInteraction(this.snapshot);
+      if (this.engine.isRunning && nowMs - this.lastEmitMs >= 120) {
+        const sig = `${Math.round(this.snapshot.scrollProgress * 200)}|${Math.round(
+          this.snapshot.scrollVelocity * 100
+        )}|${Math.round(this.snapshot.dragVelocity * 100)}|${Math.round(
+          this.snapshot.pointerX * 60
+        )}|${Math.round(this.snapshot.pointerY * 60)}|${Math.round(this.snapshot.activity * 100)}`;
+        if (sig !== this.lastEmittedSig) {
+          this.lastEmittedSig = sig;
+          this.lastEmitMs = nowMs;
+          this.composition.updateInteraction(this.snapshot);
+        }
       }
 
       this.rafId = window.requestAnimationFrame(tick);

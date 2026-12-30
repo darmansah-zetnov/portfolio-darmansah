@@ -4,6 +4,8 @@ import {
   AMBIENT_BASE_TRIM_GAIN,
   AMBIENT_BED_TRIM_GAIN,
   AMBIENT_MIX_MULTIPLIER,
+  DRUMLESS_CANON_ASSET_URL,
+  DRUMLESS_CANON_CROSSFADE_SEC,
   GLOBAL_SONIC_PROFILE,
   INTERACTION_BASE_TRIM_GAIN,
   INTERACTION_PRESENCE_MULTIPLIER,
@@ -11,11 +13,15 @@ import {
   NAVIGATION_CLICK_DEDUP_MS,
   ROUTE_SONIC_PROFILES,
   clamp01,
+  computeAmbientSceneModifiers,
+  computeAtmosphericTrackMix,
   computeCarouselPanFromDirection,
   computeMonochromeFocus,
   computePanFromPointer,
   computeScrollModulation,
+  computeSeamlessLoopWindow,
   computeZoomPitchScale,
+  createDefaultAmbientSceneState,
   createIdleSnapshot,
   decayValue,
   isCooldownElapsed,
@@ -24,6 +30,14 @@ import {
   shouldPlayRouteFallbackClick,
   type PortfolioRoute,
 } from './types';
+import {
+  CANON_BAR_SEC,
+  CANON_BEAT_SEC,
+  CANON_CHORD_BARS,
+  CANON_CHORD_COUNT,
+  CANON_TOTAL_BARS,
+  getCanonBarScore,
+} from './canonComposition';
 
 test('resolvePortfolioRoute maps all portfolio routes and unknown paths safely', () => {
   assert.equal(resolvePortfolioRoute('/'), 'home');
@@ -146,4 +160,208 @@ test('computeZoomPitchScale and computeCarouselPanFromDirection stay smooth and 
   assert.equal(computeCarouselPanFromDirection(-1), -0.2);
   assert.equal(computeCarouselPanFromDirection(0), 0);
   assert.equal(computeCarouselPanFromDirection(Number.NaN), 0);
+});
+
+test('computeAmbientSceneModifiers ducks smoothly behind overlays and blooms on theme/transition', () => {
+  const baseDark = computeAmbientSceneModifiers(createDefaultAmbientSceneState());
+  const lightMode = computeAmbientSceneModifiers({
+    ...createDefaultAmbientSceneState(),
+    theme: 'light',
+  });
+  const menuOpen = computeAmbientSceneModifiers({
+    ...createDefaultAmbientSceneState(),
+    menuOpen: true,
+  });
+  const viewerOpen = computeAmbientSceneModifiers({
+    ...createDefaultAmbientSceneState(),
+    route: 'leadership',
+    viewerOpen: true,
+  });
+  const transitioning = computeAmbientSceneModifiers({
+    ...createDefaultAmbientSceneState(),
+    transitioning: true,
+  });
+  const philosophy = computeAmbientSceneModifiers({
+    ...createDefaultAmbientSceneState(),
+    route: 'philosophy',
+  });
+
+  // Light mode brightens filter & air while easing sub weight
+  assert.ok(lightMode.filterCutoffScale > baseDark.filterCutoffScale);
+  assert.ok(lightMode.subPresence < baseDark.subPresence);
+
+  // Frosted-glass ducking on MENU and FLIP viewer lowers cutoff & gain cleanly
+  assert.ok(menuOpen.filterCutoffScale < baseDark.filterCutoffScale);
+  assert.ok(menuOpen.gainScale < baseDark.gainScale);
+  assert.ok(viewerOpen.filterCutoffScale < baseDark.filterCutoffScale);
+  assert.ok(viewerOpen.gainScale < baseDark.gainScale);
+
+  // Radial transition blooms filter, air texture, and reverb
+  assert.ok(transitioning.filterCutoffScale > baseDark.filterCutoffScale);
+  assert.ok(transitioning.texturePresence > baseDark.texturePresence);
+  assert.ok(transitioning.reverbBoost > baseDark.reverbBoost);
+
+  // Philosophy deepens sub warmth and architectural reverb
+  assert.ok(philosophy.subPresence > baseDark.subPresence);
+  assert.ok(philosophy.reverbBoost > baseDark.reverbBoost);
+});
+
+test('canonComposition defines authentic 8-bar Canon in D harmony with safe frequencies', () => {
+  assert.equal(CANON_CHORD_BARS.length, CANON_CHORD_COUNT);
+  assert.equal(CANON_TOTAL_BARS, 32);
+  assert.ok(CANON_BEAT_SEC > 1.0 && CANON_BAR_SEC > 4.0);
+
+  // Iconic Canon bass progression starts on D, drops to A->B, rises F#->G, returns D->G->A
+  const symbols = CANON_CHORD_BARS.map((c) => c.symbol);
+  assert.deepEqual(symbols, [
+    'Dmaj9',
+    'Aadd9',
+    'Bm9',
+    'F#m7',
+    'Gmaj9',
+    'Dadd9',
+    'Gmaj9',
+    'Aadd9',
+  ]);
+
+  for (const chord of CANON_CHORD_BARS) {
+    assert.ok(chord.bassHz >= 50 && chord.bassHz <= 120);
+    assert.ok(Math.abs(chord.bassOctaveHz - chord.bassHz * 2) < 0.2);
+    assert.ok(chord.padFreqs.every((hz) => hz >= 130 && hz <= 400));
+    assert.ok(chord.arpFreqs.every((hz) => hz >= 180 && hz <= 700));
+  }
+});
+
+test('getCanonBarScore evolves across 4 movements and wraps seamlessly with iconic lead', () => {
+  const m0 = getCanonBarScore(0);
+  const m1 = getCanonBarScore(8);
+  const m2 = getCanonBarScore(16);
+  const m3 = getCanonBarScore(24);
+  const wrap = getCanonBarScore(32);
+
+  assert.equal(m0.movementId, 'horizon');
+  assert.equal(m1.movementId, 'signal');
+  assert.equal(m2.movementId, 'architecture');
+  assert.equal(m3.movementId, 'stillness');
+  assert.equal(wrap.barNumber, 0);
+  assert.equal(wrap.movementId, 'horizon');
+
+  // Movement 1 plays Pachelbel's iconic F#5 -> E5 -> D5 descending lead
+  assert.ok(m1.leadEvents[0].freqHz > 730 && m1.leadEvents[0].freqHz < 750);
+  assert.ok(getCanonBarScore(9).leadEvents[0].freqHz < m1.leadEvents[0].freqHz);
+  assert.ok(getCanonBarScore(10).leadEvents[0].freqHz < getCanonBarScore(9).leadEvents[0].freqHz);
+
+  // Movement 2 climax has fuller arpeggio density and higher filter lift than Horizon
+  assert.ok(m2.arpEvents.length > m0.arpEvents.length);
+  assert.ok(m2.filterLift > m0.filterLift);
+
+  // Safety guard for negative / NaN bar input
+  assert.equal(getCanonBarScore(-3).barNumber, 0);
+  assert.equal(getCanonBarScore(Number.NaN).barNumber, 0);
+});
+
+test('drumless Canon loop window crossfades cleanly within actual track duration', () => {
+  assert.equal(DRUMLESS_CANON_ASSET_URL, '/assets/audio/canon-futuristic-drumless.mp3');
+  const win = computeSeamlessLoopWindow(49.633);
+  assert.equal(win.fadeSec, DRUMLESS_CANON_CROSSFADE_SEC);
+  assert.ok(win.triggerOffsetSec > 42 && win.triggerOffsetSec < 45);
+  assert.ok(win.triggerOffsetSec + win.fadeSec < 49.633);
+
+  const shortWin = computeSeamlessLoopWindow(8);
+  assert.ok(shortWin.triggerOffsetSec >= 2 && shortWin.fadeSec > 0);
+});
+
+test('computeAtmosphericTrackMix scales atmosphere with live music energy and ducks behind overlays', () => {
+  const idleMod = computeScrollModulation(GLOBAL_SONIC_PROFILE, createIdleSnapshot());
+  const quiet = computeAtmosphericTrackMix(createDefaultAmbientSceneState(), idleMod, 0.1);
+  const swell = computeAtmosphericTrackMix(createDefaultAmbientSceneState(), idleMod, 0.9);
+  const light = computeAtmosphericTrackMix(
+    { ...createDefaultAmbientSceneState(), theme: 'light' },
+    idleMod,
+    0.4
+  );
+  const dark = computeAtmosphericTrackMix(
+    { ...createDefaultAmbientSceneState(), theme: 'dark' },
+    idleMod,
+    0.4
+  );
+  const menuOpen = computeAtmosphericTrackMix(
+    { ...createDefaultAmbientSceneState(), menuOpen: true },
+    idleMod,
+    0.5
+  );
+  const transitioning = computeAtmosphericTrackMix(
+    { ...createDefaultAmbientSceneState(), transitioning: true },
+    idleMod,
+    0.5
+  );
+
+  // Atmospheric halo, shimmer, and reverb follow live track dynamics organically
+  assert.ok(swell.haloBaseGain > quiet.haloBaseGain);
+  assert.ok(swell.shimmerGain > quiet.shimmerGain);
+  assert.ok(swell.spaceReverbBoost > quiet.spaceReverbBoost);
+  assert.ok(swell.trackLowpassHz > quiet.trackLowpassHz);
+
+  // LIGHT opens crystalline top-end; DARK deepens halo space
+  assert.ok(light.trackLowpassHz > dark.trackLowpassHz);
+  assert.ok(light.shimmerGain > dark.shimmerGain);
+  assert.ok(dark.haloBaseGain > light.haloBaseGain);
+
+  // MENU ducks cleanly behind frosted glass
+  assert.ok(menuOpen.trackGain < dark.trackGain);
+  assert.ok(menuOpen.trackLowpassHz < dark.trackLowpassHz);
+
+  // Radial page transition opens shimmer and reverb bloom
+  assert.ok(transitioning.trackWetSend > dark.trackWetSend);
+  assert.ok(transitioning.spaceReverbBoost > dark.spaceReverbBoost);
+
+  // User interaction activity smoothly widens halo, mid-atmosphere & hall reverb
+  const idleUser = computeAtmosphericTrackMix(createDefaultAmbientSceneState(), idleMod, 0.35, 0);
+  const activeUser = computeAtmosphericTrackMix(createDefaultAmbientSceneState(), idleMod, 0.35, 0.85);
+  assert.ok(activeUser.haloBaseGain > idleUser.haloBaseGain);
+  assert.ok(activeUser.shimmerGain > idleUser.shimmerGain);
+  assert.ok(activeUser.trackWetSend > idleUser.trackWetSend);
+  assert.ok(activeUser.spaceReverbBoost > idleUser.spaceReverbBoost);
+  assert.ok(activeUser.trackGain < 0.58);
+
+  // Two-stage radial wipe breath: 'covering' tucks warmly, 'revealing' blooms open
+  const covering = computeAtmosphericTrackMix(
+    { ...createDefaultAmbientSceneState(), transitioning: true, transitionStage: 'covering' },
+    idleMod,
+    0.35,
+    0.1
+  );
+  const revealing = computeAtmosphericTrackMix(
+    { ...createDefaultAmbientSceneState(), transitioning: true, transitionStage: 'revealing' },
+    idleMod,
+    0.35,
+    0.1
+  );
+  assert.ok(covering.trackLowpassHz < idleUser.trackLowpassHz);
+  assert.ok(covering.trackGain < idleUser.trackGain);
+  assert.ok(covering.spaceReverbBoost > idleUser.spaceReverbBoost);
+  assert.ok(revealing.trackLowpassHz > covering.trackLowpassHz);
+  assert.ok(revealing.shimmerGain > covering.shimmerGain);
+
+  // Subpages (leadership, engineering, innovation, philosophy) are smoothly atmosphere-dominant vs Home
+  const home = computeAtmosphericTrackMix(
+    { ...createDefaultAmbientSceneState(), route: 'home' },
+    idleMod,
+    0.35,
+    0.1
+  );
+  for (const route of ['leadership', 'engineering', 'innovation', 'philosophy'] as const) {
+    const sub = computeAtmosphericTrackMix(
+      { ...createDefaultAmbientSceneState(), route },
+      idleMod,
+      0.35,
+      0.1
+    );
+    assert.ok(sub.trackGain < home.trackGain * 0.65, `${route} trackGain should recede beneath atmosphere`);
+    assert.ok(sub.trackLowpassHz < home.trackLowpassHz, `${route} trackLowpassHz should soften`);
+    assert.ok(sub.haloBaseGain > home.haloBaseGain * 1.25, `${route} halo should dominate`);
+    assert.ok(sub.shimmerGain > home.shimmerGain * 1.2, `${route} mid-atmosphere should dominate`);
+    assert.ok(sub.trackWetSend > home.trackWetSend, `${route} track should blend deeper into room`);
+    assert.ok(sub.spaceReverbBoost > home.spaceReverbBoost, `${route} should bloom warmer reverb`);
+  }
 });

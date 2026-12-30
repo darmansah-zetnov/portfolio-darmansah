@@ -81,7 +81,7 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const { theme } = useTheme();
-  const { triggerNavigationSound } = useSound();
+  const { triggerNavigationSound, setSceneState } = useSound();
 
   const hasRadialClipSupport = useRef<boolean>(supportsRadialClipPath()).current;
 
@@ -487,6 +487,23 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
     phase === 'navigating' ||
     phase === 'destination-ready' ||
     phase === 'revealing';
+
+  const transitionStage =
+    phase === 'covering' || phase === 'navigating'
+      ? 'covering'
+      : phase === 'destination-ready' || phase === 'revealing'
+        ? 'revealing'
+        : 'idle';
+
+  useEffect(() => {
+    setSceneState({ transitioning: isOverlayActive, transitionStage });
+  }, [isOverlayActive, transitionStage, setSceneState]);
+
+  useEffect(() => {
+    return () => {
+      setSceneState({ transitioning: false, transitionStage: 'idle' });
+    };
+  }, [setSceneState]);
 
   const clipTransition = useMemo(() => {
     if (useReduced || !hasRadialClipSupport) {

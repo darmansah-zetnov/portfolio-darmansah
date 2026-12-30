@@ -296,3 +296,302 @@ export function computeCarouselPanFromDirection(direction: number): number {
   return direction > 0 ? 0.2 : -0.2;
 }
 
+export type AmbientTransitionStage = 'idle' | 'covering' | 'revealing';
+
+export interface AmbientSceneState {
+  route: PortfolioRoute;
+  theme: 'dark' | 'light';
+  menuOpen: boolean;
+  viewerOpen: boolean;
+  transitioning: boolean;
+  transitionStage?: AmbientTransitionStage;
+}
+
+export interface AmbientSceneModifiers {
+  /** Multiplier applied to the pad's dynamic lowpass cutoff */
+  filterCutoffScale: number;
+  /** Overall ambient bed ducking multiplier (frosted-glass overlay depth) */
+  gainScale: number;
+  /** Sub-architectural foundation weight (warmer in dark / philosophy) */
+  subPresence: number;
+  /** Ethereal glass upper harmonic weight (airier in light / innovation) */
+  atmospherePresence: number;
+  /** Atmospheric air texture weight (opens during transitions & motion) */
+  texturePresence: number;
+  /** Additive reverb send offset clamped safely inside the engine */
+  reverbBoost: number;
+  /** Smooth Web Audio setTargetAtTime constant (seconds) */
+  timeConstSec: number;
+}
+
+export function createDefaultAmbientSceneState(): AmbientSceneState {
+  return {
+    route: 'home',
+    theme: 'dark',
+    menuOpen: false,
+    viewerOpen: false,
+    transitioning: false,
+    transitionStage: 'idle',
+  };
+}
+
+/**
+ * Pure acoustic layering model that keeps every route inside the EXACT same
+ * GLOBAL_SONIC_PROFILE harmonic universe while smoothly morphing depth, air,
+ * and frosted-glass ducking to match the live visual state of the website.
+ */
+export function computeAmbientSceneModifiers(
+  scene: AmbientSceneState
+): AmbientSceneModifiers {
+  let filterCutoffScale = 1;
+  let gainScale = 1;
+  let subPresence = 0.92;
+  let atmospherePresence = 0.95;
+  let texturePresence = 0.9;
+  let reverbBoost = 0;
+  let timeConstSec = 0.55;
+
+  // Subtle architectural room character per route (same key, zero jarring jumps)
+  switch (scene.route) {
+    case 'philosophy':
+      // Deepest contemplative cathedral space for long-form 3D reading
+      filterCutoffScale *= 0.92;
+      subPresence *= 1.16;
+      atmospherePresence *= 1.08;
+      texturePresence *= 1.12;
+      reverbBoost += 0.1;
+      break;
+    case 'leadership':
+      // Focused gallery stillness with poised warm low-mids
+      filterCutoffScale *= 0.96;
+      subPresence *= 1.04;
+      atmospherePresence *= 0.92;
+      reverbBoost += 0.04;
+      break;
+    case 'engineering':
+      // Crisp, clean precision balance
+      filterCutoffScale *= 1.06;
+      subPresence *= 0.96;
+      atmospherePresence *= 1.04;
+      texturePresence *= 0.96;
+      break;
+    case 'innovation':
+      // Wide, forward-looking airy openness
+      filterCutoffScale *= 1.12;
+      atmospherePresence *= 1.18;
+      texturePresence *= 1.15;
+      reverbBoost += 0.07;
+      break;
+    case 'home':
+    default:
+      break;
+  }
+
+  // Optical theme polarity: LIGHT opens airy daylight sheen, DARK deepens OLED warmth
+  if (scene.theme === 'light') {
+    filterCutoffScale *= 1.18;
+    subPresence *= 0.84;
+    atmospherePresence *= 1.14;
+    texturePresence *= 1.08;
+  } else {
+    filterCutoffScale *= 0.95;
+    subPresence *= 1.08;
+  }
+
+  // Radial page transition bloom (inspired by reference spatial immersion)
+  if (scene.transitioning) {
+    filterCutoffScale *= 1.32;
+    texturePresence *= 1.48;
+    atmospherePresence *= 1.18;
+    reverbBoost += 0.12;
+    timeConstSec = 0.28;
+  }
+
+  // Frosted-glass acoustic ducking when MENU overlay or fullscreen FLIP viewer is open
+  if (scene.menuOpen) {
+    filterCutoffScale *= 0.52;
+    gainScale *= 0.66;
+    atmospherePresence *= 0.72;
+    texturePresence *= 0.78;
+    timeConstSec = 0.34;
+  } else if (scene.viewerOpen) {
+    filterCutoffScale *= 0.62;
+    gainScale *= 0.72;
+    atmospherePresence *= 0.76;
+    timeConstSec = 0.32;
+  }
+
+  return {
+    filterCutoffScale: clampRange(filterCutoffScale, 0.38, 1.55),
+    gainScale: clampRange(gainScale, 0.45, 1.15),
+    subPresence: clampRange(subPresence, 0.55, 1.35),
+    atmospherePresence: clampRange(atmospherePresence, 0.55, 1.35),
+    texturePresence: clampRange(texturePresence, 0.5, 1.65),
+    reverbBoost: clampRange(reverbBoost, 0, 0.24),
+    timeConstSec: clampRange(timeConstSec, 0.18, 1.2),
+  };
+}
+
+/**
+ * Audited, drumless, flat-balanced warm futuristic Canon in D background track
+ * (49.63s, 44.1 kHz stereo 192 kbps, mean -22.7 dB, peak -7.9 dB, LPF 1.5 kHz,
+ * zero kick/drum "dentuman" and zero high-pitched electronic lead climax).
+ */
+export const DRUMLESS_CANON_ASSET_URL = '/assets/audio/canon-futuristic-drumless.mp3';
+export const DRUMLESS_CANON_CROSSFADE_SEC = 5.0;
+
+export interface SeamlessLoopWindow {
+  /** Offset in seconds where the next overlapping pass begins */
+  triggerOffsetSec: number;
+  /** Equal-power overlap crossfade duration in seconds */
+  fadeSec: number;
+}
+
+export interface AtmosphericTrackMix {
+  /** Main drumless track level before sceneDuckGain & AMBIENT_BED_TRIM_GAIN */
+  trackGain: number;
+  /** Warm lowpass cutoff keeping background smooth and free of sharp high tones */
+  trackLowpassHz: number;
+  /** Reverb + stereo delay send weight blending track into architectural space */
+  trackWetSend: number;
+  /** Gentle steady harmonic depth halo gain */
+  haloBaseGain: number;
+  /** Subtle warm mid-atmosphere gain (no high electronic shimmer) */
+  shimmerGain: number;
+  /** Reverb send boost driven softly by scene & transitions */
+  spaceReverbBoost: number;
+}
+
+export function computeSeamlessLoopWindow(durationSec: number): SeamlessLoopWindow {
+  if (!Number.isFinite(durationSec) || durationSec <= 12) {
+    return { triggerOffsetSec: Math.max(2, durationSec - 1.5), fadeSec: 1.4 };
+  }
+  const fadeSec = clampRange(DRUMLESS_CANON_CROSSFADE_SEC, 2.5, Math.min(7.5, durationSec * 0.15));
+  const triggerOffsetSec = Math.max(fadeSec + 0.5, durationSec - fadeSec - 0.35);
+  return { triggerOffsetSec, fadeSec };
+}
+
+/**
+ * Computes calm, evenly balanced background levels so interaction SFX always
+ * remains #1 in presence while the warm futuristic atmosphere stays serene,
+ * steady, and free of bright high-pitched electronic spikes.
+ */
+export function computeAtmosphericTrackMix(
+  scene: AmbientSceneState,
+  scrollMod: ScrollModulation,
+  musicEnergy: number,
+  interactionActivity = 0
+): AtmosphericTrackMix {
+  const energy = clamp01(musicEnergy);
+  const activity = clamp01(interactionActivity);
+  const scrollLift = clamp01(
+    (scrollMod.padFilterHz - GLOBAL_SONIC_PROFILE.padFilterHz) /
+      Math.max(1, GLOBAL_SONIC_PROFILE.padFilterMaxHz - GLOBAL_SONIC_PROFILE.padFilterHz)
+  );
+  // Combined smooth motion factor from scrolling, WebGL flag drag, hover & click
+  const interact = clamp01(scrollLift * 0.65 + activity * 0.55);
+
+  // Calm subordinate background track leaves wide spotlight for #1 interaction SFX
+  // while warm halo (D2/A2/D3/A3) & mid-atmosphere (F#3/A3/D4) sit balanced right beside it
+  let trackGain = 0.42 + interact * 0.035;
+  let trackLowpassHz = 1780 + interact * 420 + energy * 180;
+  let trackWetSend = 0.48 + interact * 0.14 + energy * 0.05;
+  let haloBaseGain = 0.078 + interact * 0.024 + energy * 0.014;
+  let shimmerGain = 0.052 + interact * 0.02 + energy * 0.01;
+  let spaceReverbBoost = 0.07 + interact * 0.08 + energy * 0.03;
+
+  switch (scene.route) {
+    case 'philosophy':
+      // Deepest contemplative cathedral atmosphere; Canon recedes gently into reverb
+      trackGain *= 0.44;
+      trackLowpassHz *= 0.72;
+      trackWetSend += 0.26;
+      haloBaseGain *= 1.54;
+      shimmerGain *= 1.34;
+      spaceReverbBoost += 0.14;
+      break;
+    case 'leadership':
+      // Poised, warm atmospheric gallery with distant Canon harmonic echo
+      trackGain *= 0.5;
+      trackLowpassHz *= 0.78;
+      trackWetSend += 0.22;
+      haloBaseGain *= 1.42;
+      shimmerGain *= 1.28;
+      spaceReverbBoost += 0.1;
+      break;
+    case 'engineering':
+      // Crisp spacious architectural atmosphere with subtle recessed Canon pulse
+      trackGain *= 0.52;
+      trackLowpassHz *= 0.86;
+      trackWetSend += 0.2;
+      haloBaseGain *= 1.34;
+      shimmerGain *= 1.38;
+      spaceReverbBoost += 0.09;
+      break;
+    case 'innovation':
+      // Expansive, wide forward-looking futuristic atmosphere
+      trackGain *= 0.48;
+      trackLowpassHz *= 0.84;
+      trackWetSend += 0.24;
+      haloBaseGain *= 1.36;
+      shimmerGain *= 1.48;
+      spaceReverbBoost += 0.12;
+      break;
+    case 'home':
+    default:
+      break;
+  }
+
+  // Optical theme polarity: gentle airy lift in LIGHT, deeper velvet halo in DARK
+  if (scene.theme === 'light') {
+    trackLowpassHz *= 1.1;
+    haloBaseGain *= 0.92;
+    shimmerGain *= 1.12;
+  } else {
+    trackLowpassHz *= 0.94;
+    haloBaseGain *= 1.08;
+  }
+
+  // Cinematic two-stage radial page wipe breath:
+  // 'covering' tucks smoothly like stepping into a quiet portal airlock,
+  // 'revealing' blooms warmly wide into the destination gallery room.
+  const stage: AmbientTransitionStage =
+    scene.transitionStage ?? (scene.transitioning ? 'revealing' : 'idle');
+  if (stage === 'covering') {
+    trackGain *= 0.82;
+    trackLowpassHz *= 0.68;
+    trackWetSend += 0.14;
+    haloBaseGain *= 1.1;
+    shimmerGain *= 0.9;
+    spaceReverbBoost += 0.11;
+  } else if (stage === 'revealing') {
+    trackLowpassHz *= 1.14;
+    trackWetSend += 0.12;
+    haloBaseGain *= 1.14;
+    shimmerGain *= 1.24;
+    spaceReverbBoost += 0.09;
+  }
+
+  // Frosted-glass ducking behind MENU overlay & fullscreen FLIP viewer
+  if (scene.menuOpen) {
+    trackGain *= 0.72;
+    trackLowpassHz *= 0.54;
+    haloBaseGain *= 0.78;
+    shimmerGain *= 0.68;
+  } else if (scene.viewerOpen) {
+    trackGain *= 0.78;
+    trackLowpassHz *= 0.62;
+    haloBaseGain *= 0.82;
+    shimmerGain *= 0.74;
+  }
+
+  return {
+    trackGain: clampRange(trackGain, 0.12, 0.58),
+    trackLowpassHz: clampRange(trackLowpassHz, 780, 2900),
+    trackWetSend: clampRange(trackWetSend, 0.25, 0.84),
+    haloBaseGain: clampRange(haloBaseGain, 0.03, 0.16),
+    shimmerGain: clampRange(shimmerGain, 0.015, 0.115),
+    spaceReverbBoost: clampRange(spaceReverbBoost, 0, 0.28),
+  };
+}
+

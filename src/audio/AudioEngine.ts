@@ -2,12 +2,12 @@ import { clampRange } from './types';
 
 const MASTER_GAIN_FLOOR = 0.0001;
 const MASTER_GAIN_ACTIVE = 0.14;
-const TOGGLE_FADE_IN_SEC = 1.05;
-const TOGGLE_FADE_OUT_SEC = 0.85;
-const TAB_HIDE_FADE_SEC = 0.16;
+const TOGGLE_FADE_IN_SEC = 2.45;
+const TOGGLE_FADE_OUT_SEC = 2.15;
+const TAB_HIDE_FADE_SEC = 0.24;
 
-const REVERB_DURATION_SEC = 2.1;
-const REVERB_DECAY_POWER = 2.6;
+const REVERB_DURATION_SEC = 1.85;
+const REVERB_DECAY_POWER = 2.65;
 
 /**
  * Creates the original soft, warm procedural stereo reverb impulse response
@@ -83,6 +83,8 @@ export class AudioEngine {
   private tabHidden = false;
   private suspendTimer: number | null = null;
   private stateChangeHandler: (() => void) | null = null;
+  private rampTargetGain = MASTER_GAIN_FLOOR;
+  private rampEndsAtCtxTime = 0;
   private graphReady = false;
   private disposed = false;
 
@@ -138,8 +140,15 @@ export class AudioEngine {
 
       const onStateChange = () => {
         if (this.disposed || !this.ctx) return;
+        // Never interrupt an active fade-in or already-ramped running state
         if (this.ctx.state === 'running' && this.enabled && !this.tabHidden) {
-          this.rampMaster(MASTER_GAIN_ACTIVE, 0.35, false);
+          const alreadyHeadingActive =
+            this.rampTargetGain >= MASTER_GAIN_ACTIVE * 0.99 &&
+            (this.ctx.currentTime < this.rampEndsAtCtxTime + 0.05 ||
+              (this.masterGain?.gain.value ?? 0) >= MASTER_GAIN_ACTIVE * 0.95);
+          if (!alreadyHeadingActive) {
+            this.rampMaster(MASTER_GAIN_ACTIVE, TOGGLE_FADE_IN_SEC, false);
+          }
         }
       };
       this.stateChangeHandler = onStateChange;
@@ -277,14 +286,43 @@ export class AudioEngine {
 
     this.clearSuspendTimer();
     const now = ctx.currentTime;
-    const current = Math.max(MASTER_GAIN_FLOOR, masterGain.gain.value);
+    const startVal = Math.max(MASTER_GAIN_FLOOR, masterGain.gain.value);
+    const endVal = Math.max(MASTER_GAIN_FLOOR, targetGain);
+    const safeDur = Math.max(0.08, durationSec);
 
-    masterGain.gain.cancelScheduledValues(now);
-    masterGain.gain.setValueAtTime(current, now);
-    masterGain.gain.exponentialRampToValueAtTime(
-      Math.max(MASTER_GAIN_FLOOR, targetGain),
-      now + durationSec
-    );
+    this.rampTargetGain = endVal;
+    this.rampEndsAtCtxTime = now + safeDur;
+
+    // Safely release any in-flight curve before scheduling the new S-curve
+    try {
+      const param = masterGain.gain as AudioParam & {
+        cancelAndHoldAtTime?: (time: number) => AudioParam;
+      };
+      if (typeof param.cancelAndHoldAtTime === 'function') {
+        param.cancelAndHoldAtTime(now);
+      } else {
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(startVal, now);
+      }
+    } catch {
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setValueAtTime(startVal, now);
+    }
+
+    // Smooth S-curve (Hann/cosine ease) eliminates the sudden late spike of
+    // exponential ramps so SOUND ON blooms and SOUND OFF exhales cinematically.
+    const steps = 32;
+    const curve = new Float32Array(steps);
+    for (let i = 0; i < steps; i += 1) {
+      const t = i / (steps - 1);
+      const eased = 0.5 - 0.5 * Math.cos(Math.PI * t);
+      curve[i] = Math.max(MASTER_GAIN_FLOOR, startVal + (endVal - startVal) * eased);
+    }
+    try {
+      masterGain.gain.setValueCurveAtTime(curve, now + 0.002, safeDur);
+    } catch {
+      masterGain.gain.linearRampToValueAtTime(endVal, now + safeDur);
+    }
 
     if (suspendAfter) {
       this.suspendTimer = window.setTimeout(() => {
@@ -292,7 +330,7 @@ export class AudioEngine {
         if ((!this.enabled || this.tabHidden) && this.ctx && this.ctx.state === 'running') {
           void this.ctx.suspend().catch(() => {});
         }
-      }, Math.round(durationSec * 1000) + 60);
+      }, Math.round(safeDur * 1000) + 140);
     }
   }
 
@@ -305,6 +343,9 @@ export class AudioEngine {
       if (!ctx) return false;
       this.clearSuspendTimer();
       if (!this.tabHidden) {
+        // Schedule the cinematic S-curve BEFORE awaiting resume so statechange
+        // sees the active target and never snaps or double-triggers the ramp.
+        this.rampMaster(MASTER_GAIN_ACTIVE, TOGGLE_FADE_IN_SEC, false);
         if (ctx.state === 'suspended') {
           try {
             await ctx.resume();
@@ -312,7 +353,6 @@ export class AudioEngine {
             // Browser blocked resume; stay cleanly muted until next gesture
           }
         }
-        this.rampMaster(MASTER_GAIN_ACTIVE, TOGGLE_FADE_IN_SEC, false);
       }
       return true;
     }

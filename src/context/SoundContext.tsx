@@ -10,12 +10,16 @@ import {
 } from 'react';
 import { AmbientComposition } from '../audio/AmbientComposition';
 import { AudioEngine } from '../audio/AudioEngine';
+import { prefetchDrumlessCanonBytes } from '../audio/BackgroundSoundscape';
 import { SoundInteractionManager } from '../audio/SoundInteractionManager';
+import { resolvePortfolioRoute, type AmbientSceneState } from '../audio/types';
+import { useTheme } from './ThemeContext';
 
 interface SoundContextValue {
   soundEnabled: boolean;
   toggleSound: () => void;
   setInteractionVelocity: (velocityNorm: number) => void;
+  setSceneState: (patch: Partial<AmbientSceneState>) => void;
   triggerCardClick: (targetIndex?: number, direction?: number) => void;
   triggerInteractionSound: (pointerXNorm?: number) => void;
   triggerMenuSound: (opening: boolean) => void;
@@ -38,10 +42,14 @@ interface SoundRuntime {
 }
 
 export function SoundProvider({ children }: { children: ReactNode }) {
+  const { theme } = useTheme();
   // Always start SOUND OFF on initial load (zero autoplay)
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const soundEnabledRef = useRef(false);
   const runtimeRef = useRef<SoundRuntime | null>(null);
   const lastPathnameRef = useRef<string | null>(null);
+  const pendingSceneRef = useRef<Partial<AmbientSceneState>>({ theme });
+  pendingSceneRef.current.theme = theme;
 
   const getRuntime = useCallback((): SoundRuntime => {
     if (!runtimeRef.current) {
@@ -54,29 +62,48 @@ export function SoundProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleSound = useCallback(() => {
-    setSoundEnabled((prev) => {
-      const next = !prev;
-      const runtime = getRuntime();
-      if (next) {
-        // Initialize Web Audio graph synchronously inside the explicit user gesture
-        const ctx = runtime.engine.ensureInitialized();
-        if (!ctx) {
-          return false;
-        }
-        runtime.composition.build();
-        runtime.interactions.attach();
-        runtime.interactions.resetScrollState();
-        void runtime.engine.setEnabled(true).then((active) => {
-          if (active) {
-            runtime.composition.triggerSoundToggleConfirm(0.28);
-          }
-        });
-      } else {
-        void runtime.engine.setEnabled(false);
+    const next = !soundEnabledRef.current;
+    const runtime = getRuntime();
+
+    if (next) {
+      // Initialize Web Audio graph synchronously inside the explicit user gesture
+      const ctx = runtime.engine.ensureInitialized();
+      if (!ctx) {
+        soundEnabledRef.current = false;
+        setSoundEnabled(false);
+        return;
       }
-      return next;
-    });
+      soundEnabledRef.current = true;
+      setSoundEnabled(true);
+
+      // Apply current route & theme BEFORE first build so subpages start atmosphere-dominant immediately
+      runtime.composition.setSceneState(pendingSceneRef.current);
+      runtime.composition.build();
+      runtime.interactions.attach();
+      runtime.interactions.resetScrollState();
+      runtime.composition.triggerPowerTransition(true);
+      void runtime.engine.setEnabled(true).then((active) => {
+        if (active && soundEnabledRef.current) {
+          runtime.composition.triggerSoundToggleConfirm(0.28);
+        }
+      });
+      return;
+    }
+
+    soundEnabledRef.current = false;
+    setSoundEnabled(false);
+    runtime.composition.triggerPowerTransition(false);
+    void runtime.engine.setEnabled(false);
   }, [getRuntime]);
+
+  const setSceneState = useCallback((patch: Partial<AmbientSceneState>) => {
+    pendingSceneRef.current = { ...pendingSceneRef.current, ...patch };
+    runtimeRef.current?.composition.setSceneState(patch);
+  }, []);
+
+  useEffect(() => {
+    setSceneState({ theme });
+  }, [theme, setSceneState]);
 
   const setInteractionVelocity = useCallback((velocityNorm: number) => {
     runtimeRef.current?.interactions.setDragVelocity(velocityNorm);
@@ -124,17 +151,43 @@ export function SoundProvider({ children }: { children: ReactNode }) {
 
   const notifyRouteChange = useCallback((pathname: string) => {
     const normalized = pathname.trim().toLowerCase().replace(/\/+$/, '') || '/';
+    const route = resolvePortfolioRoute(normalized);
+    pendingSceneRef.current = { ...pendingSceneRef.current, route };
     const isInitialMount = lastPathnameRef.current === null;
     const didChange = lastPathnameRef.current !== normalized;
     lastPathnameRef.current = normalized;
 
     const runtime = runtimeRef.current;
     if (!runtime || !didChange) return;
+    runtime.composition.setSceneState({ route });
     runtime.interactions.resetScrollState();
-    // Skip initial mount; reuse existing triggerClickAccent only when no recent click played it (e.g. Back/Forward)
+    // Skip initial mount; reuse transition glide only when no recent click played it (e.g. Back/Forward)
     if (!isInitialMount) {
       runtime.composition.handleNavigationChange();
     }
+  }, []);
+
+  // Warm compressed MP3 bytes gently during browser idle (zero autoplay, zero AudioContext)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let idleId: number | null = null;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const timer = window.setTimeout(() => {
+      if (typeof win.requestIdleCallback === 'function') {
+        idleId = win.requestIdleCallback(() => prefetchDrumlessCanonBytes(), { timeout: 2500 });
+      } else {
+        prefetchDrumlessCanonBytes();
+      }
+    }, 1800);
+    return () => {
+      window.clearTimeout(timer);
+      if (idleId !== null && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleId);
+      }
+    };
   }, []);
 
   // Suspend audio cleanly when tab is hidden and smoothly resume when visible again
@@ -167,6 +220,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
       soundEnabled,
       toggleSound,
       setInteractionVelocity,
+      setSceneState,
       triggerCardClick,
       triggerInteractionSound,
       triggerMenuSound,
@@ -183,6 +237,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
       soundEnabled,
       toggleSound,
       setInteractionVelocity,
+      setSceneState,
       triggerCardClick,
       triggerInteractionSound,
       triggerMenuSound,

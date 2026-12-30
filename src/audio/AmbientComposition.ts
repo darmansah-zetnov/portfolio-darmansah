@@ -1,13 +1,14 @@
 import { AudioEngine } from './AudioEngine';
+import { BackgroundSoundscape } from './BackgroundSoundscape';
 import {
   GLOBAL_SONIC_PROFILE,
   INTERACTION_SFX_TRIM_GAIN,
   computeCarouselPanFromDirection,
   computePanFromPointer,
-  computeScrollModulation,
   computeZoomPitchScale,
   isCooldownElapsed,
   shouldPlayRouteFallbackClick,
+  type AmbientSceneState,
   type HoverVariant,
   type InteractionSnapshot,
 } from './types';
@@ -40,6 +41,7 @@ const MIN_STEP_INTERVAL_MS = 65;
  */
 export class AmbientComposition {
   private readonly engine: AudioEngine;
+  private readonly background: BackgroundSoundscape;
   private built = false;
   private disposed = false;
 
@@ -63,6 +65,7 @@ export class AmbientComposition {
 
   constructor(engine: AudioEngine) {
     this.engine = engine;
+    this.background = new BackgroundSoundscape(engine);
   }
 
   build(): boolean {
@@ -89,6 +92,7 @@ export class AmbientComposition {
     this.interactionDelayGain = interactionDelayGain;
 
     this.built = true;
+    this.background.build();
     this.engine.setSpaceParameters({
       reverbSend: profile.reverbSend,
       delaySend: profile.delaySend,
@@ -147,8 +151,16 @@ export class AmbientComposition {
     }
   }
 
-  setAmbientTrimGain(_gain: number) {
-    // Kept as no-op for API compatibility.
+  setAmbientTrimGain(gain: number) {
+    this.background.setBedTrimGain(gain);
+  }
+
+  setSceneState(patch: Partial<AmbientSceneState>) {
+    this.background.setSceneState(patch);
+  }
+
+  triggerPowerTransition(turningOn: boolean) {
+    this.background.triggerPowerTransition(turningOn);
   }
 
   setInteractionSfxGain(gain: number) {
@@ -166,15 +178,7 @@ export class AmbientComposition {
     if (!ctx || !this.built || !this.engine.isRunning) return;
 
     const profile = GLOBAL_SONIC_PROFILE;
-    const mod = computeScrollModulation(profile, snapshot);
-
-    this.engine.setSpaceParameters({
-      reverbSend: mod.reverbSend,
-      delaySend: mod.delaySend,
-      delayTimeSec: profile.delayTimeSec,
-      delayFeedback: profile.delayFeedback,
-      timeConstSec: 0.34,
-    });
+    this.background.updateInteraction(snapshot);
 
     const targetPan = computePanFromPointer(snapshot.pointerX, profile.stereoWidth);
     this.engine.setStereoPan(targetPan * 0.42, 0.38);
@@ -421,6 +425,7 @@ export class AmbientComposition {
       pan: pointerXNorm * 0.3,
       useReverb: false,
     });
+    this.background.triggerInteractionRipple(pointerXNorm, 0.55);
   }
 
   /**
@@ -437,6 +442,7 @@ export class AmbientComposition {
     this.lastStepAtMs = nowMs;
 
     const forward = direction >= 0;
+    const resolvedPan = pan !== 0 ? pan * 0.32 : computeCarouselPanFromDirection(direction);
     this.playTactileDetent(ctx, {
       bodyHz: forward ? 495 : 440,
       impulseHz: forward ? 3500 : 3000,
@@ -444,9 +450,10 @@ export class AmbientComposition {
       ringDelaySec: 0.016,
       tailSec: 0.036,
       level: 0.72,
-      pan: pan !== 0 ? pan * 0.32 : computeCarouselPanFromDirection(direction),
+      pan: resolvedPan,
       useReverb: false,
     });
+    this.background.triggerInteractionRipple(resolvedPan, 0.45);
   }
 
   /**
@@ -641,6 +648,9 @@ export class AmbientComposition {
     const safePan = pan * 0.28;
     const now = ctx.currentTime;
 
+    // 0. Atmospheric harmonic bloom bridging rooms smoothly
+    this.background.triggerTransitionBloom(safePan);
+
     // 1. Crisp anchor click
     this.playTactileDetent(ctx, {
       bodyHz: 493.88,
@@ -751,6 +761,7 @@ export class AmbientComposition {
       pan: pan * 0.2,
       useReverb: true,
     });
+    this.background.triggerInteractionRipple(pan, expanded ? 0.75 : 0.45);
   }
 
   /**
@@ -788,6 +799,7 @@ export class AmbientComposition {
       pan: 0,
       useReverb: true,
     });
+    this.background.triggerInteractionRipple(pan, opening ? 0.9 : 0.5);
   }
 
   /**
@@ -911,11 +923,13 @@ export class AmbientComposition {
       pan,
       useReverb: false,
     });
+    this.background.triggerInteractionRipple(pan, 0.65 * safeIntensity);
   }
 
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.background.dispose();
 
     try {
       this.interactionDryGain?.disconnect();

@@ -65,6 +65,7 @@ export function SiteHeader() {
     triggerLightsSound,
     triggerLanguageSound,
     triggerNavigationSound,
+    setSceneState,
   } = useSound();
   const { theme, toggleTheme } = useTheme();
   const { isTransitioning, navigateWithTransition, registerMenuCloser } = useGlobalTransition();
@@ -356,6 +357,7 @@ export function SiteHeader() {
 
   useEffect(() => {
     menuOpenRef.current = menuOpen;
+    setSceneState({ menuOpen });
     if (menuOpen || isClosing || isTransitioning) {
       visibleRef.current = true;
       setVisible(true);
@@ -371,7 +373,13 @@ export function SiteHeader() {
         document.documentElement.style.overflow = '';
       }
     };
-  }, [menuOpen, isClosing, isTransitioning]);
+  }, [menuOpen, isClosing, isTransitioning, setSceneState]);
+
+  useEffect(() => {
+    return () => {
+      setSceneState({ menuOpen: false });
+    };
+  }, [setSceneState]);
 
   // Close menu and reset header visibility whenever route changes (e.g. browser Back/Forward)
   useEffect(() => {

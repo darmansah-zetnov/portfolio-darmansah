@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   LeadershipContentSection,
   LeadershipDepthOfFieldGallery,
@@ -10,6 +10,7 @@ import {
   SpecialistPageLayout,
 } from '../components/specialist';
 import { useLanguage } from '../context/LanguageContext';
+import { useSound } from '../context/SoundContext';
 import {
   LEADERSHIP_ARTIFACTS,
   LEADERSHIP_CONTENT_SECTIONS,
@@ -29,10 +30,21 @@ import type { LeadershipScrollStoryFrame } from '../utils/leadershipScrollStory'
  */
 export function LeadershipPage() {
   const { language } = useLanguage();
+  const { setSceneState } = useSound();
   const config = SPECIALIST_PAGES['/leadership'];
 
   const [viewerOpen, setViewerOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    setSceneState({ viewerOpen });
+  }, [viewerOpen, setSceneState]);
+
+  useEffect(() => {
+    return () => {
+      setSceneState({ viewerOpen: false });
+    };
+  }, [setSceneState]);
 
   const heroWrapRef = useRef<HTMLDivElement | null>(null);
   const scrollCueRef = useRef<HTMLSpanElement | null>(null);
