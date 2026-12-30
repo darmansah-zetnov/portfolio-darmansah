@@ -8,6 +8,7 @@ import {
   isValidExternalUrl,
 } from '../../data/routes';
 import { useLanguage } from '../../context/LanguageContext';
+import { useSound } from '../../context/SoundContext';
 import { useTheme } from '../../context/ThemeContext';
 import { LanguageSelector } from '../philosophy/LanguageSelector';
 import { computeAutoHideVisibility } from '../../utils/navigation';
@@ -32,6 +33,7 @@ export function SiteHeader() {
   const navVisible = visible || menuOpen;
   const labelVisible = isPhilosophyRoute && isAtTop && !menuOpen;
   const { language, setLanguage } = useLanguage();
+  const { soundEnabled, toggleSound } = useSound();
   const { theme, toggleTheme } = useTheme();
   const useLightOverlay = isHomeRoute && theme === 'light';
   const useLightHeaderInk = useLightOverlay;
@@ -326,7 +328,7 @@ export function SiteHeader() {
               type="button"
               tabIndex={menuOpen ? 0 : -1}
               onClick={() => closeMenu('/')}
-              className={`philosophy-type col-start-1 row-start-1 inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-light uppercase leading-none tracking-[0.09em] text-[#F0EEF2] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#AAA7AF] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
+              className={`philosophy-type col-start-1 row-start-1 inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] text-[#FFFFFF] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#D4D4D8] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
                 menuOpen
                   ? 'pointer-events-auto translate-y-0 opacity-100'
                   : 'pointer-events-none translate-y-1 opacity-0'
@@ -347,12 +349,12 @@ export function SiteHeader() {
                 closeMenu('/');
               }
             }}
-            className={`philosophy-type inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-light uppercase leading-none tracking-[0.09em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
+            className={`philosophy-type inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
               themeWave ? 'delay-[140ms]' : ''
             } ${
               useLightHeaderInk
-                ? 'text-[#0D0F14] hover:text-[#4A5260]'
-                : 'text-[#F0EEF2] hover:text-[#AAA7AF]'
+                ? 'text-[#09090B] hover:text-[#27272A]'
+                : 'text-[#FFFFFF] hover:text-[#D4D4D8]'
             } ${
               (isHomeRoute && navVisible) || menuOpen
                 ? 'pointer-events-auto translate-y-0 opacity-100'
@@ -363,47 +365,84 @@ export function SiteHeader() {
           </button>
         )}
 
-        <button
-          ref={triggerRef}
-          type="button"
-          onClick={() => (menuOpen ? closeMenu() : openMenu())}
-          onFocus={() => {
-            visibleRef.current = true;
-            setVisible(true);
-          }}
-          aria-expanded={menuOpen}
-          aria-controls="site-navigation-overlay"
-          aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          data-nav-visible={navVisible ? 'true' : 'false'}
-          className={`site-nav-trigger philosophy-type inline-grid min-h-[44px] min-w-[44px] cursor-pointer items-center justify-items-end bg-transparent pl-2 pr-0 py-0 text-[10.5px] font-light uppercase leading-none tracking-[0.09em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
-            themeWave ? 'delay-[140ms]' : ''
-          } ${
-            useLightHeaderInk
-              ? 'text-[#0D0F14] hover:text-[#4A5260]'
-              : 'text-[#F0EEF2] hover:text-[#AAA7AF]'
-          } ${
-            navVisible
-              ? 'pointer-events-auto translate-y-0 opacity-100'
-              : 'pointer-events-none -translate-y-full opacity-0'
-          }`}
-        >
-          <span
-            aria-hidden={menuOpen}
-            className={`col-start-1 row-start-1 whitespace-nowrap transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!duration-150 ${
-              menuOpen ? '-translate-y-1 opacity-0' : 'translate-y-0 opacity-100'
+        <div className="flex items-center gap-4 sm:gap-5">
+          <button
+            type="button"
+            onClick={toggleSound}
+            onFocus={() => {
+              visibleRef.current = true;
+              setVisible(true);
+            }}
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? 'Mute ambient sound' : 'Enable ambient sound'}
+            data-sound-enabled={soundEnabled ? 'true' : 'false'}
+            className={`philosophy-type inline-flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap bg-transparent px-0 py-0 text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
+              themeWave ? 'delay-[140ms]' : ''
+            } ${
+              useLightHeaderInk
+                ? 'text-[#09090B] hover:text-[#27272A]'
+                : 'text-[#FFFFFF] hover:text-[#D4D4D8]'
+            } ${
+              navVisible
+                ? 'pointer-events-auto translate-y-0 opacity-100'
+                : 'pointer-events-none -translate-y-full opacity-0'
             }`}
           >
-            MENU
-          </span>
-          <span
-            aria-hidden={!menuOpen}
-            className={`col-start-1 row-start-1 whitespace-nowrap transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!duration-150 ${
-              menuOpen ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0'
+            <span aria-hidden="true" className="inline-flex h-[10px] items-end gap-[2px]">
+              {[0, 1, 2, 3].map((barIdx) => (
+                <span
+                  key={barIdx}
+                  className={`sound-eq-bar block h-[10px] w-[1.5px] bg-current ${
+                    soundEnabled ? `sound-eq-bar-active-${barIdx + 1}` : 'scale-y-[0.2]'
+                  }`}
+                />
+              ))}
+            </span>
+            <span className="whitespace-nowrap">{soundEnabled ? 'SOUND ON' : 'SOUND OFF'}</span>
+          </button>
+
+          <button
+            ref={triggerRef}
+            type="button"
+            onClick={() => (menuOpen ? closeMenu() : openMenu())}
+            onFocus={() => {
+              visibleRef.current = true;
+              setVisible(true);
+            }}
+            aria-expanded={menuOpen}
+            aria-controls="site-navigation-overlay"
+            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            data-nav-visible={navVisible ? 'true' : 'false'}
+            className={`site-nav-trigger philosophy-type inline-grid min-h-[44px] min-w-[44px] cursor-pointer items-center justify-items-end bg-transparent pl-1 pr-0 py-0 text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
+              themeWave ? 'delay-[140ms]' : ''
+            } ${
+              useLightHeaderInk
+                ? 'text-[#09090B] hover:text-[#27272A]'
+                : 'text-[#FFFFFF] hover:text-[#D4D4D8]'
+            } ${
+              navVisible
+                ? 'pointer-events-auto translate-y-0 opacity-100'
+                : 'pointer-events-none -translate-y-full opacity-0'
             }`}
           >
-            CLOSE
-          </span>
-        </button>
+            <span
+              aria-hidden={menuOpen}
+              className={`col-start-1 row-start-1 whitespace-nowrap transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!duration-150 ${
+                menuOpen ? '-translate-y-1 opacity-0' : 'translate-y-0 opacity-100'
+              }`}
+            >
+              MENU
+            </span>
+            <span
+              aria-hidden={!menuOpen}
+              className={`col-start-1 row-start-1 whitespace-nowrap transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!duration-150 ${
+                menuOpen ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0'
+              }`}
+            >
+              CLOSE
+            </span>
+          </button>
+        </div>
       </div>
 
       {/* Full-screen minimal editorial navigation overlay with vertical curtain transition and radial theme ripple */}

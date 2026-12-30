@@ -19,6 +19,7 @@ import {
   computeGalleryPanelPose,
   computeShortestCircularDelta,
   getGalleryWaveConfig,
+  wrapCircularOffset,
 } from '../../utils/certificateGallery';
 import {
   CENTER_GLITCH_SLITS,
@@ -34,8 +35,14 @@ import {
   computeRightClipInsetPercent,
 } from '../../utils/barcodeProgress';
 import { useLanguage } from '../../context/LanguageContext';
+import { useSound } from '../../context/SoundContext';
 import { useTheme } from '../../context/ThemeContext';
 import { CertificatePlate, StationaryCornerFrame } from './CertificatePlate';
+import {
+  WebGLFlagStage,
+  type WebGLFlagStageHandle,
+  type WebGLPanelPose,
+} from './WebGLFlagStage';
 import {
   BARCODE_VIEWBOX_WIDTH,
   BarcodeProgressBar,
@@ -147,6 +154,9 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
 
 const TOTAL_SLIDES = SHOWCASE_ENTRIES.length;
 const TOTAL_CATEGORIES = INDEX_CATEGORIES.length;
+const SHOWCASE_ITEMS: AchievementItem[] = SHOWCASE_ENTRIES.map((entry) => entry.item);
+const SIDE_PREVIEW_SCALE = 0.88;
+const SIDE_PREVIEW_OPACITY = 0.45;
 
 function getCategoryRowIndex(slideIndex: number): number {
   const normalized = ((Math.round(slideIndex) % TOTAL_SLIDES) + TOTAL_SLIDES) % TOTAL_SLIDES;
@@ -192,6 +202,7 @@ export function CertificateGallery({
   const onCertEntranceCompleteRef = useRef(onCertEntranceComplete);
   onCertEntranceCompleteRef.current = onCertEntranceComplete;
   const { language } = useLanguage();
+  const { setInteractionVelocity, triggerCardClick } = useSound();
   const { theme } = useTheme();
   const isLight = theme === 'light';
 
@@ -214,6 +225,7 @@ export function CertificateGallery({
   const leftLabelRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const rightLabelRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const contrastOverlayRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const webglStageRef = useRef<WebGLFlagStageHandle | null>(null);
 
   // Single unified progress & auto-rotation state (zero duplicate timers)
   const progressRef = useRef(0);
@@ -253,12 +265,19 @@ export function CertificateGallery({
       ? Math.round(getGalleryWaveConfig(window.innerWidth, window.innerHeight).panelWidthPx)
       : 660
   );
-  const [measuredCertWidthPx, setMeasuredCertWidthPx] = useState<number>(() =>
-    typeof window !== 'undefined'
-      ? Math.round(getGalleryWaveConfig(window.innerWidth, window.innerHeight).panelWidthPx)
-      : 660
-  );
   const [reducedMotion, setReducedMotion] = useState<boolean>(prefersReducedMotionNow);
+  const [webglAvailable, setWebglAvailable] = useState<boolean>(false);
+  const [webglReadyByIndex, setWebglReadyByIndex] = useState<boolean[]>(() =>
+    SHOWCASE_ENTRIES.map(() => false)
+  );
+
+  const handleWebGLStatusChange = useCallback(
+    (readyByIndex: boolean[], available: boolean) => {
+      setWebglAvailable(available);
+      setWebglReadyByIndex(readyByIndex);
+    },
+    []
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -562,31 +581,60 @@ export function CertificateGallery({
   }, [measureRowMetrics, paintIndicatorState, reducedMotion]);
 
   /**
-   * Calm horizontal circular depth rail with flanking neighbor previews.
-   * Zero distortion, zero wave bend, zero glitch on certificates or corner brackets.
+   * Calm horizontal circular depth rail with flanking neighbor previews (opacity: 0.45, scale: 0.88)
+   * synced 1:1 with the Three.js WebGL flag-wave shader stage.
    */
-  const renderCarousel = useCallback((continuousProgress: number) => {
+  const renderCarousel = useCallback((continuousProgress: number, dragVelocityNorm = 0) => {
     const width = typeof window !== 'undefined' ? window.innerWidth : 1440;
     const height = typeof window !== 'undefined' ? window.innerHeight : 900;
     const config = getGalleryWaveConfig(width, height);
+    const webglPoses: WebGLPanelPose[] = [];
 
     for (let i = 0; i < TOTAL_SLIDES; i += 1) {
       const el = panelRefs.current[i];
-      if (!el) continue;
       const pose = computeGalleryPanelPose(i, continuousProgress, config, TOTAL_SLIDES);
+      const d = wrapCircularOffset(i - continuousProgress, TOTAL_SLIDES);
+      const absD = Math.abs(d);
+      const nearT = Math.min(1, absD);
+      const farT = Math.max(0, Math.min(1, (absD - 1) / Math.max(0.4, TOTAL_SLIDES * 0.5 - 1)));
+      const smoothFade = 1 - farT * farT * (3 - 2 * farT);
 
-      el.style.transform = `translate3d(-50%, -50%, 0) translate3d(${pose.xPx.toFixed(2)}px, 0px, 0px) scale(${pose.scale.toFixed(4)})`;
-      el.style.opacity = pose.opacity.toFixed(3);
-      el.style.zIndex = String(pose.zIndex);
-      el.style.pointerEvents = pose.opacity > 0.2 ? 'auto' : 'none';
+      const displayScale =
+        absD <= 1
+          ? 1 - (1 - SIDE_PREVIEW_SCALE) * Math.pow(nearT, 0.9)
+          : SIDE_PREVIEW_SCALE * (1 - 0.1 * farT);
+      const displayOpacity =
+        absD <= 1
+          ? 1 - (1 - SIDE_PREVIEW_OPACITY) * Math.pow(nearT, 0.88)
+          : SIDE_PREVIEW_OPACITY * smoothFade;
+
+      if (el) {
+        el.style.transform = `translate3d(-50%, -50%, 0) translate3d(${pose.xPx.toFixed(2)}px, 0px, 0px) scale(${displayScale.toFixed(4)})`;
+        el.style.opacity = displayOpacity.toFixed(3);
+        el.style.zIndex = String(pose.zIndex);
+        el.style.pointerEvents = displayOpacity > 0.2 ? 'auto' : 'none';
+      }
+
+      webglPoses.push({
+        xPx: pose.xPx,
+        circularOffset: d,
+        scale: displayScale,
+        opacity: displayOpacity,
+        zIndex: pose.zIndex,
+      });
     }
+
+    webglStageRef.current?.syncPanelPoses(webglPoses, dragVelocityNorm);
 
     const nearest = modIndex(continuousProgress, TOTAL_SLIDES);
     if (nearest !== activeIndexRef.current) {
       activeIndexRef.current = nearest;
       setActiveIndex(nearest);
+      if (certIntroPhaseRef.current === 'done') {
+        triggerCardClick();
+      }
     }
-  }, []);
+  }, [triggerCardClick]);
 
   const animateToProgress = useCallback(
     (
@@ -618,7 +666,15 @@ export function CertificateGallery({
       }
 
       const proxy = { value: progressRef.current };
+      const travelDelta = targetContinuousProgress - progressRef.current;
       isTransitioningRef.current = true;
+
+      if (Math.abs(travelDelta) > 0.05) {
+        webglStageRef.current?.boostWave(
+          Math.min(1.0, Math.max(0.65, Math.abs(travelDelta) * 0.9)),
+          travelDelta >= 0 ? 1 : -1
+        );
+      }
 
       transitionTweenRef.current = gsap.to(proxy, {
         value: targetContinuousProgress,
@@ -665,7 +721,6 @@ export function CertificateGallery({
       const cfg = getGalleryWaveConfig(window.innerWidth, window.innerHeight);
       const nextWidth = Math.round(cfg.panelWidthPx);
       setPanelWidthPx(nextWidth);
-      setMeasuredCertWidthPx(nextWidth);
       if (!reducedMotion) {
         renderCarousel(progressRef.current);
       }
@@ -693,8 +748,9 @@ export function CertificateGallery({
         window.clearTimeout(dragResetTimerRef.current);
         dragResetTimerRef.current = null;
       }
+      setInteractionVelocity(0);
     };
-  }, [reducedMotion, renderCarousel, syncIndicatorToCurrentLayout]);
+  }, [reducedMotion, renderCarousel, setInteractionVelocity, syncIndicatorToCurrentLayout]);
 
   // Keep single barcode indicator aligned whenever the index list resizes
   useEffect(() => {
@@ -716,21 +772,7 @@ export function CertificateGallery({
     });
   }, [activeIndex, moveIndicatorToIndex, reducedMotion]);
 
-  // Exact DOM width measurement on the stationary certificate box
-  useEffect(() => {
-    const anchor = frameAnchorRef.current;
-    if (!anchor || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      const actualWidth = Math.round(entry.contentRect.width);
-      if (actualWidth > 0) {
-        setMeasuredCertWidthPx((prev) => (Math.abs(prev - actualWidth) >= 1 ? actualWidth : prev));
-      }
-    });
-    observer.observe(anchor);
-    return () => observer.disconnect();
-  }, [reducedMotion, panelWidthPx]);
+  // Keep frameAnchorRef sized cleanly with the active panel without adding any visible border or brackets
 
   // Phase Three: fast right-to-left circular carousel spin from AI Talent Hub Finalist (index 1)
   // through Engineering (index 2) settling sharply on Leadership / Best Outlet Head KPI Achievement (index 0).
@@ -778,6 +820,7 @@ export function CertificateGallery({
       // Advancing progress forward (+delta) scrolls every panel cleanly from RIGHT to LEFT
       // 1 (Finalist AI Talent Hub) -> 2 (Telkom AI Talent Hub) -> 3 (Engineering) -> 4 ≡ 0 (Best Outlet Head)
       const targetProgress = TOTAL_SLIDES;
+      webglStageRef.current?.boostWave(1.0, 1);
 
       activeTween = gsap.to(proxy, {
         value: targetProgress,
@@ -908,8 +951,10 @@ export function CertificateGallery({
 
     const dragUnitPx = Math.max(200, panelWidthPx * 0.85);
     const nextProgress = dragStartProgressRef.current - dx / dragUnitPx;
+    const normDragVel = Math.max(-1, Math.min(1, velocityXRef.current * 0.95));
     progressRef.current = nextProgress;
-    renderCarousel(nextProgress);
+    renderCarousel(nextProgress, normDragVel);
+    setInteractionVelocity(Math.abs(normDragVel));
   };
 
   const finishDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -1176,7 +1221,7 @@ export function CertificateGallery({
                 />
               </Link>
               <div className={frameOverlayActive ? 'invisible' : undefined}>
-                <StationaryCornerFrame theme={theme} widthPx={measuredCertWidthPx} />
+                <StationaryCornerFrame theme={theme} widthPx={panelWidthPx} />
               </div>
             </div>
           </div>
@@ -1229,6 +1274,7 @@ export function CertificateGallery({
             {SHOWCASE_ENTRIES.map((entry, idx) => {
               const { item } = entry;
               const isActive = idx === activeIndex;
+              const useWebGLForSlide = webglAvailable && Boolean(webglReadyByIndex[idx]);
               const ariaTitle = `${entry.indexLabel} ${entry.indexMeta} ${getAchievementText(item.title, language)}`;
               return (
                 <div
@@ -1243,14 +1289,16 @@ export function CertificateGallery({
                     transform: 'translate3d(-50%, -50%, 0)',
                   }}
                 >
-                  {/* Keep CertificatePlate persistently mounted so images never unmount or re-decode mid-transition */}
-                  <div className="relative">
-                    <CertificatePlate
-                      item={item}
-                      language={language}
-                      theme={theme}
-                      isActive={isActive}
-                    />
+                  {/* Render ONLY transparent WebGL canvas once texture is ready; fall back to CertificatePlate only when WebGL is unavailable/loading */}
+                  <div className="relative aspect-[1414/1000] w-full border-0 bg-transparent shadow-none outline-none">
+                    {!useWebGLForSlide ? (
+                      <CertificatePlate
+                        item={item}
+                        language={language}
+                        theme={theme}
+                        isActive={isActive}
+                      />
+                    ) : null}
                     {isActive ? (
                       <Link
                         to={item.route}
@@ -1283,7 +1331,19 @@ export function CertificateGallery({
             })}
           </div>
 
-          {/* Exact measurement anchor matching displayed certificate width */}
+          {/* Single lightweight Three.js WebGL stage for silky cloth-wave motion & ultra-soft satin sheen */}
+          <WebGLFlagStage
+            ref={webglStageRef}
+            items={SHOWCASE_ITEMS}
+            panelWidthPx={panelWidthPx}
+            stageHeightPx={Math.round((panelWidthPx / 1.414) * 1.24)}
+            theme={theme}
+            visible={certIntroPhase !== 'hidden' && !reducedMotion}
+            onWebGLStatusChange={handleWebGLStatusChange}
+            onVelocityChange={setInteractionVelocity}
+          />
+
+          {/* Invisible measurement anchor matching displayed certificate width */}
           <div
             ref={setFrameAnchorNode}
             aria-hidden="true"
@@ -1294,7 +1354,7 @@ export function CertificateGallery({
           </div>
 
           <div className={frameOverlayActive ? 'invisible' : undefined}>
-            <StationaryCornerFrame theme={theme} widthPx={measuredCertWidthPx} />
+            <StationaryCornerFrame theme={theme} widthPx={panelWidthPx} />
           </div>
         </div>
         </div>

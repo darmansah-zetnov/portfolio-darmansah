@@ -5,6 +5,7 @@
 
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LanguageProvider } from './context/LanguageContext';
+import { SoundProvider } from './context/SoundContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { SiteLayout } from './components/layout/SiteLayout';
 import { HomePage } from './pages/HomePage';
@@ -16,16 +17,18 @@ export default function App() {
     <BrowserRouter>
       <ThemeProvider>
         <LanguageProvider>
-          <SiteLayout>
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/leadership" element={<PlaceholderPage routePath="/leadership" />} />
-              <Route path="/engineering" element={<PlaceholderPage routePath="/engineering" />} />
-              <Route path="/innovation" element={<PlaceholderPage routePath="/innovation" />} />
-              <Route path="/philosophy" element={<PhilosophyPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </SiteLayout>
+          <SoundProvider>
+            <SiteLayout>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/leadership" element={<PlaceholderPage routePath="/leadership" />} />
+                <Route path="/engineering" element={<PlaceholderPage routePath="/engineering" />} />
+                <Route path="/innovation" element={<PlaceholderPage routePath="/innovation" />} />
+                <Route path="/philosophy" element={<PhilosophyPage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </SiteLayout>
+          </SoundProvider>
         </LanguageProvider>
       </ThemeProvider>
     </BrowserRouter>

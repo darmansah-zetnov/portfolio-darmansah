@@ -171,23 +171,51 @@ export interface BarcodeScanState {
   opacity: number;
 }
 
+export interface BarcodeGlitchTrigger {
+  burstIndex: number;
+  step: number;
+  key: string;
+  intensity: number;
+  polarity: 1 | -1;
+}
+
 function getActiveBurst(progressRatio: number): {
+  index: number;
   window: GlitchBurstWindow;
   env: number;
   localT: number;
 } | null {
   const p = clampProgress01(progressRatio);
   if (p <= 0.12 || p >= 0.91) return null;
-  for (const w of GLITCH_BURST_WINDOWS) {
+  for (let i = 0; i < GLITCH_BURST_WINDOWS.length; i += 1) {
+    const w = GLITCH_BURST_WINDOWS[i];
     const dist = Math.abs(p - w.center);
     if (dist < w.halfWidth) {
       const normalized = dist / w.halfWidth;
       const env = Math.cos(normalized * Math.PI * 0.5);
       const localT = (p - (w.center - w.halfWidth)) / (w.halfWidth * 2);
-      return { window: w, env: env * env * w.intensity, localT };
+      return { index: i, window: w, env: env * env * w.intensity, localT };
     }
   }
   return null;
+}
+
+/**
+ * Deterministic discrete glitch frame key for exact audio-visual synchronization
+ * between barcode/preloader SVG slice glitches and Web Audio noise bursts.
+ */
+export function getBarcodeGlitchTrigger(progressRatio: number): BarcodeGlitchTrigger | null {
+  const active = getActiveBurst(progressRatio);
+  if (!active || active.env < 0.08) return null;
+  const step = Math.floor(active.localT * 6);
+  const spike = step === 2 || step === 3 ? 1.0 : step === 1 || step === 4 ? 0.78 : 0.56;
+  return {
+    burstIndex: active.index,
+    step,
+    key: `${active.index}:${step}`,
+    intensity: Math.max(0.35, Math.min(1, active.env * spike)),
+    polarity: active.window.polarity,
+  };
 }
 
 /** Deterministic burst energy in [0, 1]; strictly 0 at rest and edges. */

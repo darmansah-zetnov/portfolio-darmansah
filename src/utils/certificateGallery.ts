@@ -49,14 +49,14 @@ export interface GalleryWaveConfig {
 
 export function getGalleryPanelWidthPx(viewportWidth: number, viewportHeight: number): number {
   const heightBound =
-    viewportHeight * (viewportWidth < 640 ? 0.38 : viewportWidth < 1024 ? 0.44 : 0.48) * 1.414;
+    viewportHeight * (viewportWidth < 640 ? 0.42 : viewportWidth < 1024 ? 0.47 : 0.52) * 1.414;
   if (viewportWidth < 640) {
-    return Math.min(viewportWidth * 0.78, 480, heightBound);
+    return Math.min(viewportWidth * 0.82, 480, heightBound);
   }
   if (viewportWidth < 1024) {
-    return Math.min(viewportWidth * 0.64, 660, heightBound);
+    return Math.min(viewportWidth * 0.68, 700, heightBound);
   }
-  return Math.min(viewportWidth * 0.54, 760, heightBound);
+  return Math.min(viewportWidth * 0.57, 780, heightBound);
 }
 
 export function getGalleryWaveConfig(viewportWidth: number, viewportHeight = 900): GalleryWaveConfig {

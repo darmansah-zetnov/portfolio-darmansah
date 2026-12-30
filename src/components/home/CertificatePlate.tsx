@@ -22,8 +22,8 @@ export function StationaryCornerFrame({
   widthPx: number;
 }) {
   const isLight = theme === 'light';
-  const color = isLight ? 'border-[#0D0F14]/55' : 'border-[#F4F1F8]/62';
-  const arm = 'pointer-events-none absolute h-3.5 w-3.5 transition-colors duration-500 sm:h-4 sm:w-4';
+  const color = isLight ? 'border-[#0D0F14]/45' : 'border-white/[0.55]';
+  const arm = 'pointer-events-none absolute h-[16px] w-[16px] transition-colors duration-500';
 
   return (
     <div
@@ -32,7 +32,7 @@ export function StationaryCornerFrame({
       style={{ width: `${Math.round(widthPx)}px`, maxWidth: '100%' }}
     >
       <div className="relative aspect-[1414/1000] w-full">
-        <div className="pointer-events-none absolute -inset-2 sm:-inset-3">
+        <div className="pointer-events-none absolute -inset-3 sm:-inset-3.5">
           <span className={`${arm} left-0 top-0 border-l border-t ${color}`} />
           <span className={`${arm} right-0 top-0 border-r border-t ${color}`} />
           <span className={`${arm} bottom-0 left-0 border-b border-l ${color}`} />
@@ -106,10 +106,10 @@ const ENGINEERING_ECOSYSTEM_LOGOS: readonly EngineeringLogoItem[] = [
   },
   {
     name: 'Kali Linux',
-    srcLightBg: '/assets/logos/kali-linux.svg',
-    srcDarkBg: '/assets/logos/kali-linux.svg',
-    heightLightBgClass: 'h-[8.0cqw]',
-    heightDarkBgClass: 'h-[8.0cqw]',
+    srcLightBg: '/assets/logos/kali-linux.svg?v=2',
+    srcDarkBg: '/assets/logos/kali-linux.svg?v=2',
+    heightLightBgClass: 'h-[10.2cqw]',
+    heightDarkBgClass: 'h-[10.2cqw]',
   },
   {
     name: 'Parrot OS',
@@ -132,8 +132,8 @@ function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
   const useDarkDoc = isLightPage;
 
   const surfaceClass = useDarkDoc
-    ? 'border-[#F4F1F8]/[0.14] bg-[#000000] text-[#F5F6FA]'
-    : 'border-[#111318]/[0.1] bg-[linear-gradient(145deg,#F9FAFC_0%,#F2F4F8_54%,#E8ECF2_100%)] text-[#111318]';
+    ? 'bg-[#000000] text-[#F5F6FA]'
+    : 'bg-[linear-gradient(145deg,#F9FAFC_0%,#F2F4F8_54%,#E8ECF2_100%)] text-[#111318]';
 
   const statusColorClass = useDarkDoc ? 'text-[#F5F6FA]' : 'text-[#1A1E26]';
   const taglineColorClass = useDarkDoc ? 'text-[#C9CDD8]' : 'text-[#3B4250]';
@@ -141,7 +141,7 @@ function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
 
   return (
     <div
-      className={`relative flex h-full w-full flex-col justify-between overflow-hidden border px-[5.5cqw] py-[5.2cqw] transition-colors duration-500 [container-type:inline-size] [font-family:var(--font-philosophy)] ${surfaceClass}`}
+      className={`relative flex h-full w-full flex-col justify-between overflow-hidden px-[5.5cqw] py-[5.2cqw] transition-colors duration-500 [container-type:inline-size] [font-family:var(--font-philosophy)] ${surfaceClass}`}
       role="group"
       aria-label="ENGINEERING Technical Editorial Document In Progress"
     >
@@ -200,7 +200,7 @@ function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
           >
             LEARNING ECOSYSTEM
           </span>
-          <div className="mt-[1.6cqw] flex h-[10.0cqw] items-center gap-[3.0cqw]">
+          <div className="mt-[1.6cqw] flex h-[10.8cqw] items-center gap-[2.2cqw]">
             {ENGINEERING_ECOSYSTEM_LOGOS.map((logo) => (
               <img
                 key={logo.name}
@@ -228,25 +228,11 @@ function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
  * Pure, sharp, completely stable certificate & editorial surface.
  * Zero parallax, zero wave distortion, zero chromatic aberration, zero sheen sweep.
  */
-export function CertificatePlate({ item, language, theme, isActive }: CertificatePlateProps) {
-  const isLight = theme === 'light';
-
-  const shadowClass = isLight
-    ? isActive
-      ? 'shadow-[0_26px_68px_-26px_rgba(13,15,20,0.28)]'
-      : 'shadow-[0_14px_38px_-24px_rgba(13,15,20,0.16)]'
-    : isActive
-      ? 'shadow-[0_34px_92px_-26px_rgba(0,0,0,0.94)]'
-      : 'shadow-[0_18px_48px_-24px_rgba(0,0,0,0.88)]';
-
+export function CertificatePlate({ item, language, theme }: CertificatePlateProps) {
   const isEditorial = item.plateKind === 'editorial-engineering';
 
   return (
-    <div
-      className={`relative aspect-[1414/1000] w-full overflow-hidden transition-shadow duration-500 ${
-        isLight ? 'bg-[#E9ECF1]' : 'bg-[#0C0E12]'
-      } ${shadowClass}`}
-    >
+    <div className="relative aspect-[1414/1000] w-full overflow-hidden border-0 bg-transparent shadow-none outline-none">
       {isEditorial ? (
         <EngineeringEditorialSurface theme={theme} />
       ) : (
