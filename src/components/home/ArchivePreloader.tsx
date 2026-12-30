@@ -10,6 +10,7 @@ import {
   computeBarcodeScanDistortion,
   computeCenterSlitBridgeOpacity,
   computeCenterSlitShutterScale,
+  computeFullRowGlitch,
   computeGlitchBurstEnergy,
   computeProgressClipPath,
 } from '../../utils/barcodeProgress';
@@ -107,8 +108,10 @@ export function ArchivePreloader({
   const progressRef = useRef(0);
   const onStageRevealRef = useRef(onStageReveal);
   const onCompleteRef = useRef(onComplete);
+  const themeRef = useRef(theme);
   onStageRevealRef.current = onStageReveal;
   onCompleteRef.current = onComplete;
+  themeRef.current = theme;
 
   const paintProgress = useCallback((rawProgress: number, allowGlitch: boolean) => {
     const clamped = clampProgress01(rawProgress);
@@ -124,9 +127,28 @@ export function ArchivePreloader({
     const dom = barcodeDomRef.current;
     if (!dom) return;
 
+    const rowGlitch = allowGlitch ? computeFullRowGlitch(clamped) : null;
+    const isGlitchActive = Boolean(rowGlitch?.active);
+    const hasChromatic = isGlitchActive && rowGlitch!.chromaticOpacity > 0.01;
+    const cyanRgb = themeRef.current === 'light' ? '2,132,199' : '125,211,252';
+    const magentaRgb = themeRef.current === 'light' ? '192,38,211' : '240,171,252';
+
     if (dom.rootEl) {
       dom.rootEl.style.transform = 'translate3d(0, 0px, 0)';
+      dom.rootEl.style.filter = hasChromatic
+        ? `drop-shadow(${rowGlitch!.chromaticOffsetPx.toFixed(2)}px 0 0 rgba(${cyanRgb},${(rowGlitch!.chromaticOpacity * 0.85).toFixed(3)})) drop-shadow(${(-rowGlitch!.chromaticOffsetPx).toFixed(2)}px 0 0 rgba(${magentaRgb},${(rowGlitch!.chromaticOpacity * 0.78).toFixed(3)}))`
+        : 'none';
+      dom.rootEl.style.opacity = isGlitchActive ? rowGlitch!.barOpacity.toFixed(3) : '1';
       dom.rootEl.setAttribute('aria-valuenow', String(Math.round(clamped * 100)));
+    }
+    if (dom.tearLineEl) {
+      if (isGlitchActive && rowGlitch!.tearLineOpacity > 0.01) {
+        dom.tearLineEl.style.top = `${rowGlitch!.tearLineTopPct}%`;
+        dom.tearLineEl.style.height = `${rowGlitch!.tearLineHeightPx}px`;
+        dom.tearLineEl.style.opacity = rowGlitch!.tearLineOpacity.toFixed(3);
+      } else {
+        dom.tearLineEl.style.opacity = '0';
+      }
     }
     if (dom.clipLayerEl) {
       dom.clipLayerEl.style.clipPath = computeProgressClipPath(clamped);
@@ -344,8 +366,8 @@ export function ArchivePreloader({
           </span>
         </div>
 
-        {/* Structured barcode glitch loading bar (stationary edges, zero wobble) */}
-        <div className={`relative h-[21px] w-full overflow-hidden sm:h-[23px] ${trackBgClass}`}>
+        {/* Structured barcode glitch loading bar (full-indicator classic digital glitch) */}
+        <div className={`relative h-[15px] w-full overflow-visible sm:h-[16px] ${trackBgClass}`}>
           <BarcodeProgressBar
             theme={theme}
             staticSolid={reducedMotion}

@@ -57,7 +57,15 @@ export function SiteHeader() {
   const navVisible = visible || menuOpen;
   const labelVisible = isPhilosophyRoute && isAtTop && !menuOpen;
   const { language, setLanguage } = useLanguage();
-  const { soundEnabled, toggleSound, triggerInteractionSound } = useSound();
+  const {
+    soundEnabled,
+    toggleSound,
+    triggerInteractionSound,
+    triggerMenuSound,
+    triggerLightsSound,
+    triggerLanguageSound,
+    triggerNavigationSound,
+  } = useSound();
   const { theme, toggleTheme } = useTheme();
   const { isTransitioning, navigateWithTransition, registerMenuCloser } = useGlobalTransition();
   const useLightOverlay = supportsThemeToggle && theme === 'light';
@@ -137,6 +145,7 @@ export function SiteHeader() {
       expanded: prefersReducedMotion || !hasRadialClipSupport,
     });
     setMenuOpen(true);
+    triggerMenuSound(true);
 
     if (prefersReducedMotion || !hasRadialClipSupport) {
       return;
@@ -189,6 +198,7 @@ export function SiteHeader() {
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const geo = measureTriggerGeometry();
+    triggerMenuSound(false);
 
     if (prefersReducedMotion || !hasRadialClipSupport) {
       menuPhaseRef.current = 'closed';
@@ -245,6 +255,9 @@ export function SiteHeader() {
       closeMenu();
       return;
     }
+    const vw = typeof window !== 'undefined' ? Math.max(1, window.innerWidth) : 1024;
+    const xNorm = (event.clientX / vw) * 2 - 1;
+    triggerNavigationSound(xNorm);
     navigateWithTransition(targetPath, {
       originEl: event.currentTarget,
       fromMenu: true,
@@ -254,6 +267,7 @@ export function SiteHeader() {
 
   const handleLightsToggle = () => {
     const nextTheme: 'dark' | 'light' = theme === 'light' ? 'dark' : 'light';
+    triggerLightsSound(nextTheme === 'light');
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -373,19 +387,18 @@ export function SiteHeader() {
     lastScrollYRef.current = safeScroll;
   }, [instantCloseMenu, location.pathname]);
 
-  // Escape key plays the shared interaction sound, contracts menu radially, and returns focus
+  // Escape key contracts menu radially (playing the smooth close aperture sound) and returns focus
   useEffect(() => {
     if (!menuOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        triggerInteractionSound(0);
         closeMenu({ force: true });
         triggerRef.current?.focus();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen, triggerInteractionSound]);
+  }, [menuOpen]);
 
   // Single passive rAF-throttled scroll listener:
   // - Hamburger button: global scroll-direction auto-hide with threshold hysteresis
@@ -470,13 +483,15 @@ export function SiteHeader() {
             <button
               type="button"
               tabIndex={menuOpen ? 0 : -1}
-              onClick={(event) =>
+              data-sound-custom="true"
+              onClick={(event) => {
+                triggerNavigationSound(-0.35);
                 navigateWithTransition('/', {
                   originEl: event.currentTarget,
                   fromMenu: true,
                   source: 'menu',
-                })
-              }
+                });
+              }}
               className={`philosophy-type col-start-1 row-start-1 inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] text-[#FFFFFF] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#D4D4D8] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
                 menuOpen
                   ? 'pointer-events-auto translate-y-0 opacity-100'
@@ -490,11 +505,17 @@ export function SiteHeader() {
           <button
             type="button"
             tabIndex={isHomeRoute || menuOpen ? 0 : -1}
+            data-sound-custom="true"
             onClick={(event) => {
               if (isHomeRoute) {
-                if (menuOpen) closeMenu();
+                if (menuOpen) {
+                  closeMenu();
+                } else {
+                  triggerInteractionSound(-0.35);
+                }
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               } else {
+                triggerNavigationSound(-0.35);
                 navigateWithTransition('/', {
                   originEl: event.currentTarget,
                   fromMenu: menuOpen,
@@ -561,6 +582,7 @@ export function SiteHeader() {
           <button
             ref={triggerRef}
             type="button"
+            data-sound-custom="true"
             onClick={handleMenuTriggerClick}
             onFocus={() => {
               visibleRef.current = true;
@@ -712,6 +734,7 @@ export function SiteHeader() {
                       to={route.path}
                       end={route.path === '/'}
                       tabIndex={menuOpen ? 0 : -1}
+                      data-sound-custom="true"
                       onClick={(event) => handleNavItemClick(event, route.path)}
                       className={({ isActive }) =>
                         `site-nav-link relative -ml-3 inline-flex min-h-[44px] max-w-full touch-manipulation items-center overflow-hidden rounded-[8px] py-0.5 pl-3 pr-5 text-left transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -785,7 +808,10 @@ export function SiteHeader() {
             <div className="flex flex-col items-start gap-1 whitespace-nowrap">
               <LanguageSelector
                 language={language}
-                onChange={setLanguage}
+                onChange={(nextLang) => {
+                  triggerLanguageSound(nextLang === 'id');
+                  setLanguage(nextLang);
+                }}
                 label="Site reading language"
                 tabIndex={menuOpen ? 0 : -1}
                 showDivider={false}
@@ -798,6 +824,7 @@ export function SiteHeader() {
                   ref={lightsButtonRef}
                   type="button"
                   tabIndex={menuOpen ? 0 : -1}
+                  data-sound-custom="true"
                   onClick={handleLightsToggle}
                   aria-pressed={theme === 'light'}
                   aria-label={

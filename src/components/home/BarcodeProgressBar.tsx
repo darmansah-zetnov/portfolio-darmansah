@@ -25,6 +25,8 @@ export interface BarcodeProgressDomRefs {
   scanSliceEl: SVGRectElement | null;
   /** Sparse crisp digital shutter bridges confined exclusively to center barcode slits. */
   slitBridgeEls: (SVGRectElement | null)[];
+  /** Full-width thin horizontal scan-tear cutout across left cap, center barcode, and right cap. */
+  tearLineEl: HTMLElement | null;
 }
 
 export const BARCODE_VIEWBOX_WIDTH = 1000;
@@ -71,6 +73,7 @@ export function BarcodeProgressBar({
     glitchBandEls: [null, null, null],
     scanSliceEl: null,
     slitBridgeEls: [],
+    tearLineEl: null,
   });
 
   useEffect(() => {
@@ -81,6 +84,7 @@ export function BarcodeProgressBar({
 
   const stripColor = isLight ? '#0D0F14' : '#F4F1F8';
   const solidBgClass = isLight ? 'bg-[#0D0F14]' : 'bg-[#F4F1F8]';
+  const tearBgClass = isLight ? 'bg-[#F2F4F7]' : 'bg-[#000000]';
   const scanAccentColor = isLight ? '#F2F4F7' : '#000000';
   const initialClipPath = staticSolid
     ? 'inset(0 0.000% 0 0)'
@@ -99,7 +103,7 @@ export function BarcodeProgressBar({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={staticSolid ? 100 : 0}
-      className="pointer-events-none absolute left-0 right-0 top-0 z-0 block h-[21px] overflow-hidden bg-transparent will-change-transform sm:h-[23px]"
+      className="pointer-events-none absolute left-0 right-0 top-0 z-0 block h-[15px] origin-center overflow-visible bg-transparent will-change-[transform,filter,opacity] sm:h-[16px]"
     >
       {/* ONE continuous full-row surface clipped strictly left -> right (0% -> 100%) */}
       <span
@@ -109,7 +113,7 @@ export function BarcodeProgressBar({
             el.style.clipPath = initialClipPath;
           }
         }}
-        className="flex h-full w-full items-stretch bg-transparent will-change-[clip-path]"
+        className="relative flex h-full w-full items-stretch bg-transparent will-change-[clip-path]"
       >
         {/* Solid left end matching exact width of left category typography */}
         <span
@@ -253,6 +257,18 @@ export function BarcodeProgressBar({
           aria-hidden="true"
           className={`h-full shrink-0 ${solidBgClass}`}
         />
+
+        {/* Crisp full-width horizontal digital scan-tear cutout (only visible on burst peak frames) */}
+        {!staticSolid && (
+          <span
+            ref={(el) => {
+              refsContainer.current.tearLineEl = el;
+            }}
+            aria-hidden="true"
+            className={`pointer-events-none absolute left-0 right-0 z-10 h-px opacity-0 ${tearBgClass}`}
+            style={{ top: '38%' }}
+          />
+        )}
       </span>
     </span>
   );

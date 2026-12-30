@@ -11,6 +11,7 @@ import { GlobalTransitionProvider } from './context/GlobalTransitionContext';
 import { InteractiveSoundscape } from './components/audio/InteractiveSoundscape';
 import { SiteLayout } from './components/layout/SiteLayout';
 import { HomePage } from './pages/HomePage';
+import { LeadershipPage } from './pages/LeadershipPage';
 import { SpecialistPage } from './pages/SpecialistPage';
 import { PhilosophyPage } from './pages/PhilosophyPage';
 
@@ -25,7 +26,7 @@ export default function App() {
               <SiteLayout>
                 <Routes>
                   <Route path="/" element={<HomePage />} />
-                  <Route path="/leadership" element={<SpecialistPage routePath="/leadership" />} />
+                  <Route path="/leadership" element={<LeadershipPage />} />
                   <Route path="/engineering" element={<SpecialistPage routePath="/engineering" />} />
                   <Route path="/innovation" element={<SpecialistPage routePath="/innovation" />} />
                   <Route path="/philosophy" element={<PhilosophyPage />} />

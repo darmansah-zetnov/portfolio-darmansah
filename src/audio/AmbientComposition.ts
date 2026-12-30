@@ -1,6 +1,5 @@
 import { AudioEngine } from './AudioEngine';
 import {
-  AMBIENT_BED_TRIM_GAIN,
   GLOBAL_SONIC_PROFILE,
   INTERACTION_SFX_TRIM_GAIN,
   computePanFromPointer,
@@ -10,108 +9,38 @@ import {
   type InteractionSnapshot,
 } from './types';
 
-interface FoundationVoice {
-  voiceGain: GainNode;
-  oscA: OscillatorNode;
-  oscB: OscillatorNode;
-  lfo: OscillatorNode;
-  lfoDepth: GainNode;
-  baseWeight: number;
-  baseLfoHz: number;
-}
-
-interface AtmosphereVoice {
-  voiceGain: GainNode;
-  osc: OscillatorNode;
-  lfo: OscillatorNode;
-  lfoDepth: GainNode;
-  panner: StereoPannerNode | null;
-  baseWeight: number;
-  basePan: number;
-  baseLfoHz: number;
-}
-
-const MIN_HOVER_INTERVAL_MS = 260;
-const MIN_CLICK_INTERVAL_MS = 140;
+const MIN_HOVER_INTERVAL_MS = 180;
+const MIN_CLICK_INTERVAL_MS = 95;
+const MIN_MENU_INTERVAL_MS = 160;
+const MIN_LIGHTS_INTERVAL_MS = 180;
+const MIN_LANG_INTERVAL_MS = 110;
+const MIN_NAV_INTERVAL_MS = 180;
 const MIN_CERT_CLICK_INTERVAL_MS = 85;
 
 /**
- * Generates the original warm loopable pink-filtered organic noise buffer
- * for Layer C atmospheric air (never harsh static).
- */
-function createOrganicNoiseBuffer(ctx: AudioContext): AudioBuffer {
-  const sampleRate = ctx.sampleRate || 44100;
-  const length = sampleRate * 4;
-  const buffer = ctx.createBuffer(1, length, sampleRate);
-  const out = buffer.getChannelData(0);
-
-  let b0 = 0;
-  let b1 = 0;
-  let b2 = 0;
-  let b3 = 0;
-  let b4 = 0;
-  let b5 = 0;
-  let b6 = 0;
-  let seed = 918273;
-
-  for (let i = 0; i < length; i += 1) {
-    seed = (seed * 16807) % 2147483647;
-    const white = (seed - 1) / 1073741823.5 - 1;
-    b0 = 0.99886 * b0 + white * 0.0555179;
-    b1 = 0.99332 * b1 + white * 0.0750759;
-    b2 = 0.96900 * b2 + white * 0.1538520;
-    b3 = 0.86650 * b3 + white * 0.3104856;
-    b4 = 0.55000 * b4 + white * 0.5329522;
-    b5 = -0.7616 * b5 - white * 0.0168980;
-    const pink = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362;
-    b6 = white * 0.115926;
-    out[i] = pink * 0.045;
-  }
-
-  return buffer;
-}
-
-/**
- * Original 4-layer generative ambient composition restored to its earlier
- * sonic identity, with a dedicated `ambientBedGain` trim (-1.2 dB ≈ 0.87)
- * applied ONLY to continuous background Layers A/B/C so extended listening
- * feels comfortable while Layer D interaction-driven audio keeps its full
- * original presence (1.0).
+ * Tactile futuristic UI sound engine inspired by the analyzed reference recording:
+ * zero background drones, zero piano chimes, razor-clean precision digital clicks
+ * (`525 Hz` body + `7200 -> 6300 Hz` crystalline double-ping), subtle `7400 Hz`
+ * hover micro-ticks, and short portal transition pulse. Preserves the delicate
+ * certificate-transition click completely untouched.
  */
 export class AmbientComposition {
   private readonly engine: AudioEngine;
   private built = false;
   private disposed = false;
 
-  // Layer A nodes
-  private foundationBus: GainNode | null = null;
-  private foundationFilter: BiquadFilterNode | null = null;
-  private foundationVoices: FoundationVoice[] = [];
-
-  // Layer B nodes
-  private atmosphereBus: GainNode | null = null;
-  private atmosphereFilter: BiquadFilterNode | null = null;
-  private atmosphereVoices: AtmosphereVoice[] = [];
-
-  // Layer C nodes
-  private textureSource: AudioBufferSourceNode | null = null;
-  private textureFilter: BiquadFilterNode | null = null;
-  private textureBus: GainNode | null = null;
-  private texturePulseGain: GainNode | null = null;
-  private texturePulseLfo: OscillatorNode | null = null;
-  private texturePulseDepth: GainNode | null = null;
-
-  // Independent ambient bed & user interaction SFX gain controls
-  private ambientTrimNodes: GainNode[] = [];
+  // Independent gain bus exclusively for user interaction SFX
   private interactionDryGain: GainNode | null = null;
   private interactionReverbGain: GainNode | null = null;
   private interactionDelayGain: GainNode | null = null;
 
-  // Layer D generative timer & interaction timestamps
-  private generativeTimer: number | null = null;
-  private noteStep = 0;
+  // Interaction cooldown timestamps
   private lastHoverAtMs = 0;
   private lastClickAtMs = 0;
+  private lastMenuAtMs = 0;
+  private lastLightsAtMs = 0;
+  private lastLangAtMs = 0;
+  private lastNavAtMs = 0;
   private lastCertClickAtMs = 0;
 
   constructor(engine: AudioEngine) {
@@ -125,51 +54,6 @@ export class AmbientComposition {
 
     const profile = GLOBAL_SONIC_PROFILE;
     const now = ctx.currentTime;
-
-    // Split ambient bed into dedicated EQ'd dry, reverb, and delay taps.
-    // Applied EXCLUSIVELY to continuous background Layers A/B/C — Layer D
-    // interaction audio bypasses these completely and remains untouched.
-    const bedDry = ctx.createGain();
-    bedDry.gain.setValueAtTime(1.0, now);
-    const bedReverb = ctx.createGain();
-    bedReverb.gain.setValueAtTime(1.0, now);
-    const bedDelay = ctx.createGain();
-    bedDelay.gain.setValueAtTime(1.0, now);
-
-    // Gentle dry high-pass (62Hz) + low-mid mud dip (165Hz, -4.5dB) + soft airy shelf (2.8kHz, +1.5dB)
-    const bedDryHp = ctx.createBiquadFilter();
-    bedDryHp.type = 'highpass';
-    bedDryHp.frequency.setValueAtTime(62, now);
-    bedDryHp.Q.setValueAtTime(0.7, now);
-
-    const bedMudCut = ctx.createBiquadFilter();
-    bedMudCut.type = 'peaking';
-    bedMudCut.frequency.setValueAtTime(165, now);
-    bedMudCut.Q.setValueAtTime(0.9, now);
-    bedMudCut.gain.setValueAtTime(-4.5, now);
-
-    const bedAirShelf = ctx.createBiquadFilter();
-    bedAirShelf.type = 'highshelf';
-    bedAirShelf.frequency.setValueAtTime(2800, now);
-    bedAirShelf.gain.setValueAtTime(1.5, now);
-
-    bedDry.connect(bedDryHp).connect(bedMudCut).connect(bedAirShelf);
-    this.engine.connectOutput(bedAirShelf, { dry: true, reverb: false, delay: false });
-
-    // Stronger high-pass (125Hz) on reverb & delay sends stops low-end tail accumulation
-    const bedReverbHp = ctx.createBiquadFilter();
-    bedReverbHp.type = 'highpass';
-    bedReverbHp.frequency.setValueAtTime(125, now);
-    bedReverbHp.Q.setValueAtTime(0.7, now);
-    bedReverb.connect(bedReverbHp);
-    this.engine.connectOutput(bedReverbHp, { dry: false, reverb: true, delay: false });
-
-    const bedDelayHp = ctx.createBiquadFilter();
-    bedDelayHp.type = 'highpass';
-    bedDelayHp.frequency.setValueAtTime(140, now);
-    bedDelayHp.Q.setValueAtTime(0.7, now);
-    bedDelay.connect(bedDelayHp);
-    this.engine.connectOutput(bedDelayHp, { dry: false, reverb: false, delay: true });
 
     // Independent gain bus exclusively for user interaction sound effects
     // (hover, click, navigation fallback click, certificate transition click).
@@ -189,188 +73,6 @@ export class AmbientComposition {
     this.engine.connectOutput(interactionDelayGain, { dry: false, reverb: false, delay: true });
     this.interactionDelayGain = interactionDelayGain;
 
-    // ------------------------------------------------------------------
-    // Layer A — Warm Airy Foundation (routed through ambient EQ & 0.87 trim)
-    // ------------------------------------------------------------------
-    const foundationFilter = ctx.createBiquadFilter();
-    foundationFilter.type = 'lowpass';
-    foundationFilter.frequency.setValueAtTime(profile.padFilterHz, now);
-    foundationFilter.Q.setValueAtTime(profile.padFilterQ, now);
-    this.foundationFilter = foundationFilter;
-
-    // Silky 2.4s attack bloom prevents abrupt drone entry
-    const foundationBus = ctx.createGain();
-    foundationBus.gain.setValueAtTime(0.0001, now);
-    foundationBus.gain.linearRampToValueAtTime(profile.foundationLevel, now + 2.4);
-    foundationBus.connect(foundationFilter);
-    this.foundationBus = foundationBus;
-
-    const foundationTrim = ctx.createGain();
-    foundationTrim.gain.setValueAtTime(AMBIENT_BED_TRIM_GAIN, now);
-    this.ambientTrimNodes.push(foundationTrim);
-    foundationFilter.connect(foundationTrim);
-    foundationTrim.connect(bedDry);
-    foundationTrim.connect(bedReverb);
-    foundationTrim.connect(bedDelay);
-
-    // Balanced airy weights favor upper warmth instead of heavy lowest tone
-    const fWeights = [0.16, 0.24, 0.3, 0.3];
-    // Ultra-subtle analog warmth (±1.1 cents) eliminates throbbing oscillator beating
-    const detuneCents = [-1.1, 1.1];
-    this.foundationVoices = profile.foundationFreqs.map((freq, idx) => {
-      const voiceGain = ctx.createGain();
-      const baseWeight = fWeights[idx] ?? 0.25;
-      voiceGain.gain.setValueAtTime(baseWeight, now);
-      voiceGain.connect(foundationBus);
-
-      const baseLfoHz = 0.046 + idx * 0.013;
-      const lfo = ctx.createOscillator();
-      const lfoDepth = ctx.createGain();
-      lfo.type = 'sine';
-      lfo.frequency.setValueAtTime(baseLfoHz * profile.lfoRateMultiplier, now);
-      // Restrained breathing depth keeps sustained harmony serene and stable
-      lfoDepth.gain.setValueAtTime(0.018, now);
-      lfo.connect(lfoDepth).connect(voiceGain.gain);
-      lfo.start(now);
-
-      const oscA = ctx.createOscillator();
-      const oscAGain = ctx.createGain();
-      oscA.type = 'sine';
-      oscA.frequency.setValueAtTime(freq, now);
-      oscA.detune.setValueAtTime(detuneCents[0] * (idx % 2 === 0 ? 1 : -1), now);
-      oscAGain.gain.setValueAtTime(0.64, now);
-      oscA.connect(oscAGain).connect(voiceGain);
-      oscA.start(now);
-
-      const oscB = ctx.createOscillator();
-      const oscBGain = ctx.createGain();
-      // Pure sine throughout Layer A eliminates hollow low-mid buzz
-      oscB.type = 'sine';
-      oscB.frequency.setValueAtTime(freq, now);
-      oscB.detune.setValueAtTime(detuneCents[1] * (idx % 2 === 0 ? 1 : -1), now);
-      oscBGain.gain.setValueAtTime(0.36, now);
-      oscB.connect(oscBGain).connect(voiceGain);
-      oscB.start(now);
-
-      return { voiceGain, oscA, oscB, lfo, lfoDepth, baseWeight, baseLfoHz };
-    });
-
-    // ------------------------------------------------------------------
-    // Layer B — Airy Ethereal Atmosphere (3 pure sine upper voices)
-    // ------------------------------------------------------------------
-    const atmosphereFilter = ctx.createBiquadFilter();
-    atmosphereFilter.type = 'lowpass';
-    atmosphereFilter.frequency.setValueAtTime(2800, now);
-    atmosphereFilter.Q.setValueAtTime(0.65, now);
-    this.atmosphereFilter = atmosphereFilter;
-
-    // Gentle highpass keeps upper shimmer cleanly separated from Layer A warmth
-    const atmosphereHp = ctx.createBiquadFilter();
-    atmosphereHp.type = 'highpass';
-    atmosphereHp.frequency.setValueAtTime(280, now);
-    atmosphereHp.Q.setValueAtTime(0.7, now);
-
-    // Silky 3.0s attack bloom for weightless ambient entry
-    const atmosphereBus = ctx.createGain();
-    atmosphereBus.gain.setValueAtTime(0.0001, now);
-    atmosphereBus.gain.linearRampToValueAtTime(profile.atmosphereLevel, now + 3.0);
-    atmosphereBus.connect(atmosphereHp).connect(atmosphereFilter);
-    this.atmosphereBus = atmosphereBus;
-
-    const atmosphereTrim = ctx.createGain();
-    atmosphereTrim.gain.setValueAtTime(AMBIENT_BED_TRIM_GAIN, now);
-    this.ambientTrimNodes.push(atmosphereTrim);
-    atmosphereFilter.connect(atmosphereTrim);
-    atmosphereTrim.connect(bedReverb);
-    atmosphereTrim.connect(bedDelay);
-
-    const aWeights = [0.34, 0.34, 0.32];
-    const aPans = [-0.52, 0.08, 0.54];
-    this.atmosphereVoices = profile.atmosphereFreqs.map((freq, idx) => {
-      const voiceGain = ctx.createGain();
-      const baseWeight = aWeights[idx] ?? 0.33;
-      voiceGain.gain.setValueAtTime(baseWeight * 0.62, now);
-
-      let panner: StereoPannerNode | null = null;
-      if (this.engine.hasStereoPanner) {
-        panner = ctx.createStereoPanner();
-        panner.pan.setValueAtTime(aPans[idx] * profile.stereoWidth, now);
-        voiceGain.connect(panner).connect(atmosphereBus);
-      } else {
-        voiceGain.connect(atmosphereBus);
-      }
-
-      const baseLfoHz = 0.026 + idx * 0.011;
-      const lfo = ctx.createOscillator();
-      const lfoDepth = ctx.createGain();
-      lfo.type = 'sine';
-      lfo.frequency.setValueAtTime(baseLfoHz * profile.lfoRateMultiplier, now);
-      lfoDepth.gain.setValueAtTime(baseWeight * 0.24, now);
-      lfo.connect(lfoDepth).connect(voiceGain.gain);
-      lfo.start(now);
-
-      const osc = ctx.createOscillator();
-      // Pure warm sine upper voices for serene luminous clarity (never edgy/eerie)
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-      osc.detune.setValueAtTime(idx === 1 ? 1.8 : -1.6, now);
-      osc.connect(voiceGain);
-      osc.start(now);
-
-      return {
-        voiceGain,
-        osc,
-        lfo,
-        lfoDepth,
-        panner,
-        baseWeight,
-        basePan: aPans[idx] ?? 0,
-        baseLfoHz,
-      };
-    });
-
-    // ------------------------------------------------------------------
-    // Layer C — Soft Airy Silk Texture (gentle high-air atmosphere)
-    // ------------------------------------------------------------------
-    const textureFilter = ctx.createBiquadFilter();
-    textureFilter.type = 'bandpass';
-    textureFilter.frequency.setValueAtTime(profile.textureFilterHz, now);
-    textureFilter.Q.setValueAtTime(0.85, now);
-    this.textureFilter = textureFilter;
-
-    const texturePulseGain = ctx.createGain();
-    texturePulseGain.gain.setValueAtTime(0.9, now);
-    this.texturePulseGain = texturePulseGain;
-
-    // Silky 3.2s attack bloom for gentle air bed
-    const textureBus = ctx.createGain();
-    textureBus.gain.setValueAtTime(0.0001, now);
-    textureBus.gain.linearRampToValueAtTime(profile.textureLevel, now + 3.2);
-    this.textureBus = textureBus;
-
-    const texturePulseLfo = ctx.createOscillator();
-    const texturePulseDepth = ctx.createGain();
-    texturePulseLfo.type = 'sine';
-    texturePulseLfo.frequency.setValueAtTime(profile.texturePulseHz, now);
-    texturePulseDepth.gain.setValueAtTime(profile.texturePulseDepth * 0.42, now);
-    texturePulseLfo.connect(texturePulseDepth).connect(texturePulseGain.gain);
-    texturePulseLfo.start(now);
-    this.texturePulseLfo = texturePulseLfo;
-    this.texturePulseDepth = texturePulseDepth;
-
-    const textureSource = ctx.createBufferSource();
-    textureSource.buffer = createOrganicNoiseBuffer(ctx);
-    textureSource.loop = true;
-    textureSource.connect(textureFilter).connect(texturePulseGain).connect(textureBus);
-    textureSource.start(now);
-    this.textureSource = textureSource;
-
-    const textureTrim = ctx.createGain();
-    textureTrim.gain.setValueAtTime(AMBIENT_BED_TRIM_GAIN, now);
-    this.ambientTrimNodes.push(textureTrim);
-    textureBus.connect(textureTrim);
-    textureTrim.connect(bedReverb);
-
     this.built = true;
     this.engine.setSpaceParameters({
       reverbSend: profile.reverbSend,
@@ -379,57 +81,46 @@ export class AmbientComposition {
       delayFeedback: profile.delayFeedback,
       timeConstSec: 0.05,
     });
-    this.scheduleNextGenerativeAccent();
     return true;
   }
 
-  private clearGenerativeTimer() {
-    if (this.generativeTimer !== null && typeof window !== 'undefined') {
-      window.clearTimeout(this.generativeTimer);
-      this.generativeTimer = null;
+  private connectWithPan(
+    ctx: AudioContext,
+    node: AudioNode,
+    pan: number | undefined,
+    routing: { dry: boolean; reverb: boolean; delay: boolean }
+  ) {
+    const safePan =
+      typeof pan === 'number' && Number.isFinite(pan)
+        ? Math.max(-0.55, Math.min(0.55, pan))
+        : 0;
+    if (this.engine.hasStereoPanner && Math.abs(safePan) > 0.005) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(safePan, ctx.currentTime);
+      node.connect(panner);
+      this.routeLayerDOutput(panner, { ...routing, isUserInteraction: true });
+      return;
     }
-  }
-
-  private scheduleNextGenerativeAccent() {
-    this.clearGenerativeTimer();
-    if (this.disposed || typeof window === 'undefined') return;
-
-    const profile = GLOBAL_SONIC_PROFILE;
-    const span = Math.max(1, profile.generativeIntervalMaxSec - profile.generativeIntervalMinSec);
-    const delayMs = Math.round((profile.generativeIntervalMinSec + Math.random() * span) * 1000);
-
-    this.generativeTimer = window.setTimeout(() => {
-      this.generativeTimer = null;
-      if (this.disposed) return;
-      if (this.engine.isRunning) {
-        this.playGenerativeAccent();
-      }
-      this.scheduleNextGenerativeAccent();
-    }, delayMs);
+    this.routeLayerDOutput(node, { ...routing, isUserInteraction: true });
   }
 
   /**
-   * Handles route changes without changing ANY background music parameter,
-   * oscillator frequency, filter, delay time, or reverb setting.
-   * For browser Back/Forward navigation (no recent click), reuses the exact
-   * existing triggerClickAccent() interaction sound once.
+   * For browser Back/Forward route changes (when no recent click/nav trigger
+   * fired), plays a calm spatial glide matching the page transition.
    */
   handleNavigationChange() {
     if (!this.engine.isRunning) return;
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (shouldPlayRouteFallbackClick(this.lastClickAtMs, nowMs)) {
-      this.triggerClickAccent(0);
+    if (
+      shouldPlayRouteFallbackClick(this.lastNavAtMs, nowMs) &&
+      shouldPlayRouteFallbackClick(this.lastClickAtMs, nowMs)
+    ) {
+      this.triggerNavigationTransition(0);
     }
   }
 
-  setAmbientTrimGain(gain: number) {
-    const ctx = this.engine.context;
-    if (!ctx || this.disposed) return;
-    const safe = Math.max(0, Math.min(1.5, Number.isFinite(gain) ? gain : AMBIENT_BED_TRIM_GAIN));
-    const now = ctx.currentTime;
-    for (const node of this.ambientTrimNodes) {
-      node.gain.setTargetAtTime(safe, now, 0.08);
-    }
+  setAmbientTrimGain(_gain: number) {
+    // Background ambient layers have been removed; kept as no-op for API compatibility.
   }
 
   setInteractionSfxGain(gain: number) {
@@ -448,22 +139,6 @@ export class AmbientComposition {
 
     const profile = GLOBAL_SONIC_PROFILE;
     const mod = computeScrollModulation(profile, snapshot);
-    const now = ctx.currentTime;
-    const activeFast = Math.max(snapshot.scrollVelocity, snapshot.dragVelocity) > 0.08;
-    const tc = activeFast ? 0.11 : 0.3;
-
-    this.foundationFilter?.frequency.setTargetAtTime(mod.padFilterHz, now, tc);
-    this.atmosphereBus?.gain.setTargetAtTime(
-      profile.atmosphereLevel * mod.atmosphereGainScale,
-      now,
-      Math.max(0.2, tc)
-    );
-    this.textureBus?.gain.setTargetAtTime(
-      profile.textureLevel * mod.textureGainScale,
-      now,
-      Math.max(0.18, tc)
-    );
-    this.textureFilter?.frequency.setTargetAtTime(mod.textureFilterHz, now, Math.max(0.14, tc));
 
     this.engine.setSpaceParameters({
       reverbSend: mod.reverbSend,
@@ -475,17 +150,6 @@ export class AmbientComposition {
 
     const targetPan = computePanFromPointer(snapshot.pointerX, profile.stereoWidth);
     this.engine.setStereoPan(targetPan * 0.45, 0.38);
-  }
-
-  // --------------------------------------------------------------------
-  // Layer D — Interactive & Generative Harmonic Elements (full 1.0 gain!)
-  // --------------------------------------------------------------------
-
-  private pickScaleFrequency(offset = 0): number {
-    const scale = GLOBAL_SONIC_PROFILE.accentScaleHz;
-    const idx = Math.abs(this.noteStep + offset) % scale.length;
-    this.noteStep = (this.noteStep + 1 + (Math.random() > 0.65 ? 1 : 0)) % scale.length;
-    return scale[idx] ?? 440;
   }
 
   private routeLayerDOutput(
@@ -505,136 +169,323 @@ export class AmbientComposition {
     });
   }
 
-  private playSoftHarmonicNote(options: {
-    freq: number;
-    durationSec: number;
-    attackSec: number;
-    gainPeak: number;
-    pan?: number;
-    overtoneRatio?: number;
-    overtoneGain?: number;
-    dry?: boolean;
-    reverb?: boolean;
-    delay?: boolean;
-    isUserInteraction?: boolean;
-  }) {
-    const ctx = this.engine.context;
-    if (!ctx || !this.engine.isRunning) return;
-
+  /**
+   * Core Pixelvault-style precision digital UI click analyzed from the reference
+   * recording:
+   *  1. Crisp damped low-mid body (~430–560 Hz, ~48 ms exponential decay)
+   *  2. Immediate ultra-clean metallic spark (~6200–7400 Hz, ~16 ms)
+   *  3. Signature second crystalline ring at +24 ms (~5100–6600 Hz, ~52–90 ms)
+   * Zero swoosh, zero piano tone, razor-clean futuristic tactile feedback.
+   */
+  private playPixelvaultClick(
+    ctx: AudioContext,
+    options: {
+      bodyHz: number;
+      sparkHz: number;
+      ringHz: number;
+      tailSec: number;
+      level: number;
+      pan: number;
+      useReverb?: boolean;
+    }
+  ) {
     const now = ctx.currentTime;
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(options.gainPeak, now + Math.max(0.014, options.attackSec));
-    env.gain.exponentialRampToValueAtTime(0.0001, now + options.durationSec);
+    const lvl = Math.max(0.2, Math.min(1.2, options.level));
 
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(Math.min(3200, options.freq * 3.6), now);
-    filter.frequency.exponentialRampToValueAtTime(
-      Math.max(420, options.freq * 1.55),
-      now + options.durationSec
-    );
-
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(options.freq, now);
-    osc.connect(filter);
-
-    let overtone: OscillatorNode | null = null;
-    if (options.overtoneRatio && options.overtoneGain) {
-      overtone = ctx.createOscillator();
-      const oGain = ctx.createGain();
-      overtone.type = 'triangle';
-      overtone.frequency.setValueAtTime(options.freq * options.overtoneRatio, now);
-      oGain.gain.setValueAtTime(options.overtoneGain, now);
-      overtone.connect(oGain).connect(filter);
-    }
-
-    const routing = {
-      dry: options.dry ?? true,
-      reverb: options.reverb ?? true,
-      delay: options.delay ?? true,
-      isUserInteraction: options.isUserInteraction ?? false,
-    };
-
-    if (this.engine.hasStereoPanner && typeof options.pan === 'number') {
-      const panner = ctx.createStereoPanner();
-      panner.pan.setValueAtTime(options.pan, now);
-      filter.connect(env).connect(panner);
-      this.routeLayerDOutput(panner, routing);
-    } else {
-      filter.connect(env);
-      this.routeLayerDOutput(env, routing);
-    }
-
-    osc.start(now);
-    osc.stop(now + options.durationSec + 0.06);
-    if (overtone) {
-      overtone.start(now);
-      overtone.stop(now + options.durationSec + 0.06);
-    }
-  }
-
-  private playGenerativeAccent() {
-    const freq = this.pickScaleFrequency();
-    const pan = (Math.random() - 0.5) * 0.72 * GLOBAL_SONIC_PROFILE.stereoWidth;
-    this.playSoftHarmonicNote({
-      freq,
-      durationSec: 3.4 + Math.random() * 1.4,
-      attackSec: 0.45 + Math.random() * 0.35,
-      gainPeak: 0.056,
-      pan,
-      overtoneRatio: 2.0,
-      overtoneGain: 0.14,
-      dry: false,
-      reverb: true,
-      delay: true,
-      isUserInteraction: false,
+    // 1. Solid tactile body (~525 Hz default)
+    const body = ctx.createOscillator();
+    const bodyEnv = ctx.createGain();
+    body.type = 'sine';
+    body.frequency.setValueAtTime(options.bodyHz * 1.04, now);
+    body.frequency.exponentialRampToValueAtTime(options.bodyHz * 0.94, now + 0.045);
+    bodyEnv.gain.setValueAtTime(0.0001, now);
+    bodyEnv.gain.linearRampToValueAtTime(0.16 * lvl, now + 0.0016);
+    bodyEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.056);
+    body.connect(bodyEnv);
+    this.connectWithPan(ctx, bodyEnv, options.pan, {
+      dry: true,
+      reverb: Boolean(options.useReverb),
+      delay: false,
     });
+    body.start(now);
+    body.stop(now + 0.064);
+
+    // 2. Attack crystalline spark (~7200 Hz default, tight 16 ms)
+    const spark = ctx.createOscillator();
+    const sparkFilter = ctx.createBiquadFilter();
+    const sparkEnv = ctx.createGain();
+    spark.type = 'sine';
+    spark.frequency.setValueAtTime(options.sparkHz, now);
+    spark.frequency.exponentialRampToValueAtTime(options.sparkHz * 0.9, now + 0.015);
+    sparkFilter.type = 'bandpass';
+    sparkFilter.frequency.setValueAtTime(options.sparkHz, now);
+    sparkFilter.Q.setValueAtTime(1.6, now);
+    sparkEnv.gain.setValueAtTime(0.0001, now);
+    sparkEnv.gain.linearRampToValueAtTime(0.095 * lvl, now + 0.0012);
+    sparkEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
+    spark.connect(sparkFilter).connect(sparkEnv);
+    this.connectWithPan(ctx, sparkEnv, options.pan, {
+      dry: true,
+      reverb: false,
+      delay: false,
+    });
+    spark.start(now);
+    spark.stop(now + 0.024);
+
+    // 3. Signature delayed crystalline ring (+24 ms, ~6300 Hz default)
+    const ringStart = now + 0.024;
+    const ring = ctx.createOscillator();
+    const ringEnv = ctx.createGain();
+    ring.type = 'sine';
+    ring.frequency.setValueAtTime(options.ringHz, ringStart);
+    ring.frequency.exponentialRampToValueAtTime(options.ringHz * 0.985, ringStart + options.tailSec);
+    ringEnv.gain.setValueAtTime(0.0001, ringStart);
+    ringEnv.gain.linearRampToValueAtTime(0.072 * lvl, ringStart + 0.0018);
+    ringEnv.gain.exponentialRampToValueAtTime(0.0001, ringStart + options.tailSec);
+    ring.connect(ringEnv);
+    this.connectWithPan(ctx, ringEnv, options.pan, {
+      dry: true,
+      reverb: Boolean(options.useReverb),
+      delay: false,
+    });
+    ring.start(ringStart);
+    ring.stop(ringStart + options.tailSec + 0.008);
   }
 
+  /**
+   * Subtle Pixelvault thumbnail/scroll micro-tick (~7400 Hz crisp 9 ms tick +
+   * faint 160 Hz damped thump). Quiet, dry, ultra-clean on hover & touch.
+   */
   triggerHoverAccent(pointerXNorm = 0) {
     if (!this.engine.isRunning) return;
+    const ctx = this.engine.context;
+    if (!ctx) return;
+
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (!isCooldownElapsed(this.lastHoverAtMs, nowMs, MIN_HOVER_INTERVAL_MS)) return;
     this.lastHoverAtMs = nowMs;
 
-    const freq = this.pickScaleFrequency(1);
-    this.playSoftHarmonicNote({
-      freq,
-      durationSec: 1.45,
-      attackSec: 0.065,
-      gainPeak: 0.036,
-      pan: pointerXNorm * 0.35,
-      overtoneRatio: 2.0,
-      overtoneGain: 0.1,
-      dry: true,
-      reverb: true,
-      delay: true,
-      isUserInteraction: true,
-    });
+    const now = ctx.currentTime;
+    const pan = pointerXNorm * 0.35;
+
+    const tick = ctx.createOscillator();
+    const tickEnv = ctx.createGain();
+    tick.type = 'sine';
+    tick.frequency.setValueAtTime(7400 + (Math.random() * 240 - 120), now);
+    tickEnv.gain.setValueAtTime(0.0001, now);
+    tickEnv.gain.linearRampToValueAtTime(0.022, now + 0.0008);
+    tickEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.011);
+    tick.connect(tickEnv);
+    this.connectWithPan(ctx, tickEnv, pan, { dry: true, reverb: false, delay: false });
+    tick.start(now);
+    tick.stop(now + 0.015);
+
+    const thump = ctx.createOscillator();
+    const thumpEnv = ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(165, now);
+    thump.frequency.exponentialRampToValueAtTime(125, now + 0.012);
+    thumpEnv.gain.setValueAtTime(0.0001, now);
+    thumpEnv.gain.linearRampToValueAtTime(0.032, now + 0.0012);
+    thumpEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
+    thump.connect(thumpEnv);
+    this.connectWithPan(ctx, thumpEnv, pan, { dry: true, reverb: false, delay: false });
+    thump.start(now);
+    thump.stop(now + 0.022);
   }
 
+  /**
+   * Clean Pixelvault UI tap for general buttons, social links, email, and
+   * viewer/gallery controls.
+   */
   triggerClickAccent(pointerXNorm = 0) {
     if (!this.engine.isRunning) return;
+    const ctx = this.engine.context;
+    if (!ctx) return;
+
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (!isCooldownElapsed(this.lastClickAtMs, nowMs, MIN_CLICK_INTERVAL_MS)) return;
     this.lastClickAtMs = nowMs;
 
-    const freq = this.pickScaleFrequency(2);
-    this.playSoftHarmonicNote({
-      freq,
-      durationSec: 1.15,
-      attackSec: 0.018,
-      gainPeak: 0.052,
-      pan: pointerXNorm * 0.28,
-      overtoneRatio: 1.5,
-      overtoneGain: 0.15,
-      dry: true,
-      reverb: true,
-      delay: true,
-      isUserInteraction: true,
+    this.playPixelvaultClick(ctx, {
+      bodyHz: 500,
+      sparkHz: 7000,
+      ringHz: 6100,
+      tailSec: 0.055,
+      level: 0.78,
+      pan: pointerXNorm * 0.32,
+      useReverb: false,
     });
+  }
+
+  /**
+   * Signature Pixelvault overlay open/close click (MENU -> CLOSE / Escape).
+   * Open: crisp 525 Hz / 7200 -> 6300 Hz crystalline double-ping.
+   * Close: subtly tighter/lower 460 Hz / 6500 -> 5500 Hz settle ping.
+   */
+  triggerMenuToggle(opening: boolean, pan = 0.32) {
+    if (!this.engine.isRunning) return;
+    const ctx = this.engine.context;
+    if (!ctx) return;
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (!isCooldownElapsed(this.lastMenuAtMs, nowMs, MIN_MENU_INTERVAL_MS)) return;
+    this.lastMenuAtMs = nowMs;
+
+    this.playPixelvaultClick(ctx, {
+      bodyHz: opening ? 525 : 460,
+      sparkHz: opening ? 7200 : 6500,
+      ringHz: opening ? 6300 : 5500,
+      tailSec: opening ? 0.082 : 0.068,
+      level: opening ? 1.0 : 0.92,
+      pan,
+      useReverb: true,
+    });
+  }
+
+  /**
+   * Pixelvault-style optical click for LIGHTS ON / OFF theme switching.
+   */
+  triggerLightsToggle(lightsOn: boolean, pan = -0.32) {
+    if (!this.engine.isRunning) return;
+    const ctx = this.engine.context;
+    if (!ctx) return;
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (!isCooldownElapsed(this.lastLightsAtMs, nowMs, MIN_LIGHTS_INTERVAL_MS)) return;
+    this.lastLightsAtMs = nowMs;
+
+    this.playPixelvaultClick(ctx, {
+      bodyHz: lightsOn ? 560 : 430,
+      sparkHz: lightsOn ? 7400 : 6200,
+      ringHz: lightsOn ? 6600 : 5100,
+      tailSec: lightsOn ? 0.086 : 0.074,
+      level: lightsOn ? 0.96 : 0.9,
+      pan,
+      useReverb: true,
+    });
+  }
+
+  /**
+   * Tight Pixelvault micro-click switch for ID ON / OFF language toggle.
+   */
+  triggerLanguageToggle(isIndonesian: boolean, pan = -0.32) {
+    if (!this.engine.isRunning) return;
+    const ctx = this.engine.context;
+    if (!ctx) return;
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (!isCooldownElapsed(this.lastLangAtMs, nowMs, MIN_LANG_INTERVAL_MS)) return;
+    this.lastLangAtMs = nowMs;
+
+    this.playPixelvaultClick(ctx, {
+      bodyHz: isIndonesian ? 540 : 470,
+      sparkHz: isIndonesian ? 7200 : 6400,
+      ringHz: isIndonesian ? 6400 : 5600,
+      tailSec: isIndonesian ? 0.058 : 0.052,
+      level: isIndonesian ? 0.85 : 0.82,
+      pan,
+      useReverb: false,
+    });
+  }
+
+  /**
+   * Immediate crisp Pixelvault signature click confirming SOUND ON.
+   */
+  triggerSoundToggleConfirm(pan = 0.25) {
+    if (!this.engine.isRunning) return;
+    const ctx = this.engine.context;
+    if (!ctx) return;
+
+    this.playPixelvaultClick(ctx, {
+      bodyHz: 525,
+      sparkHz: 7200,
+      ringHz: 6300,
+      tailSec: 0.078,
+      level: 0.95,
+      pan,
+      useReverb: true,
+    });
+  }
+
+  /**
+   * Exact Pixelvault page-portal transition analyzed from t=18.58s..18.91s:
+   *  1. Signature Pixelvault click (525 Hz + 7200 -> 6300 Hz)
+   *  2. Short warm mid-bass pulse at +110 ms (250 -> 300 -> 350 Hz + 600 Hz overtone)
+   *  3. Subtle 1550 Hz crystalline harmonic fade tail
+   */
+  triggerNavigationTransition(pan = 0) {
+    if (!this.engine.isRunning) return;
+    const ctx = this.engine.context;
+    if (!ctx) return;
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (!isCooldownElapsed(this.lastNavAtMs, nowMs, MIN_NAV_INTERVAL_MS)) return;
+    this.lastNavAtMs = nowMs;
+
+    const safePan = pan * 0.28;
+    const now = ctx.currentTime;
+
+    // 1. Signature Pixelvault click transient
+    this.playPixelvaultClick(ctx, {
+      bodyHz: 525,
+      sparkHz: 7200,
+      ringHz: 6300,
+      tailSec: 0.075,
+      level: 0.96,
+      pan: safePan,
+      useReverb: true,
+    });
+
+    // 2. Warm short cyber-pulse (250 -> 300 -> 350 Hz) + gentle 600 Hz harmonic
+    const pulseStart = now + 0.11;
+    const pulseOsc = ctx.createOscillator();
+    const pulseHarm = ctx.createOscillator();
+    const pulseHarmGain = ctx.createGain();
+    const pulseFilter = ctx.createBiquadFilter();
+    const pulseEnv = ctx.createGain();
+
+    pulseOsc.type = 'sine';
+    pulseOsc.frequency.setValueAtTime(250, pulseStart);
+    pulseOsc.frequency.exponentialRampToValueAtTime(300, pulseStart + 0.045);
+    pulseOsc.frequency.exponentialRampToValueAtTime(350, pulseStart + 0.11);
+
+    pulseHarm.type = 'triangle';
+    pulseHarm.frequency.setValueAtTime(520, pulseStart);
+    pulseHarm.frequency.exponentialRampToValueAtTime(600, pulseStart + 0.09);
+    pulseHarmGain.gain.setValueAtTime(0.24, pulseStart);
+
+    pulseFilter.type = 'lowpass';
+    pulseFilter.frequency.setValueAtTime(1100, pulseStart);
+    pulseFilter.frequency.exponentialRampToValueAtTime(420, pulseStart + 0.15);
+
+    pulseEnv.gain.setValueAtTime(0.0001, pulseStart);
+    pulseEnv.gain.linearRampToValueAtTime(0.115, pulseStart + 0.028);
+    pulseEnv.gain.exponentialRampToValueAtTime(0.0001, pulseStart + 0.16);
+
+    pulseOsc.connect(pulseFilter);
+    pulseHarm.connect(pulseHarmGain).connect(pulseFilter);
+    pulseFilter.connect(pulseEnv);
+    this.connectWithPan(ctx, pulseEnv, safePan, { dry: true, reverb: true, delay: false });
+
+    pulseOsc.start(pulseStart);
+    pulseHarm.start(pulseStart);
+    pulseOsc.stop(pulseStart + 0.175);
+    pulseHarm.stop(pulseStart + 0.175);
+
+    // 3. Faint crystalline harmonic fade (1550 Hz)
+    const shimmerStart = now + 0.2;
+    const shimmer = ctx.createOscillator();
+    const shimmerEnv = ctx.createGain();
+    shimmer.type = 'sine';
+    shimmer.frequency.setValueAtTime(1550, shimmerStart);
+    shimmerEnv.gain.setValueAtTime(0.0001, shimmerStart);
+    shimmerEnv.gain.linearRampToValueAtTime(0.024, shimmerStart + 0.014);
+    shimmerEnv.gain.exponentialRampToValueAtTime(0.0001, shimmerStart + 0.095);
+    shimmer.connect(shimmerEnv);
+    this.connectWithPan(ctx, shimmerEnv, safePan, { dry: true, reverb: true, delay: false });
+    shimmer.start(shimmerStart);
+    shimmer.stop(shimmerStart + 0.11);
   }
 
   /**
@@ -726,49 +577,7 @@ export class AmbientComposition {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    this.clearGenerativeTimer();
 
-    this.foundationVoices.forEach((v) => {
-      try {
-        v.oscA.stop();
-        v.oscB.stop();
-        v.lfo.stop();
-        v.oscA.disconnect();
-        v.oscB.disconnect();
-        v.lfo.disconnect();
-        v.lfoDepth.disconnect();
-        v.voiceGain.disconnect();
-      } catch {
-        // Already stopped
-      }
-    });
-    this.atmosphereVoices.forEach((v) => {
-      try {
-        v.osc.stop();
-        v.lfo.stop();
-        v.osc.disconnect();
-        v.lfo.disconnect();
-        v.lfoDepth.disconnect();
-        v.panner?.disconnect();
-        v.voiceGain.disconnect();
-      } catch {
-        // Already stopped
-      }
-    });
-    try {
-      this.textureSource?.stop();
-      this.textureSource?.disconnect();
-      this.texturePulseLfo?.stop();
-      this.texturePulseLfo?.disconnect();
-      this.texturePulseDepth?.disconnect();
-      this.texturePulseGain?.disconnect();
-      this.textureFilter?.disconnect();
-      this.textureBus?.disconnect();
-    } catch {
-      // Already stopped
-    }
-
-    this.ambientTrimNodes = [];
     try {
       this.interactionDryGain?.disconnect();
       this.interactionReverbGain?.disconnect();
@@ -779,18 +588,6 @@ export class AmbientComposition {
     this.interactionDryGain = null;
     this.interactionReverbGain = null;
     this.interactionDelayGain = null;
-    this.foundationVoices = [];
-    this.atmosphereVoices = [];
-    this.foundationBus = null;
-    this.foundationFilter = null;
-    this.atmosphereBus = null;
-    this.atmosphereFilter = null;
-    this.textureSource = null;
-    this.textureFilter = null;
-    this.textureBus = null;
-    this.texturePulseGain = null;
-    this.texturePulseLfo = null;
-    this.texturePulseDepth = null;
     this.built = false;
   }
 }

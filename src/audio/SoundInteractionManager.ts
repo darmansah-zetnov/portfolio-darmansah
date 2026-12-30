@@ -207,6 +207,8 @@ export class SoundInteractionManager {
 
     // Certificate carousel slide buttons fire their own dedicated delicate harmonic click
     if (el.closest('[aria-roledescription="carousel"] button')) return;
+    // Controls with dedicated animation-matched foley skip the generic click micro-tick
+    if (el.closest('[data-sound-custom="true"]')) return;
 
     // Suppress duplicate if a custom keyboard handler just triggered on this exact gesture
     const nowMs = performance.now();
@@ -230,6 +232,7 @@ export class SoundInteractionManager {
     const tag = el.tagName.toLowerCase();
     if (tag === 'button' || tag === 'a' || tag === 'summary') return;
     if (el.closest('[aria-roledescription="carousel"] button')) return;
+    if (el.closest('[data-sound-custom="true"]')) return;
 
     this.lastKeyTriggerAtMs = performance.now();
     const xNorm = this.computeElementPan(el, undefined, false);

@@ -42,6 +42,7 @@ export function LanguageSelector({
     <button
       type="button"
       tabIndex={tabIndex}
+      data-sound-custom="true"
       onClick={(event) => {
         event.stopPropagation();
         onChange(isIndonesian ? 'en' : 'id');

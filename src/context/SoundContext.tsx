@@ -18,6 +18,10 @@ interface SoundContextValue {
   setInteractionVelocity: (velocityNorm: number) => void;
   triggerCardClick: (targetIndex?: number, direction?: number) => void;
   triggerInteractionSound: (pointerXNorm?: number) => void;
+  triggerMenuSound: (opening: boolean) => void;
+  triggerLightsSound: (lightsOn: boolean) => void;
+  triggerLanguageSound: (isIndonesian: boolean) => void;
+  triggerNavigationSound: (pointerXNorm?: number) => void;
   notifyRouteChange: (pathname: string) => void;
 }
 
@@ -58,7 +62,11 @@ export function SoundProvider({ children }: { children: ReactNode }) {
         runtime.composition.build();
         runtime.interactions.attach();
         runtime.interactions.resetScrollState();
-        void runtime.engine.setEnabled(true);
+        void runtime.engine.setEnabled(true).then((active) => {
+          if (active) {
+            runtime.composition.triggerSoundToggleConfirm(0.28);
+          }
+        });
       } else {
         void runtime.engine.setEnabled(false);
       }
@@ -76,6 +84,22 @@ export function SoundProvider({ children }: { children: ReactNode }) {
 
   const triggerInteractionSound = useCallback((pointerXNorm = 0) => {
     runtimeRef.current?.composition.triggerClickAccent(pointerXNorm);
+  }, []);
+
+  const triggerMenuSound = useCallback((opening: boolean) => {
+    runtimeRef.current?.composition.triggerMenuToggle(opening, 0.36);
+  }, []);
+
+  const triggerLightsSound = useCallback((lightsOn: boolean) => {
+    runtimeRef.current?.composition.triggerLightsToggle(lightsOn, -0.36);
+  }, []);
+
+  const triggerLanguageSound = useCallback((isIndonesian: boolean) => {
+    runtimeRef.current?.composition.triggerLanguageToggle(isIndonesian, -0.36);
+  }, []);
+
+  const triggerNavigationSound = useCallback((pointerXNorm = 0) => {
+    runtimeRef.current?.composition.triggerNavigationTransition(pointerXNorm);
   }, []);
 
   const notifyRouteChange = useCallback((pathname: string) => {
@@ -125,6 +149,10 @@ export function SoundProvider({ children }: { children: ReactNode }) {
       setInteractionVelocity,
       triggerCardClick,
       triggerInteractionSound,
+      triggerMenuSound,
+      triggerLightsSound,
+      triggerLanguageSound,
+      triggerNavigationSound,
       notifyRouteChange,
     }),
     [
@@ -133,6 +161,10 @@ export function SoundProvider({ children }: { children: ReactNode }) {
       setInteractionVelocity,
       triggerCardClick,
       triggerInteractionSound,
+      triggerMenuSound,
+      triggerLightsSound,
+      triggerLanguageSound,
+      triggerNavigationSound,
       notifyRouteChange,
     ]
   );

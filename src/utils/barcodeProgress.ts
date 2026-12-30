@@ -312,20 +312,29 @@ export function computeBarcodeScanDistortion(progressRatio: number): BarcodeScan
 export interface FullRowGlitchState {
   /** Whether a coordinated burst frame is currently active. */
   active: boolean;
-  /** Unified horizontal shift in pixels applied to the active row indicator + contrast text. */
+  /** Strictly 0 so the loading indicator stays rock-solid with zero wobble/shake. */
   xShiftPx: number;
-  /** Subtle digital skew angle in degrees applied strictly during peak burst frames. */
+  /** Strictly 0 so the loading indicator never tilts or rocks. */
   skewDeg: number;
   /** Very subtle horizontal chromatic displacement in pixels (0 outside burst). */
   chromaticOffsetPx: number;
-  /** Opacity for the ultra-thin chromatic text-shadow fringe in [0, 0.42]. */
+  /** Opacity for the classic RGB chromatic fringe in [0, 0.48]. */
   chromaticOpacity: number;
+  /** Subtle overall signal-flicker opacity in [0.84, 1]. Strictly 1 outside bursts. */
+  barOpacity: number;
+  /** Vertical position percentage (0..100) for the crisp horizontal scan-tear line. */
+  tearLineTopPct: number;
+  /** Height in pixels (1 or 2) of the horizontal scan-tear line. */
+  tearLineHeightPx: number;
+  /** Opacity of the horizontal scan-tear line in [0, 1]. Strictly 0 outside peak frames. */
+  tearLineOpacity: number;
 }
 
 /**
- * Coordinates the active category's LEFT LABEL + CENTER BARCODE + RIGHT YEAR as one
- * unified digital signal-interference unit during the 4 short burst windows.
- * Returns strictly zero/inactive outside bursts and at start/end of the 4-second cycle.
+ * Coordinates the ENTIRE active loading indicator (left solid cap + center barcode +
+ * right solid cap + inverted typography) as one stationary, crisp digital glitch unit.
+ * Never wobbles or tilts (`xShiftPx = 0`, `skewDeg = 0`): interference reads through
+ * discrete RGB chromatic split, peak signal flicker, and a thin horizontal tear line.
  */
 export function computeFullRowGlitch(progressRatio: number): FullRowGlitchState {
   const active = getActiveBurst(progressRatio);
@@ -336,21 +345,42 @@ export function computeFullRowGlitch(progressRatio: number): FullRowGlitchState 
       skewDeg: 0,
       chromaticOffsetPx: 0,
       chromaticOpacity: 0,
+      barOpacity: 1,
+      tearLineTopPct: 0,
+      tearLineHeightPx: 1,
+      tearLineOpacity: 0,
     };
   }
 
   const { window: w, env, localT } = active;
   // 6 crisp stepped sub-frames inside each short burst window
   const step = Math.floor(localT * 6);
-  const dir = step % 2 === 0 ? w.polarity : -w.polarity;
-  const spike = step === 2 || step === 3 ? 1.0 : step === 1 || step === 4 ? 0.72 : 0.42;
-  const mag = env * spike;
+  const stepPattern = [0.42, 0.78, 1.0, -0.88, 0.65, 0.32] as const;
+  const stepSignMag = stepPattern[Math.min(5, Math.max(0, step))];
+  const absSpike = Math.abs(stepSignMag);
+  const dir = stepSignMag >= 0 ? w.polarity : -w.polarity;
+  const mag = env * absSpike;
+
+  // Discrete horizontal scan-tear slice positions spanning the full indicator width
+  const tearTopOptions = [24, 62, 38, 72, 18, 54] as const;
+  const tearLineTopPct = tearTopOptions[Math.min(5, Math.max(0, step))];
+  const showTear = step === 1 || step === 2 || step === 3 || step === 4;
+  const tearLineHeightPx = step === 2 ? 2 : 1;
+  const tearLineOpacity = showTear ? Number(Math.min(0.95, 0.55 + env * 0.4).toFixed(3)) : 0;
+
+  // Crisp single-frame digital signal flicker on peak steps
+  const barOpacity =
+    step === 2 ? Math.max(0.84, 1 - env * 0.16) : step === 3 ? Math.max(0.9, 1 - env * 0.1) : 1;
 
   return {
     active: true,
     xShiftPx: 0,
     skewDeg: 0,
-    chromaticOffsetPx: Number((dir * 1.4 * mag).toFixed(2)),
-    chromaticOpacity: Number(Math.min(0.42, mag * 0.42).toFixed(3)),
+    chromaticOffsetPx: Number((dir * 2.1 * mag).toFixed(2)),
+    chromaticOpacity: Number(Math.min(0.48, mag * 0.48).toFixed(3)),
+    barOpacity: Number(barOpacity.toFixed(3)),
+    tearLineTopPct,
+    tearLineHeightPx,
+    tearLineOpacity,
   };
 }

@@ -1062,4 +1062,114 @@ html.dark[data-specialist-route="true"] body {
   }
 }
 
+/* ============================================================================
+ * Leadership V3 — Restrained Monochromatic Artifact Presentation
+ * Scoped strictly to /leadership. No prominent grid, no noise grain, no
+ * cursor spotlight, no floating-ad shadows. Pure editorial poise tuned
+ * separately for Light (minimal gallery) and Dark (OLED digital exhibition).
+ * ============================================================================ */
+.specialist-theme {
+  --spec-artifact-halo: rgba(255, 255, 255, 0.55);
+  --spec-artifact-shadow:
+    0 18px 40px -24px rgba(17, 17, 17, 0.20),
+    0 4px 12px -6px rgba(17, 17, 17, 0.10),
+    0 0 0 1px rgba(0, 0, 0, 0.08);
+  --spec-artifact-shadow-hover:
+    0 24px 48px -24px rgba(17, 17, 17, 0.26),
+    0 6px 16px -6px rgba(17, 17, 17, 0.12),
+    0 0 0 1px rgba(0, 0, 0, 0.14);
+  --spec-viewer-backdrop: rgba(244, 244, 246, 0.97);
+}
+
+.dark .specialist-theme {
+  --spec-artifact-halo: rgba(255, 255, 255, 0.042);
+  --spec-artifact-shadow:
+    0 24px 60px -28px rgba(0, 0, 0, 0.90),
+    0 0 0 1px rgba(255, 255, 255, 0.12);
+  --spec-artifact-shadow-hover:
+    0 30px 72px -26px rgba(0, 0, 0, 0.96),
+    0 0 0 1px rgba(255, 255, 255, 0.22);
+  --spec-viewer-backdrop: rgba(0, 0, 0, 0.96);
+}
+
+.leadership-pedestal-tone {
+  background: radial-gradient(
+    ellipse 64% 60% at 50% 50%,
+    var(--spec-artifact-halo) 0%,
+    transparent 74%
+  );
+}
+
+.leadership-artifact-frame {
+  box-shadow: var(--spec-artifact-shadow);
+  transition:
+    box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.leadership-artifact-frame:hover {
+  box-shadow: var(--spec-artifact-shadow-hover);
+}
+
+.leadership-inspect-btn {
+  border: 1px solid var(--spec-border);
+  color: var(--spec-text-primary);
+  background-color: transparent;
+  transition:
+    background-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.leadership-inspect-btn:hover {
+  background-color: var(--spec-invert-bg);
+  border-color: var(--spec-invert-bg);
+  color: var(--spec-invert-text);
+}
+
+.leadership-viewer-surface {
+  background-color: var(--spec-viewer-backdrop);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.leadership-rail-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.leadership-rail-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+@keyframes leadership-artifact-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.leadership-artifact-enter {
+  animation: leadership-artifact-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leadership-artifact-enter {
+    animation: none;
+  }
+
+  .leadership-artifact-frame,
+  .leadership-inspect-btn {
+    transition: none;
+  }
+}
+
+
 

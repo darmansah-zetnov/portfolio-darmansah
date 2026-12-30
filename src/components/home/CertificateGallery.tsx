@@ -286,7 +286,7 @@ export function CertificateGallery({
   const indicatorStateRef = useRef({
     initialized: false,
     yPx: 0,
-    heightPx: 21,
+    heightPx: 15,
     leftWidthPx: 0,
     rightWidthPx: 0,
     progress: 0,
@@ -345,9 +345,15 @@ export function CertificateGallery({
     const leftEl = leftLabelRefs.current[index];
     const rightEl = rightLabelRefs.current[index];
     if (!rowEl || !leftEl || !rightEl) return null;
+    const fontSizePx =
+      typeof window !== 'undefined'
+        ? parseFloat(window.getComputedStyle(leftEl).fontSize) || 11
+        : 11;
+    const heightPx = Math.min(rowEl.offsetHeight, Math.max(15, Math.round(fontSizePx) + 4));
+    const topPx = rowEl.offsetTop + (rowEl.offsetHeight - heightPx) / 2;
     return {
-      topPx: rowEl.offsetTop,
-      heightPx: rowEl.offsetHeight,
+      topPx,
+      heightPx,
       leftWidthPx: leftEl.offsetWidth,
       rightWidthPx: rightEl.offsetWidth,
     };
@@ -365,16 +371,25 @@ export function CertificateGallery({
     const rightInsetPct = computeRightClipInsetPercent(clamped);
     const clipPathValue = computeProgressClipPath(clamped);
     const rowGlitch = allowGlitch ? computeFullRowGlitch(clamped) : null;
+    const isGlitchActive = Boolean(rowGlitch?.active);
     const rowTransform = `translate3d(0, ${state.yPx.toFixed(2)}px, 0)`;
     const overlayTransform = 'translate3d(0, 0px, 0)';
-    const overlayTextShadow =
-      rowGlitch?.active && rowGlitch.chromaticOpacity > 0.01
-        ? `${rowGlitch.chromaticOffsetPx.toFixed(2)}px 0 0 rgba(125,211,252,${rowGlitch.chromaticOpacity.toFixed(3)}), ${(-rowGlitch.chromaticOffsetPx).toFixed(2)}px 0 0 rgba(240,171,252,${(rowGlitch.chromaticOpacity * 0.88).toFixed(3)})`
-        : 'none';
+    const cyanRgb = theme === 'light' ? '2,132,199' : '125,211,252';
+    const magentaRgb = theme === 'light' ? '192,38,211' : '240,171,252';
+    const hasChromatic = isGlitchActive && rowGlitch!.chromaticOpacity > 0.01;
+    const overlayTextShadow = hasChromatic
+      ? `${rowGlitch!.chromaticOffsetPx.toFixed(2)}px 0 0 rgba(${cyanRgb},${rowGlitch!.chromaticOpacity.toFixed(3)}), ${(-rowGlitch!.chromaticOffsetPx).toFixed(2)}px 0 0 rgba(${magentaRgb},${(rowGlitch!.chromaticOpacity * 0.9).toFixed(3)})`
+      : 'none';
+    const barGlitchFilter = hasChromatic
+      ? `drop-shadow(${rowGlitch!.chromaticOffsetPx.toFixed(2)}px 0 0 rgba(${cyanRgb},${(rowGlitch!.chromaticOpacity * 0.85).toFixed(3)})) drop-shadow(${(-rowGlitch!.chromaticOffsetPx).toFixed(2)}px 0 0 rgba(${magentaRgb},${(rowGlitch!.chromaticOpacity * 0.78).toFixed(3)}))`
+      : 'none';
+    const barOpacity = isGlitchActive ? rowGlitch!.barOpacity : 1;
 
     if (dom) {
       if (dom.rootEl) {
         dom.rootEl.style.transform = rowTransform;
+        dom.rootEl.style.filter = barGlitchFilter;
+        dom.rootEl.style.opacity = barOpacity.toFixed(3);
         if (state.heightPx > 0) {
           dom.rootEl.style.height = `${state.heightPx.toFixed(2)}px`;
         }
@@ -389,11 +404,20 @@ export function CertificateGallery({
       if (dom.rightCapEl && state.rightWidthPx > 0) {
         dom.rightCapEl.style.width = `${state.rightWidthPx.toFixed(2)}px`;
       }
+      if (dom.tearLineEl) {
+        if (isGlitchActive && rowGlitch!.tearLineOpacity > 0.01) {
+          dom.tearLineEl.style.top = `${rowGlitch!.tearLineTopPct}%`;
+          dom.tearLineEl.style.height = `${rowGlitch!.tearLineHeightPx}px`;
+          dom.tearLineEl.style.opacity = rowGlitch!.tearLineOpacity.toFixed(3);
+        } else {
+          dom.tearLineEl.style.opacity = '0';
+        }
+      }
 
       const burstEnergy = allowGlitch ? computeGlitchBurstEnergy(clamped) : 0;
 
       if (dom.baseSlabsEl) {
-        const baseOpacity = burstEnergy > 0.02 ? Math.max(0.7, 1 - burstEnergy * 0.3) : 1;
+        const baseOpacity = burstEnergy > 0.02 ? Math.max(0.76, 1 - burstEnergy * 0.24) : 1;
         dom.baseSlabsEl.setAttribute('opacity', baseOpacity.toFixed(3));
       }
 
@@ -499,7 +523,7 @@ export function CertificateGallery({
         overlayEl.style.textShadow = overlayTextShadow;
       }
     }
-  }, []);
+  }, [theme]);
 
   /**
    * Drives the single barcode strip strictly left -> right during active category dwell.
@@ -1399,7 +1423,7 @@ export function CertificateGallery({
               ? 'bg-[#0D0F14] text-[#F2F4F7]'
               : 'bg-[#F4F1F8] text-[#0D0F14]';
             const initialOverlayClip =
-              reducedMotion && isActive ? 'inset(0 0% 0 0)' : 'inset(0 100% 0 0)';
+              reducedMotion && isActive ? 'inset(3px 0% 3px 0)' : 'inset(0 100% 0 0)';
 
             return (
               <li

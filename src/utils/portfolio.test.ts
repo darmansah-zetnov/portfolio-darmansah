@@ -41,6 +41,7 @@ import {
   EDITORIAL_BAR_SLABS,
   clampProgress01,
   computeCenterSlitBridgeOpacity,
+  computeFullRowGlitch,
   computeProgressClipPath,
   computeRightClipInsetPercent,
 } from './barcodeProgress';
@@ -734,6 +735,27 @@ test('TYPOGRAPHIC BARCODE center rhythm spans [0, 1] with sharp edge slits, vari
     assert.ok(inset < prevInset);
     prevInset = inset;
   }
+
+  // Full-indicator glitch stays strictly inactive/calm at rest and edges
+  for (const p of [0, 0.08, 0.55, 0.95, 1]) {
+    const rest = computeFullRowGlitch(p);
+    assert.equal(rest.active, false);
+    assert.equal(rest.xShiftPx, 0);
+    assert.equal(rest.skewDeg, 0);
+    assert.equal(rest.chromaticOffsetPx, 0);
+    assert.equal(rest.chromaticOpacity, 0);
+    assert.equal(rest.barOpacity, 1);
+    assert.equal(rest.tearLineOpacity, 0);
+  }
+
+  // Active burst peak stays stationary (zero wobble/tilt) while triggering RGB split, tear line, and flicker
+  const peak = computeFullRowGlitch(0.43);
+  assert.equal(peak.active, true);
+  assert.equal(peak.xShiftPx, 0);
+  assert.equal(peak.skewDeg, 0);
+  assert.ok(Math.abs(peak.chromaticOffsetPx) > 0 && peak.chromaticOpacity > 0);
+  assert.ok(peak.tearLineOpacity > 0 && peak.tearLineHeightPx >= 1 && peak.tearLineHeightPx <= 2);
+  assert.ok(peak.barOpacity >= 0.84 && peak.barOpacity <= 1);
 });
 
 
