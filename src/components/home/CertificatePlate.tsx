@@ -1,5 +1,6 @@
 import type { AchievementItem } from '../../data/achievements';
 import { getAchievementText } from '../../data/achievements';
+import { computeCornerFrameGeometry } from '../../utils/certificateRendering';
 import type { LanguageCode } from '../../data/philosophy';
 import type { ThemeMode } from '../../context/ThemeContext';
 
@@ -17,26 +18,54 @@ interface CertificatePlateProps {
 export function StationaryCornerFrame({
   theme,
   widthPx,
+  aspectRatio = 1414 / 1000,
 }: {
   theme: ThemeMode;
   widthPx: number;
+  aspectRatio?: number;
 }) {
   const isLight = theme === 'light';
   const color = isLight ? 'border-[#0D0F14]/45' : 'border-white/[0.55]';
-  const arm = 'pointer-events-none absolute h-[16px] w-[16px] transition-colors duration-500';
+  const armBase = 'pointer-events-none box-border absolute transition-[color,width,height] duration-300';
+  const frame = computeCornerFrameGeometry(widthPx, aspectRatio);
 
   return (
     <div
       aria-hidden="true"
+      data-frame-offset={frame.offsetPx}
+      data-frame-arm={frame.armPx}
       className="pointer-events-none absolute left-1/2 top-1/2 z-[120] -translate-x-1/2 -translate-y-1/2"
-      style={{ width: `${Math.round(widthPx)}px`, maxWidth: '100%' }}
+      style={{ width: `${frame.widthPx}px`, maxWidth: '100%' }}
     >
-      <div className="relative aspect-[1414/1000] w-full">
-        <div className="pointer-events-none absolute -inset-3 sm:-inset-3.5">
-          <span className={`${arm} left-0 top-0 border-l border-t ${color}`} />
-          <span className={`${arm} right-0 top-0 border-r border-t ${color}`} />
-          <span className={`${arm} bottom-0 left-0 border-b border-l ${color}`} />
-          <span className={`${arm} bottom-0 right-0 border-b border-r ${color}`} />
+      <div
+        className="relative w-full"
+        style={{ aspectRatio: `${frame.aspectRatio}` }}
+      >
+        <div
+          className="pointer-events-none absolute"
+          style={{
+            top: `-${frame.offsetPx}px`,
+            right: `-${frame.offsetPx}px`,
+            bottom: `-${frame.offsetPx}px`,
+            left: `-${frame.offsetPx}px`,
+          }}
+        >
+          <span
+            className={`${armBase} left-0 top-0 border-l border-t ${color}`}
+            style={{ width: `${frame.armPx}px`, height: `${frame.armPx}px` }}
+          />
+          <span
+            className={`${armBase} right-0 top-0 border-r border-t ${color}`}
+            style={{ width: `${frame.armPx}px`, height: `${frame.armPx}px` }}
+          />
+          <span
+            className={`${armBase} bottom-0 left-0 border-b border-l ${color}`}
+            style={{ width: `${frame.armPx}px`, height: `${frame.armPx}px` }}
+          />
+          <span
+            className={`${armBase} bottom-0 right-0 border-b border-r ${color}`}
+            style={{ width: `${frame.armPx}px`, height: `${frame.armPx}px` }}
+          />
         </div>
       </div>
     </div>
@@ -237,11 +266,17 @@ export function CertificatePlate({ item, language, theme, isActive }: Certificat
   const transitionClass =
     'transition-[filter] duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none';
 
+  const exactAspectRatio =
+    !isEditorial && item.naturalWidth && item.naturalHeight
+      ? `${item.naturalWidth} / ${item.naturalHeight}`
+      : '1414 / 1000';
+
   return (
     <div
       data-card-active={isActive ? 'true' : 'false'}
       data-rendered-surface="native-html"
-      className="relative flex aspect-[1414/1000] w-full items-center justify-center overflow-hidden border-0 bg-transparent shadow-none outline-none"
+      className="relative flex w-full items-center justify-center overflow-hidden border-0 bg-transparent shadow-none outline-none"
+      style={{ aspectRatio: exactAspectRatio }}
     >
       {isEditorial ? (
         <div className={`h-full w-full ${transitionClass} ${focusVisualClass}`}>

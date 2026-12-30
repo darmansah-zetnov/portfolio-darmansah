@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  computeCornerFrameGeometry,
   computeEditorialCanvasDimensions,
   computeOptimalRendererPixelRatio,
   computeTextureFidelityMetrics,
@@ -137,4 +138,22 @@ test('shouldEngageWebGLOverlay keeps native HTML surface active at rest', () => 
     }),
     false
   );
+});
+
+test('computeCornerFrameGeometry scales offset, arm length, and clearance proportionally with certificate size', () => {
+  const mobileLandscape = computeCornerFrameGeometry(260, 1414 / 1000);
+  const mobilePortrait = computeCornerFrameGeometry(320, 1755 / 1241);
+  const desktop = computeCornerFrameGeometry(662, 1223 / 865);
+  const widescreen = computeCornerFrameGeometry(780, 1755 / 1240);
+
+  assert.ok(mobileLandscape.offsetPx < desktop.offsetPx);
+  assert.ok(desktop.offsetPx < widescreen.offsetPx);
+  assert.ok(mobileLandscape.armPx < desktop.armPx);
+  assert.ok(desktop.armPx < widescreen.armPx);
+
+  for (const g of [mobileLandscape, mobilePortrait, desktop, widescreen]) {
+    const contentH = g.widthPx / g.aspectRatio;
+    assert.ok(g.trackHeightPx >= contentH + g.offsetPx * 2 + 6);
+    assert.equal(g.trackHeightPx % 2, 0);
+  }
 });

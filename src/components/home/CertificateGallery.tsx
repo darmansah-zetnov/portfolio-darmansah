@@ -24,6 +24,7 @@ import {
   wrapCircularOffset,
 } from '../../utils/certificateGallery';
 import {
+  computeCornerFrameGeometry,
   roundToEvenPx,
   shouldEngageWebGLOverlay,
   snapToDevicePixel,
@@ -1309,6 +1310,7 @@ export function CertificateGallery({
 
   const activeEntry = SHOWCASE_ENTRIES[activeIndex] ?? SHOWCASE_ENTRIES[0];
   const activeItem = activeEntry.item;
+  const activeFrameGeo = computeCornerFrameGeometry(panelWidthPx, activeItem.aspectRatio);
 
   const primaryText = isLight ? 'text-[#0D0F14]' : 'text-[#F4F1F8]';
   const mutedText = isLight ? 'text-[#2C3340]' : 'text-[#C8C3D2]';
@@ -1516,7 +1518,11 @@ export function CertificateGallery({
                 />
               </Link>
               <div className={frameOverlayActive ? 'invisible' : undefined}>
-                <StationaryCornerFrame theme={theme} widthPx={panelWidthPx} />
+                <StationaryCornerFrame
+                  theme={theme}
+                  widthPx={panelWidthPx}
+                  aspectRatio={activeItem.aspectRatio}
+                />
               </div>
             </div>
           </div>
@@ -1567,13 +1573,17 @@ export function CertificateGallery({
           <div
             className="relative w-full"
             style={{
-              height: `${roundToEvenPx(Math.round(panelWidthPx / 1.414) + 34)}px`,
+              height: `${activeFrameGeo.trackHeightPx}px`,
             }}
           >
             {SHOWCASE_ENTRIES.map((entry, idx) => {
               const { item } = entry;
               const isActive = idx === activeIndex;
               const ariaTitle = `${entry.indexLabel} ${entry.indexMeta} ${getAchievementText(item.title, language)}`;
+              const itemAspect =
+                item.naturalWidth && item.naturalHeight
+                  ? `${item.naturalWidth} / ${item.naturalHeight}`
+                  : '1414 / 1000';
               return (
                 <div
                   key={entry.id}
@@ -1589,7 +1599,10 @@ export function CertificateGallery({
                   }}
                 >
                   {/* Always render razor-sharp native HTML <img> / vector SVG CertificatePlate; WebGL overlay activates strictly during drag/transitions */}
-                  <div className="relative aspect-[1414/1000] w-full border-0 bg-transparent shadow-none outline-none">
+                  <div
+                    className="relative w-full border-0 bg-transparent shadow-none outline-none"
+                    style={{ aspectRatio: itemAspect }}
+                  >
                     <CertificatePlate
                       item={item}
                       language={language}
@@ -1645,18 +1658,22 @@ export function CertificateGallery({
             onVelocityChange={setInteractionVelocity}
           />
 
-          {/* Invisible measurement anchor matching displayed certificate width */}
+          {/* Invisible measurement anchor matching displayed certificate width & ratio */}
           <div
             ref={setFrameAnchorNode}
             aria-hidden="true"
             className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
             style={{ width: `${panelWidthPx}px`, maxWidth: '100%' }}
           >
-            <div className="aspect-[1414/1000] w-full" />
+            <div className="w-full" style={{ aspectRatio: `${activeFrameGeo.aspectRatio}` }} />
           </div>
 
           <div className={frameOverlayActive ? 'invisible' : undefined}>
-            <StationaryCornerFrame theme={theme} widthPx={panelWidthPx} />
+            <StationaryCornerFrame
+              theme={theme}
+              widthPx={panelWidthPx}
+              aspectRatio={activeItem.aspectRatio}
+            />
           </div>
         </div>
         </div>

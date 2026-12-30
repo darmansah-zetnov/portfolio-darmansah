@@ -62,6 +62,44 @@ export function roundToEvenPx(valuePx: number): number {
   return Math.max(2, Math.round(valuePx / 2) * 2);
 }
 
+export interface CornerFrameGeometry {
+  /** Exact rendered certificate width (even integer CSS px). */
+  widthPx: number;
+  /** Exact aspect ratio matched to the active certificate/plate. */
+  aspectRatio: number;
+  /** Proportional gap between certificate edge and corner bracket inner border. */
+  offsetPx: number;
+  /** Proportional L-bracket arm length on all four corners. */
+  armPx: number;
+  /** Minimum track container height ensuring brackets never clip on short viewports. */
+  trackHeightPx: number;
+}
+
+/**
+ * Computes proportional corner-bracket spacing and arm length directly from
+ * the certificate's rendered width and true natural aspect ratio so the frame
+ * maintains consistent visual balance from mobile landscape (260px) to widescreen (780px).
+ */
+export function computeCornerFrameGeometry(
+  widthPx: number,
+  aspectRatio = 1414 / 1000
+): CornerFrameGeometry {
+  const safeWidth = roundToEvenPx(Math.max(2, Number.isFinite(widthPx) ? widthPx : 660));
+  const safeRatio =
+    Number.isFinite(aspectRatio) && aspectRatio > 0.2 ? aspectRatio : 1414 / 1000;
+  const offsetPx = Math.round(Math.max(8, Math.min(16, safeWidth * 0.021)));
+  const armPx = Math.round(Math.max(11, Math.min(20, safeWidth * 0.026)));
+  const heightPx = safeWidth / safeRatio;
+  const trackHeightPx = roundToEvenPx(Math.ceil(heightPx) + offsetPx * 2 + 8);
+  return {
+    widthPx: safeWidth,
+    aspectRatio: safeRatio,
+    offsetPx,
+    armPx,
+    trackHeightPx,
+  };
+}
+
 /**
  * Computes exact source-to-display pixel fidelity metrics for QA validation of
  * certificate rendering quality across standard and high-DPI displays.
