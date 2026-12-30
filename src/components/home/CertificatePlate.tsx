@@ -226,26 +226,40 @@ function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
 
 /**
  * Pure, sharp, completely stable certificate & editorial surface.
- * Zero parallax, zero wave distortion, zero chromatic aberration, zero sheen sweep.
+ * Applies an editorial monochrome treatment exclusively to inactive image/plate
+ * surfaces while preserving full original color on the focused center card.
  */
-export function CertificatePlate({ item, language, theme }: CertificatePlateProps) {
+export function CertificatePlate({ item, language, theme, isActive }: CertificatePlateProps) {
   const isEditorial = item.plateKind === 'editorial-engineering';
+  const focusVisualClass = isActive
+    ? 'grayscale-0 brightness-100 contrast-100 opacity-100'
+    : 'grayscale brightness-[0.86] contrast-[1.03] opacity-100';
+  const transitionClass =
+    'transition-[filter] duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none';
 
   return (
-    <div className="relative aspect-[1414/1000] w-full overflow-hidden border-0 bg-transparent shadow-none outline-none">
+    <div
+      data-card-active={isActive ? 'true' : 'false'}
+      data-rendered-surface="native-html"
+      className="relative flex aspect-[1414/1000] w-full items-center justify-center overflow-hidden border-0 bg-transparent shadow-none outline-none"
+    >
       {isEditorial ? (
-        <EngineeringEditorialSurface theme={theme} />
+        <div className={`h-full w-full ${transitionClass} ${focusVisualClass}`}>
+          <EngineeringEditorialSurface theme={theme} />
+        </div>
       ) : (
         <img
           src={item.imageSrc}
           alt={getAchievementText(item.imageAlt, language)}
-          width={1200}
-          height={849}
+          width={item.naturalWidth ?? 1755}
+          height={item.naturalHeight ?? 1241}
+          data-natural-width={item.naturalWidth}
+          data-natural-height={item.naturalHeight}
           draggable={false}
           decoding="sync"
           loading="eager"
           fetchPriority="high"
-          className="block h-full w-full select-none object-contain"
+          className={`block h-full w-full select-none object-contain ${transitionClass} ${focusVisualClass}`}
         />
       )}
     </div>

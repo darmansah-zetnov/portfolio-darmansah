@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Link } from 'react-router-dom';
 import gsap from 'gsap';
+import { useGlobalTransition } from '../../context/GlobalTransitionContext';
 import {
   ACHIEVEMENT_ITEMS,
   getAchievementText,
@@ -19,8 +20,14 @@ import {
   computeGalleryPanelPose,
   computeShortestCircularDelta,
   getGalleryWaveConfig,
+  resolveAchievementSlideIndex,
   wrapCircularOffset,
 } from '../../utils/certificateGallery';
+import {
+  roundToEvenPx,
+  shouldEngageWebGLOverlay,
+  snapToDevicePixel,
+} from '../../utils/certificateRendering';
 import {
   CENTER_GLITCH_SLITS,
   clampProgress01,
@@ -68,6 +75,88 @@ interface ShowcaseEntry {
 }
 
 /**
+ * Curated 4-slide showcase grouped into the 3 Editorial Index rows.
+ * Derived strictly by stable achievement ID from ACHIEVEMENT_ITEMS (single source of truth).
+ */
+function buildShowcaseEntries(): ShowcaseEntry[] {
+  const specs: Array<{
+    id: string;
+    achievementId: string;
+    categoryIndex: number;
+    indexLabel: string;
+    indexMeta: string;
+    description: LocalizedText;
+  }> = [
+    {
+      id: 'leadership',
+      achievementId: 'jcl-best-outlet-head',
+      categoryIndex: 0,
+      indexLabel: 'LEADERSHIP',
+      indexMeta: '2026',
+      description: {
+        en: 'Awarded for achieving Best Store Manager KPI at PT Jakarta Coin Laundry, June 2026.',
+        id: 'Penghargaan pencapaian KPI Kepala Outlet terbaik di PT Jakarta Coin Laundry, Juni 2026.',
+      },
+    },
+    {
+      id: 'innovation-finalist',
+      achievementId: 'ai-talent-hub-finalist',
+      categoryIndex: 1,
+      indexLabel: 'INNOVATION',
+      indexMeta: '2025',
+      description: {
+        en: 'Finalist in the AI Talent Hub 2025 Final Project pitching competition by Universitas Indonesia and PT Pertamina.',
+        id: 'Finalis kompetisi pitching Final Project AI Talent Hub 2025 oleh Universitas Indonesia dan PT Pertamina.',
+      },
+    },
+    {
+      id: 'innovation-telkom',
+      achievementId: 'telkom-ai-talent-hub',
+      categoryIndex: 1,
+      indexLabel: 'INNOVATION',
+      indexMeta: '2025',
+      description: {
+        en: 'Certificate of Completion for the AI Talent Hub Program by Telkom Corporate University myDigiLearn, 08 September 2025.',
+        id: 'Sertifikat penyelesaian AI Talent Hub Program oleh Telkom Corporate University myDigiLearn, 08 September 2025.',
+      },
+    },
+    {
+      id: 'engineering',
+      achievementId: 'engineering-systems-structure',
+      categoryIndex: 2,
+      indexLabel: 'ENGINEERING',
+      indexMeta: 'IN PROGRESS',
+      description: {
+        en: 'Hands-on learning in Linux, networking, and system defense through structured labs toward global certifications.',
+        id: 'Pembelajaran aktif Linux, jaringan, dan pertahanan sistem melalui lab terstruktur menuju sertifikasi global.',
+      },
+    },
+  ];
+
+  const resolved: ShowcaseEntry[] = [];
+  for (const spec of specs) {
+    const item = ACHIEVEMENT_ITEMS.find((candidate) => candidate.id === spec.achievementId);
+    if (!item) continue;
+    resolved.push({
+      id: spec.id,
+      categoryIndex: spec.categoryIndex,
+      indexLabel: spec.indexLabel,
+      indexMeta: spec.indexMeta,
+      item,
+      description: spec.description,
+    });
+  }
+  return resolved;
+}
+
+const SHOWCASE_ENTRIES: ShowcaseEntry[] = buildShowcaseEntries();
+
+function findFirstSlideIndexForCategory(categoryIndex: number): number {
+  const idx = SHOWCASE_ENTRIES.findIndex((entry) => entry.categoryIndex === categoryIndex);
+  return idx >= 0 ? idx : 0;
+}
+
+/**
  * Strictly three bottom Editorial Index rows:
  * LEADERSHIP (2026) -> 1× 4s bar
  * INNOVATION (2025) -> 2× 4s bars (Finalist AI Talent Hub 2025 + Telkom AI Talent Hub Program)
@@ -80,7 +169,7 @@ const INDEX_CATEGORIES: IndexCategory[] = [
     indexMeta: '2026',
     route: '/leadership',
     ctaLabel: { en: 'Explore Leadership', id: 'Jelajahi Leadership' },
-    firstSlideIndex: 0,
+    firstSlideIndex: findFirstSlideIndexForCategory(0),
   },
   {
     id: 'innovation',
@@ -88,7 +177,7 @@ const INDEX_CATEGORIES: IndexCategory[] = [
     indexMeta: '2025',
     route: '/innovation',
     ctaLabel: { en: 'Explore Innovation', id: 'Jelajahi Innovation' },
-    firstSlideIndex: 1,
+    firstSlideIndex: findFirstSlideIndexForCategory(1),
   },
   {
     id: 'engineering',
@@ -96,59 +185,7 @@ const INDEX_CATEGORIES: IndexCategory[] = [
     indexMeta: 'IN PROGRESS',
     route: '/engineering',
     ctaLabel: { en: 'Explore Engineering', id: 'Jelajahi Engineering' },
-    firstSlideIndex: 3,
-  },
-];
-
-/**
- * Curated 4-slide showcase grouped into the 3 Editorial Index rows above.
- */
-const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
-  {
-    id: 'leadership',
-    categoryIndex: 0,
-    indexLabel: 'LEADERSHIP',
-    indexMeta: '2026',
-    item: ACHIEVEMENT_ITEMS.find((a) => a.id === 'jcl-best-outlet-head') ?? ACHIEVEMENT_ITEMS[0],
-    description: {
-      en: 'Awarded for achieving Best Store Manager KPI at PT Jakarta Coin Laundry, June 2026.',
-      id: 'Penghargaan pencapaian KPI Kepala Outlet terbaik di PT Jakarta Coin Laundry, Juni 2026.',
-    },
-  },
-  {
-    id: 'innovation-finalist',
-    categoryIndex: 1,
-    indexLabel: 'INNOVATION',
-    indexMeta: '2025',
-    item: ACHIEVEMENT_ITEMS.find((a) => a.id === 'ai-talent-hub-finalist') ?? ACHIEVEMENT_ITEMS[1],
-    description: {
-      en: 'Finalist in the AI Talent Hub 2025 Final Project pitching competition by Universitas Indonesia and PT Pertamina.',
-      id: 'Finalis kompetisi pitching Final Project AI Talent Hub 2025 oleh Universitas Indonesia dan PT Pertamina.',
-    },
-  },
-  {
-    id: 'innovation-telkom',
-    categoryIndex: 1,
-    indexLabel: 'INNOVATION',
-    indexMeta: '2025',
-    item: ACHIEVEMENT_ITEMS.find((a) => a.id === 'telkom-ai-talent-hub') ?? ACHIEVEMENT_ITEMS[2],
-    description: {
-      en: 'Certificate of Completion for the AI Talent Hub Program by Telkom Corporate University myDigiLearn, 08 September 2025.',
-      id: 'Sertifikat penyelesaian AI Talent Hub Program oleh Telkom Corporate University myDigiLearn, 08 September 2025.',
-    },
-  },
-  {
-    id: 'engineering',
-    categoryIndex: 2,
-    indexLabel: 'ENGINEERING',
-    indexMeta: 'IN PROGRESS',
-    item:
-      ACHIEVEMENT_ITEMS.find((a) => a.id === 'engineering-systems-structure') ??
-      ACHIEVEMENT_ITEMS[3],
-    description: {
-      en: 'Hands-on learning in Linux, networking, and system defense through structured labs toward global certifications.',
-      id: 'Pembelajaran aktif Linux, jaringan, dan pertahanan sistem melalui lab terstruktur menuju sertifikasi global.',
-    },
+    firstSlideIndex: findFirstSlideIndexForCategory(2),
   },
 ];
 
@@ -184,6 +221,8 @@ interface CertificateGalleryProps {
   stageRevealed?: boolean;
   frameOverlayActive?: boolean;
   certIntroPhase?: 'hidden' | 'entering' | 'done';
+  focusAchievementId?: string | null;
+  onFocusAchievementConsumed?: () => void;
   onCertEntranceComplete?: () => void;
   externalFrameAnchorRef?: RefObject<HTMLDivElement | null>;
 }
@@ -193,17 +232,25 @@ export function CertificateGallery({
   stageRevealed,
   frameOverlayActive = false,
   certIntroPhase = 'done',
+  focusAchievementId = null,
+  onFocusAchievementConsumed,
   onCertEntranceComplete,
   externalFrameAnchorRef,
 }: CertificateGalleryProps) {
+  const initialFocusIndex = resolveAchievementSlideIndex(SHOWCASE_ENTRIES, focusAchievementId);
+  const startSlideIndex = initialFocusIndex >= 0 ? initialFocusIndex : 0;
+
   const isStageVisible = stageRevealed ?? ready;
   const certIntroPhaseRef = useRef(certIntroPhase);
   certIntroPhaseRef.current = certIntroPhase;
   const onCertEntranceCompleteRef = useRef(onCertEntranceComplete);
   onCertEntranceCompleteRef.current = onCertEntranceComplete;
+  const onFocusAchievementConsumedRef = useRef(onFocusAchievementConsumed);
+  onFocusAchievementConsumedRef.current = onFocusAchievementConsumed;
   const { language } = useLanguage();
   const { setInteractionVelocity, triggerCardClick } = useSound();
   const { theme } = useTheme();
+  const { createLinkClickHandler } = useGlobalTransition();
   const isLight = theme === 'light';
 
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -228,12 +275,13 @@ export function CertificateGallery({
   const webglStageRef = useRef<WebGLFlagStageHandle | null>(null);
 
   // Single unified progress & auto-rotation state (zero duplicate timers)
-  const progressRef = useRef(0);
-  const activeIndexRef = useRef(0);
+  const progressRef = useRef(startSlideIndex);
+  const activeIndexRef = useRef(startSlideIndex);
   const transitionTweenRef = useRef<gsap.core.Tween | null>(null);
   const indicatorTweenRef = useRef<gsap.core.Tween | null>(null);
-  const indicatorTargetIndexRef = useRef(0);
+  const indicatorTargetIndexRef = useRef(getCategoryRowIndex(startSlideIndex));
   const isIndicatorGlidingRef = useRef(false);
+  const isSyncingReturnFocusRef = useRef(initialFocusIndex >= 0);
   const indicatorStateRef = useRef({
     initialized: false,
     yPx: 0,
@@ -259,22 +307,21 @@ export function CertificateGallery({
   const velocityXRef = useRef(0);
   const dragResetTimerRef = useRef<number | null>(null);
 
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(startSlideIndex);
+  const [isSyncingReturnFocus, setIsSyncingReturnFocus] = useState(initialFocusIndex >= 0);
   const [panelWidthPx, setPanelWidthPx] = useState<number>(() =>
     typeof window !== 'undefined'
-      ? Math.round(getGalleryWaveConfig(window.innerWidth, window.innerHeight).panelWidthPx)
+      ? roundToEvenPx(getGalleryWaveConfig(window.innerWidth, window.innerHeight).panelWidthPx)
       : 660
   );
   const [reducedMotion, setReducedMotion] = useState<boolean>(prefersReducedMotionNow);
-  const [webglAvailable, setWebglAvailable] = useState<boolean>(false);
-  const [webglReadyByIndex, setWebglReadyByIndex] = useState<boolean[]>(() =>
-    SHOWCASE_ENTRIES.map(() => false)
-  );
+  const webglAvailableRef = useRef(false);
+  const webglAllReadyRef = useRef(false);
 
   const handleWebGLStatusChange = useCallback(
     (readyByIndex: boolean[], available: boolean) => {
-      setWebglAvailable(available);
-      setWebglReadyByIndex(readyByIndex);
+      webglAvailableRef.current = available;
+      webglAllReadyRef.current = readyByIndex.length > 0 && readyByIndex.every(Boolean);
     },
     []
   );
@@ -492,7 +539,7 @@ export function CertificateGallery({
 
       const state = indicatorStateRef.current;
 
-      if (reducedMotion || !state.initialized) {
+      if (reducedMotion || !state.initialized || options?.duration === 0) {
         indicatorTweenRef.current?.kill();
         indicatorTweenRef.current = null;
         isIndicatorGlidingRef.current = false;
@@ -504,7 +551,9 @@ export function CertificateGallery({
         state.rightWidthPx = target.rightWidthPx;
         state.progress = reducedMotion
           ? 1
-          : clampProgress01(dwellElapsedRef.current / DWELL_DURATION_MS);
+          : shouldResetProgress
+            ? 0
+            : clampProgress01(dwellElapsedRef.current / DWELL_DURATION_MS);
         paintIndicatorState(false);
         return;
       }
@@ -580,15 +629,32 @@ export function CertificateGallery({
     paintIndicatorState(false);
   }, [measureRowMetrics, paintIndicatorState, reducedMotion]);
 
+  const measureContainerSize = useCallback(() => {
+    const trackEl = trackRef.current;
+    const stageEl = stageRef.current;
+    const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1440;
+    const viewportH = typeof window !== 'undefined' ? window.innerHeight : 900;
+    const measuredW = trackEl?.clientWidth || stageEl?.clientWidth || viewportW;
+    return { width: measuredW > 0 ? measuredW : viewportW, height: viewportH };
+  }, []);
+
   /**
    * Calm horizontal circular depth rail with flanking neighbor previews (opacity: 0.45, scale: 0.88)
    * synced 1:1 with the Three.js WebGL flag-wave shader stage.
    */
   const renderCarousel = useCallback((continuousProgress: number, dragVelocityNorm = 0) => {
-    const width = typeof window !== 'undefined' ? window.innerWidth : 1440;
-    const height = typeof window !== 'undefined' ? window.innerHeight : 900;
+    const { width, height } = measureContainerSize();
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     const config = getGalleryWaveConfig(width, height);
     const webglPoses: WebGLPanelPose[] = [];
+    const motionActive = shouldEngageWebGLOverlay({
+      isDragging: isDraggingRef.current,
+      isTransitioning: isTransitioningRef.current || certIntroPhaseRef.current === 'entering',
+      dragVelocityNorm,
+      reducedMotion,
+      webglAvailable: webglAvailableRef.current,
+      allVisibleReady: webglAllReadyRef.current,
+    });
 
     for (let i = 0; i < TOTAL_SLIDES; i += 1) {
       const el = panelRefs.current[i];
@@ -600,16 +666,30 @@ export function CertificateGallery({
       const smoothFade = 1 - farT * farT * (3 - 2 * farT);
 
       const displayScale =
-        absD <= 1
-          ? 1 - (1 - SIDE_PREVIEW_SCALE) * Math.pow(nearT, 0.9)
-          : SIDE_PREVIEW_SCALE * (1 - 0.1 * farT);
+        absD < 0.001
+          ? 1
+          : absD <= 1
+            ? 1 - (1 - SIDE_PREVIEW_SCALE) * Math.pow(nearT, 0.9)
+            : SIDE_PREVIEW_SCALE * (1 - 0.1 * farT);
       const displayOpacity =
         absD <= 1
           ? 1 - (1 - SIDE_PREVIEW_OPACITY) * Math.pow(nearT, 0.88)
           : SIDE_PREVIEW_OPACITY * smoothFade;
 
+      const snappedX = snapToDevicePixel(pose.xPx, dpr);
+
       if (el) {
-        el.style.transform = `translate3d(-50%, -50%, 0) translate3d(${pose.xPx.toFixed(2)}px, 0px, 0px) scale(${displayScale.toFixed(4)})`;
+        if (motionActive) {
+          el.style.transform = `translate3d(-50%, -50%, 0) translate3d(${pose.xPx.toFixed(2)}px, 0px, 0px) scale(${displayScale.toFixed(4)})`;
+          el.style.willChange = 'transform, opacity';
+        } else {
+          // Physical-pixel snapped coordinates with zero scale transform on centered active certificate
+          el.style.transform =
+            displayScale === 1
+              ? `translate(-50%, -50%) translate(${snappedX}px, 0px)`
+              : `translate(-50%, -50%) translate(${snappedX}px, 0px) scale(${displayScale.toFixed(4)})`;
+          el.style.willChange = 'auto';
+        }
         el.style.opacity = displayOpacity.toFixed(3);
         el.style.zIndex = String(pose.zIndex);
         el.style.pointerEvents = displayOpacity > 0.2 ? 'auto' : 'none';
@@ -624,17 +704,21 @@ export function CertificateGallery({
       });
     }
 
+    webglStageRef.current?.setMotionActive(motionActive);
     webglStageRef.current?.syncPanelPoses(webglPoses, dragVelocityNorm);
 
     const nearest = modIndex(continuousProgress, TOTAL_SLIDES);
     if (nearest !== activeIndexRef.current) {
+      const prevIndex = activeIndexRef.current;
+      const stepDelta = computeShortestCircularDelta(prevIndex, nearest, TOTAL_SLIDES);
+      const direction = stepDelta < 0 ? -1 : 1;
       activeIndexRef.current = nearest;
       setActiveIndex(nearest);
       if (certIntroPhaseRef.current === 'done') {
-        triggerCardClick();
+        triggerCardClick(nearest, direction);
       }
     }
-  }, [triggerCardClick]);
+  }, [measureContainerSize, reducedMotion, triggerCardClick]);
 
   const animateToProgress = useCallback(
     (
@@ -688,9 +772,9 @@ export function CertificateGallery({
           const normalized = modIndex(targetContinuousProgress, TOTAL_SLIDES);
           progressRef.current = normalized;
           dwellElapsedRef.current = 0;
-          renderCarousel(normalized);
           transitionTweenRef.current = null;
           isTransitioningRef.current = false;
+          renderCarousel(normalized);
           if (!isIndicatorGlidingRef.current) {
             renderIndicatorDom(0);
           }
@@ -718,8 +802,9 @@ export function CertificateGallery({
   useEffect(() => {
     const syncLayout = () => {
       if (typeof window === 'undefined') return;
-      const cfg = getGalleryWaveConfig(window.innerWidth, window.innerHeight);
-      const nextWidth = Math.round(cfg.panelWidthPx);
+      const { width, height } = measureContainerSize();
+      const cfg = getGalleryWaveConfig(width, height);
+      const nextWidth = roundToEvenPx(cfg.panelWidthPx);
       setPanelWidthPx(nextWidth);
       if (!reducedMotion) {
         renderCarousel(progressRef.current);
@@ -750,7 +835,13 @@ export function CertificateGallery({
       }
       setInteractionVelocity(0);
     };
-  }, [reducedMotion, renderCarousel, setInteractionVelocity, syncIndicatorToCurrentLayout]);
+  }, [
+    measureContainerSize,
+    reducedMotion,
+    renderCarousel,
+    setInteractionVelocity,
+    syncIndicatorToCurrentLayout,
+  ]);
 
   // Keep single barcode indicator aligned whenever the index list resizes
   useEffect(() => {
@@ -852,6 +943,200 @@ export function CertificateGallery({
     };
   }, [certIntroPhase, reducedMotion, renderCarousel, renderIndicatorDom]);
 
+  // Deterministic Leadership return-home synchronization:
+  // resolves target strictly by stable achievement ID, waits for mounted layout
+  // & image decoding, centers with zero overshoot, aligns the active category
+  // indicator, and only then consumes the temporary router state.
+  useEffect(() => {
+    if (!focusAchievementId) return;
+
+    const targetIndex = resolveAchievementSlideIndex(SHOWCASE_ENTRIES, focusAchievementId);
+    if (targetIndex < 0) {
+      isSyncingReturnFocusRef.current = false;
+      setIsSyncingReturnFocus(false);
+      onFocusAchievementConsumedRef.current?.();
+      return;
+    }
+
+    const targetEntry = SHOWCASE_ENTRIES[targetIndex];
+    const targetCategoryRow = targetEntry.categoryIndex;
+    const targetImageSrc = targetEntry.item.imageSrc;
+    let cancelled = false;
+    let rafId = 0;
+    let settleTimerId: number | null = null;
+
+    isSyncingReturnFocusRef.current = true;
+    setIsSyncingReturnFocus(true);
+    dwellElapsedRef.current = 0;
+    transitionTweenRef.current?.kill();
+    transitionTweenRef.current = null;
+    indicatorTweenRef.current?.kill();
+    indicatorTweenRef.current = null;
+    isTransitioningRef.current = false;
+    isIndicatorGlidingRef.current = false;
+
+    const waitForImageReady = (): Promise<void> => {
+      if (!targetImageSrc || typeof Image === 'undefined') {
+        return Promise.resolve();
+      }
+      const mountedImg = panelRefs.current[targetIndex]?.querySelector('img');
+      if (mountedImg && mountedImg.complete && mountedImg.naturalWidth > 0) {
+        return Promise.resolve();
+      }
+      return new Promise((resolve) => {
+        const img = new Image();
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          window.clearTimeout(timeoutId);
+          resolve();
+        };
+        const timeoutId = window.setTimeout(finish, 900);
+        img.onload = () => {
+          if (typeof img.decode === 'function') {
+            img.decode().then(finish).catch(finish);
+          } else {
+            finish();
+          }
+        };
+        img.onerror = finish;
+        img.src = targetImageSrc;
+        if (img.complete && img.naturalWidth > 0) {
+          finish();
+        }
+      });
+    };
+
+    const waitForLayoutReady = (attempt = 0): Promise<void> =>
+      new Promise((resolve) => {
+        if (cancelled) {
+          resolve();
+          return;
+        }
+        const rowMetrics = measureRowMetrics(targetCategoryRow);
+        const trackWidth = reducedMotion
+          ? frameAnchorRef.current?.getBoundingClientRect().width ?? 0
+          : trackRef.current?.getBoundingClientRect().width ?? 0;
+
+        const layoutReady =
+          trackWidth > 0 &&
+          rowMetrics !== null &&
+          rowMetrics.heightPx > 0 &&
+          rowMetrics.leftWidthPx > 0;
+
+        if (layoutReady || attempt >= 24) {
+          resolve();
+          return;
+        }
+        rafId = window.requestAnimationFrame(() => {
+          void waitForLayoutReady(attempt + 1).then(resolve);
+        });
+      });
+
+    const runSync = async () => {
+      await Promise.all([waitForLayoutReady(), waitForImageReady()]);
+      if (cancelled) return;
+
+      if (typeof document !== 'undefined' && document.fonts?.ready) {
+        await document.fonts.ready.catch(() => {});
+        if (cancelled) return;
+      }
+
+      const { width, height } = measureContainerSize();
+      const cfg = getGalleryWaveConfig(width, height);
+      setPanelWidthPx(roundToEvenPx(cfg.panelWidthPx));
+
+      const commitFinalState = () => {
+        if (cancelled) return;
+        progressRef.current = targetIndex;
+        activeIndexRef.current = targetIndex;
+        setActiveIndex(targetIndex);
+        dwellElapsedRef.current = 0;
+
+        if (!reducedMotion) {
+          renderCarousel(targetIndex, 0);
+        }
+        moveIndicatorToIndex(targetIndex, { duration: 0, resetProgress: true });
+        syncIndicatorToCurrentLayout();
+
+        rafId = window.requestAnimationFrame(() => {
+          if (cancelled) return;
+          if (!reducedMotion) {
+            renderCarousel(targetIndex, 0);
+          }
+          syncIndicatorToCurrentLayout();
+          isSyncingReturnFocusRef.current = false;
+          setIsSyncingReturnFocus(false);
+          dwellElapsedRef.current = 0;
+          onFocusAchievementConsumedRef.current?.();
+        });
+      };
+
+      const delta = computeShortestCircularDelta(progressRef.current, targetIndex, TOTAL_SLIDES);
+      if (reducedMotion || Math.abs(delta) < 0.001) {
+        commitFinalState();
+        return;
+      }
+
+      // If gallery was already mounted on a different slide, glide smoothly with zero overshoot
+      const startProgress = progressRef.current;
+      const proxy = { value: startProgress };
+      const targetProgress = startProgress + delta;
+      isTransitioningRef.current = true;
+      moveIndicatorToIndex(targetIndex, {
+        duration: MANUAL_TRANSITION_SEC,
+        ease: 'power3.out',
+        resetProgress: true,
+      });
+      webglStageRef.current?.boostWave(
+        Math.min(1.0, Math.max(0.65, Math.abs(delta) * 0.9)),
+        delta >= 0 ? 1 : -1
+      );
+
+      transitionTweenRef.current = gsap.to(proxy, {
+        value: targetProgress,
+        duration: MANUAL_TRANSITION_SEC,
+        ease: 'power3.out',
+        onUpdate: () => {
+          if (cancelled) return;
+          progressRef.current = proxy.value;
+          renderCarousel(proxy.value);
+        },
+        onComplete: () => {
+          transitionTweenRef.current = null;
+          isTransitioningRef.current = false;
+          commitFinalState();
+        },
+      });
+
+      settleTimerId = window.setTimeout(() => {
+        if (!cancelled && isSyncingReturnFocusRef.current) {
+          transitionTweenRef.current?.kill();
+          transitionTweenRef.current = null;
+          isTransitioningRef.current = false;
+          commitFinalState();
+        }
+      }, Math.round(MANUAL_TRANSITION_SEC * 1000) + 300);
+    };
+
+    void runSync();
+
+    return () => {
+      cancelled = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (settleTimerId !== null) window.clearTimeout(settleTimerId);
+    };
+  }, [
+    focusAchievementId,
+    measureContainerSize,
+    measureRowMetrics,
+    moveIndicatorToIndex,
+    reducedMotion,
+    renderCarousel,
+    syncIndicatorToCurrentLayout,
+  ]);
+
   // Single unified 4-second auto-rotation loop synced directly to active category & indicator
   useEffect(() => {
     if (reducedMotion || !ready || TOTAL_SLIDES <= 1) return;
@@ -871,6 +1156,7 @@ export function CertificateGallery({
 
       const paused =
         !isTabVisibleRef.current ||
+        isSyncingReturnFocusRef.current ||
         isDraggingRef.current ||
         isTransitioningRef.current ||
         isIndicatorGlidingRef.current;
@@ -1129,15 +1415,19 @@ export function CertificateGallery({
                       ? `${category.indexLabel} ${category.indexMeta} — ${getAchievementText(category.ctaLabel, language)}`
                       : `${category.indexLabel} ${category.indexMeta}`
                   }
-                  onClick={(event) => {
-                    if (rowIdx !== activeEntry.categoryIndex) {
-                      event.preventDefault();
-                      navigateToIndex(category.firstSlideIndex, {
-                        duration: MANUAL_TRANSITION_SEC,
-                        ease: 'power3.out',
-                      });
-                    }
-                  }}
+                  onClick={createLinkClickHandler(category.route, {
+                    onBeforeNavigate: (event) => {
+                      if (rowIdx !== activeEntry.categoryIndex) {
+                        event.preventDefault();
+                        navigateToIndex(category.firstSlideIndex, {
+                          duration: MANUAL_TRANSITION_SEC,
+                          ease: 'power3.out',
+                        });
+                        return false;
+                      }
+                      return true;
+                    },
+                  })}
                   className={`relative z-10 flex h-[21px] w-full cursor-pointer items-center justify-between gap-2 no-underline transition-colors duration-300 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[#C7A2F2] sm:h-[23px] ${rowColor}`}
                 >
                   <span
@@ -1194,6 +1484,10 @@ export function CertificateGallery({
     return (
       <section
         aria-label={language === 'id' ? 'Showcase Pencapaian' : 'Achievement Showcase'}
+        data-active-achievement-id={activeItem.id}
+        data-active-category={activeItem.category}
+        data-active-index={activeIndex}
+        data-sync-state={isSyncingReturnFocus ? 'syncing' : 'settled'}
         onKeyDown={handleKeyDown}
         className={`relative isolate z-0 flex h-full w-full flex-col justify-between overflow-hidden overscroll-none pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] sm:pb-7 sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
           isStageVisible ? 'opacity-100' : 'opacity-0'
@@ -1208,6 +1502,7 @@ export function CertificateGallery({
             >
               <Link
                 to={activeItem.route}
+                onClick={createLinkClickHandler(activeItem.route)}
                 aria-label={`${activeEntry.indexLabel} ${getAchievementText(activeItem.title, language)}`}
                 className={`block focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 focus-visible:outline-[#C7A2F2] ${
                   certIntroPhase === 'hidden' ? 'invisible' : ''
@@ -1246,6 +1541,10 @@ export function CertificateGallery({
       ref={stageRef}
       aria-roledescription="carousel"
       aria-label={language === 'id' ? 'Showcase Pencapaian' : 'Achievement Showcase'}
+      data-active-achievement-id={activeItem.id}
+      data-active-category={activeItem.category}
+      data-active-index={activeIndex}
+      data-sync-state={isSyncingReturnFocus ? 'syncing' : 'settled'}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       className={`relative isolate z-0 flex h-full w-full flex-col justify-between overflow-hidden overscroll-none pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] focus:outline-none sm:pb-7 sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
@@ -1268,46 +1567,48 @@ export function CertificateGallery({
           <div
             className="relative w-full"
             style={{
-              height: `${Math.round(panelWidthPx / 1.414) + 34}px`,
+              height: `${roundToEvenPx(Math.round(panelWidthPx / 1.414) + 34)}px`,
             }}
           >
             {SHOWCASE_ENTRIES.map((entry, idx) => {
               const { item } = entry;
               const isActive = idx === activeIndex;
-              const useWebGLForSlide = webglAvailable && Boolean(webglReadyByIndex[idx]);
               const ariaTitle = `${entry.indexLabel} ${entry.indexMeta} ${getAchievementText(item.title, language)}`;
               return (
                 <div
                   key={entry.id}
+                  data-achievement-id={item.id}
                   ref={(el) => {
                     panelRefs.current[idx] = el;
                   }}
-                  className="absolute left-1/2 top-1/2 will-change-[transform,opacity]"
+                  className="absolute left-1/2 top-1/2"
                   style={{
                     width: `${panelWidthPx}px`,
                     maxWidth: '100%',
-                    transform: 'translate3d(-50%, -50%, 0)',
+                    transform: 'translate(-50%, -50%)',
                   }}
                 >
-                  {/* Render ONLY transparent WebGL canvas once texture is ready; fall back to CertificatePlate only when WebGL is unavailable/loading */}
+                  {/* Always render razor-sharp native HTML <img> / vector SVG CertificatePlate; WebGL overlay activates strictly during drag/transitions */}
                   <div className="relative aspect-[1414/1000] w-full border-0 bg-transparent shadow-none outline-none">
-                    {!useWebGLForSlide ? (
-                      <CertificatePlate
-                        item={item}
-                        language={language}
-                        theme={theme}
-                        isActive={isActive}
-                      />
-                    ) : null}
+                    <CertificatePlate
+                      item={item}
+                      language={language}
+                      theme={theme}
+                      isActive={isActive}
+                    />
                     {isActive ? (
                       <Link
                         to={item.route}
                         draggable={false}
-                        onClick={(event) => {
-                          if (didDragRef.current) {
-                            event.preventDefault();
-                          }
-                        }}
+                        onClick={createLinkClickHandler(item.route, {
+                          onBeforeNavigate: (event) => {
+                            if (didDragRef.current) {
+                              event.preventDefault();
+                              return false;
+                            }
+                            return true;
+                          },
+                        })}
                         aria-label={`${ariaTitle} ${getAchievementText(item.ctaLabel, language)}`}
                         className="absolute inset-0 z-10 block cursor-pointer focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 focus-visible:outline-[#C7A2F2]"
                       />
@@ -1331,14 +1632,15 @@ export function CertificateGallery({
             })}
           </div>
 
-          {/* Single lightweight Three.js WebGL stage for silky cloth-wave motion & ultra-soft satin sheen */}
+          {/* Single lightweight Three.js WebGL stage for kinetic cloth-wave motion strictly during active drag/transitions */}
           <WebGLFlagStage
             ref={webglStageRef}
             items={SHOWCASE_ITEMS}
             panelWidthPx={panelWidthPx}
-            stageHeightPx={Math.round((panelWidthPx / 1.414) * 1.24)}
+            stageHeightPx={roundToEvenPx((panelWidthPx / 1.414) * 1.24)}
             theme={theme}
             visible={certIntroPhase !== 'hidden' && !reducedMotion}
+            initialActiveIndex={startSlideIndex}
             onWebGLStatusChange={handleWebGLStatusChange}
             onVelocityChange={setInteractionVelocity}
           />

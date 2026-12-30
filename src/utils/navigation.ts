@@ -61,3 +61,41 @@ export function computeAnchorOpacity(anchorCenterY: number, viewportHeight: numb
   const coreFade = Math.max(0, 1 - Math.max(0, distNorm - 0.28) / 0.72);
   return smoothBlend(coreFade);
 }
+
+export const MENU_OPEN_DURATION_MS = 760;
+export const MENU_CLOSE_DURATION_MS = 640;
+export const MENU_LINK_STAGGER_MS = 65;
+
+/** Unified global radial page transition timings (550–800ms smooth editorial range). */
+export const RADIAL_COVER_DURATION_MS = 620;
+export const RADIAL_REVEAL_DURATION_MS = 640;
+export const RADIAL_REDUCED_DURATION_MS = 140;
+
+export interface RadialRevealGeometry {
+  originX: number;
+  originY: number;
+  radius: number;
+}
+
+/**
+ * Computes the viewport-relative center origin and farthest-corner covering
+ * radius for the circular reveal menu aperture with a 32px safety margin so
+ * all four corners are cleanly enclosed on desktop, tablet, and mobile.
+ */
+export function computeRadialRevealGeometry(
+  triggerRect: { left: number; top: number; width: number; height: number } | null | undefined,
+  viewportWidth: number,
+  viewportHeight: number,
+  marginPx = 32
+): RadialRevealGeometry {
+  const safeW = Math.max(1, Number.isFinite(viewportWidth) ? viewportWidth : 1024);
+  const safeH = Math.max(1, Number.isFinite(viewportHeight) ? viewportHeight : 768);
+  const rawX = triggerRect ? triggerRect.left + triggerRect.width / 2 : safeW - 44;
+  const rawY = triggerRect ? triggerRect.top + triggerRect.height / 2 : 30;
+  const originX = Math.round(Math.max(0, Math.min(safeW, rawX)) * 10) / 10;
+  const originY = Math.round(Math.max(0, Math.min(safeH, rawY)) * 10) / 10;
+  const maxDx = Math.max(originX, safeW - originX);
+  const maxDy = Math.max(originY, safeH - originY);
+  const radius = Math.ceil(Math.hypot(maxDx, maxDy) + Math.max(0, marginPx));
+  return { originX, originY, radius };
+}

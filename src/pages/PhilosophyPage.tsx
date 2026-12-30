@@ -5,6 +5,7 @@ import {
   type SculptureKey,
 } from '../data/philosophy';
 import { useLanguage } from '../context/LanguageContext';
+import { useGlobalTransition } from '../context/GlobalTransitionContext';
 import {
   getChapterByPrinciple,
   getPrincipleBySlug,
@@ -22,6 +23,7 @@ import { ReadingProgressHairline } from '../components/philosophy/ReadingProgres
 
 export function PhilosophyPage() {
   const { language } = useLanguage();
+  const { markDestinationReady } = useGlobalTransition();
   const [activeChapterId, setActiveChapterId] = useState<string>(PHILOSOPHY_CHAPTERS[0].id);
   const [activePrincipleId, setActivePrincipleId] = useState<string>(PHILOSOPHY_PRINCIPLES[0].id);
   const [webglFallback, setWebglFallback] = useState(false);
@@ -122,6 +124,20 @@ export function PhilosophyPage() {
     });
     return () => window.cancelAnimationFrame(rafId);
   }, []);
+
+  // Signal destination readiness to the global radial transition overlay once painted
+  useEffect(() => {
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        markDestinationReady('/philosophy');
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [markDestinationReady]);
 
   // Enable subtle purple scrollbar styling exclusively on /philosophy
   useEffect(() => {

@@ -1,6 +1,9 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { PLACEHOLDER_CONTENT, ROUTES, type RoutePath } from '../data/routes';
+import { useGlobalTransition } from '../context/GlobalTransitionContext';
+import { buildHomeReturnState } from '../utils/globalTransition';
 
 interface PlaceholderPageProps {
   routePath: Exclude<RoutePath, '/philosophy'>;
@@ -9,6 +12,21 @@ interface PlaceholderPageProps {
 export function PlaceholderPage({ routePath }: PlaceholderPageProps) {
   const content = PLACEHOLDER_CONTENT[routePath];
   const isHome = routePath === '/';
+  const { createLinkClickHandler, markDestinationReady } = useGlobalTransition();
+  const homeReturnState = buildHomeReturnState(routePath);
+
+  useEffect(() => {
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        markDestinationReady(routePath);
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [markDestinationReady, routePath]);
 
   return (
     <section
@@ -38,6 +56,7 @@ export function PlaceholderPage({ routePath }: PlaceholderPageProps) {
         <div className="mt-10 flex flex-wrap items-center gap-6">
           <Link
             to={content.primaryCtaTo}
+            onClick={createLinkClickHandler(content.primaryCtaTo)}
             className="group inline-flex min-h-[44px] items-center gap-2.5 border border-[#C7A2F2]/40 bg-[#0B0B0F] px-6 py-2.5 text-[13px] font-medium tracking-[0.04em] text-[#F4F1F8] transition-colors duration-200 hover:border-[#C7A2F2] hover:bg-[#5223B5]/25"
           >
             <span>{content.primaryCtaLabel}</span>
@@ -50,6 +69,11 @@ export function PlaceholderPage({ routePath }: PlaceholderPageProps) {
           {!isHome && (
             <Link
               to="/"
+              state={homeReturnState}
+              onClick={createLinkClickHandler('/', {
+                state: homeReturnState,
+                preserveExplicitState: true,
+              })}
               className="inline-flex min-h-[44px] items-center text-[13px] text-[#A5A0AD] transition-colors duration-200 hover:text-[#F4F1F8]"
             >
               Return Home
@@ -74,6 +98,7 @@ export function PlaceholderPage({ routePath }: PlaceholderPageProps) {
                     <Link
                       key={route.path}
                       to={route.path}
+                      onClick={createLinkClickHandler(route.path)}
                       className="group flex flex-col gap-1.5 border-b border-white/[0.08] pb-5 transition-colors duration-200 hover:border-[#C7A2F2]/45"
                     >
                       <div className="flex items-center justify-between gap-4">

@@ -17,11 +17,11 @@ export const FLAG_VERTEX_SHADER = /* glsl */ `
   void main() {
     vUv = uv;
 
-    // Single gentle, calm diagonal breathing curve so edges stay composed inside the L-brackets
+    // Gentle diagonal cloth curve active exclusively during movement/drag
     float wave = sin(uv.x * 1.4 + uv.y * 1.0 - uTime * 0.65);
     float dispZ = wave * uAmplitude * uWaveActive;
 
-    // Barely perceptible inertial lean coupled to swipe/drag velocity
+    // Subtle inertial lean coupled to swipe/drag velocity
     float velocityLean = (uv.x - 0.5) * uVelocity * 0.008 * uWaveActive;
 
     vec3 displaced = position;
@@ -37,15 +37,15 @@ export const FLAG_VERTEX_SHADER = /* glsl */ `
 
 /**
  * GLSL ES 3.00 fragment shader using real-time 3D surface normals (dFdx/dFdy)
- * for an ultra-soft, diffuse matte-satin gallery paper reflection (`specular * 0.035`).
- * Zero harsh white bands or artificial sheen streaks.
+ * for a subtle matte-satin surface sheen during active cloth transitions.
+ * Matches native CSS grayscale brightness(0.86) in sRGB space for seamless handoff.
  */
 export const FLAG_FRAGMENT_SHADER = /* glsl */ `
   precision highp float;
 
-  uniform sampler2D uTexture;
   uniform float uOpacity;
   uniform float uWaveActive;
+  uniform float uFocus;
 
   in vec2 vUv;
   in vec3 vWorldPosition;
@@ -53,39 +53,24 @@ export const FLAG_FRAGMENT_SHADER = /* glsl */ `
 
   out vec4 fragColor;
 
-  vec3 linearToSrgb(vec3 lin) {
-    vec3 c = max(lin, vec3(0.0));
-    vec3 lo = c * 12.92;
-    vec3 hi = 1.055 * pow(max(c, vec3(0.000001)), vec3(1.0 / 2.4)) - 0.055;
-    return mix(lo, hi, step(vec3(0.0031308), c));
-  }
-
   void main() {
-    vec4 texel = texture(uTexture, vUv);
-
-    // Real-time 3D surface normal from displaced vertex world position
+    // Pure translucent kinetic light sweep active exclusively during swipe/transition motion.
+    // Never draws or duplicates certificate pixels over the native HTML <img> / SVG layer.
     vec3 normal = normalize(cross(dFdx(vWorldPosition), dFdy(vWorldPosition)));
     if (normal.z < 0.0) {
       normal = -normal;
     }
 
-    // Soft top-left gallery light
     vec3 lightDir = normalize(vec3(-0.35, 0.55, 1.0));
     vec3 viewDir = normalize(cameraPosition - vWorldPosition);
     vec3 halfVec = normalize(lightDir + viewDir);
 
-    // Gentle matte-satin tonal depth along the cloth curve
-    float diffuse = max(dot(normal, lightDir), 0.0);
-    float flatDiffuse = max(lightDir.z, 0.0);
-    float tonalShade = 1.0 + clamp((diffuse - flatDiffuse) * 0.65, -0.045, 0.025) * uWaveActive;
+    float specular = pow(max(dot(normal, halfVec), 0.0001), 18.0);
+    float edgeSoftness = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x) *
+                         smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.86, vUv.y);
+    float sheenAlpha = specular * 0.055 * uWaveActive * edgeSoftness * uOpacity * clamp(uFocus, 0.0, 1.0);
 
-    // Ultra-subtle, diffuse satin surface reflection (specular * 0.035)
-    float specular = pow(max(dot(normal, halfVec), 0.0001), 16.0);
-    float satinSheen = specular * 0.035 * uWaveActive;
-
-    vec3 linearRgb = texel.rgb * tonalShade + vec3(satinSheen);
-
-    fragColor = vec4(linearToSrgb(linearRgb), texel.a * uOpacity);
+    fragColor = vec4(vec3(1.0), sheenAlpha);
   }
 `;
 

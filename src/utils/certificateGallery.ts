@@ -1,3 +1,5 @@
+import { ACHIEVEMENT_ITEMS, type AchievementItem } from '../data/achievements';
+
 export interface GalleryPanelPose {
   /** Horizontal offset in pixels along the calm cylindrical depth plane. */
   xPx: number;
@@ -231,4 +233,58 @@ export function computeGalleryPanelPose(
     distortionStrength: normalizeZero(distortionStrength),
     signedMotion: normalizeZero(signedMotion),
   };
+}
+
+export interface HomeReturnNavigationState {
+  returnFrom?: string;
+  focusAchievementId?: string;
+}
+
+/**
+ * Extracts a target achievement ID when returning to "/" from any specialist
+ * route backed by ACHIEVEMENT_ITEMS (/leadership, /engineering, /innovation).
+ * Validates that the requested ID genuinely belongs to the originating route.
+ * Direct visits to "/", /philosophy (no matching slide), or mismatched IDs
+ * return null so default homepage behavior remains unchanged.
+ */
+export function resolveSpecialistReturnFocusId(
+  state: unknown,
+  items: readonly AchievementItem[] = ACHIEVEMENT_ITEMS
+): string | null {
+  if (!state || typeof state !== 'object') return null;
+  const candidate = state as HomeReturnNavigationState;
+  if (typeof candidate.returnFrom !== 'string') return null;
+  if (typeof candidate.focusAchievementId !== 'string') return null;
+  const routeNorm = candidate.returnFrom.trim().toLowerCase().replace(/\/+$/, '');
+  const idNorm = candidate.focusAchievementId.trim();
+  if (!routeNorm || !idNorm) return null;
+  const validMatch = items.some((item) => item.route === routeNorm && item.id === idNorm);
+  return validMatch ? idNorm : null;
+}
+
+/**
+ * Extracts a target achievement ID strictly when navigating back to "/" from
+ * "/leadership". Preserved for backwards compatibility.
+ */
+export function resolveLeadershipReturnFocusId(state: unknown): string | null {
+  if (!state || typeof state !== 'object') return null;
+  const candidate = state as HomeReturnNavigationState;
+  if (candidate.returnFrom !== '/leadership') return null;
+  if (typeof candidate.focusAchievementId !== 'string') return null;
+  const trimmed = candidate.focusAchievementId.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Resolves a carousel slide index strictly by stable item ID.
+ * Returns -1 if not found so callers never silently select the wrong slide.
+ */
+export function resolveAchievementSlideIndex(
+  entries: readonly { item: { id: string } }[],
+  achievementId: string | null | undefined
+): number {
+  if (!achievementId || typeof achievementId !== 'string') return -1;
+  const target = achievementId.trim();
+  if (!target) return -1;
+  return entries.findIndex((entry) => entry.item.id === target);
 }

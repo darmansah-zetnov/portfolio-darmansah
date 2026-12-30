@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ACHIEVEMENT_ITEMS } from '../data/achievements';
 import { useTheme } from '../context/ThemeContext';
+import { useGlobalTransition } from '../context/GlobalTransitionContext';
+import { resolveSpecialistReturnFocusId } from '../utils/certificateGallery';
 import {
   ArchivePreloader,
   hasArchivePreloadCompleted,
@@ -11,11 +14,55 @@ type IntroStage = 'black-intro' | 'homepage-reveal' | 'cert-entering' | 'complet
 
 export function HomePage() {
   const { theme } = useTheme();
+  const { markDestinationReady } = useGlobalTransition();
+  const location = useLocation();
+  const navigate = useNavigate();
   const frameAnchorRef = useRef<HTMLDivElement | null>(null);
 
-  const [introStage, setIntroStage] = useState<IntroStage>(() =>
-    hasArchivePreloadCompleted() ? 'complete' : 'black-intro'
+  const returnFocusAchievementId = useMemo(
+    () => resolveSpecialistReturnFocusId(location.state),
+    [location.state]
   );
+
+  // Capture the temporary return-home focus request once so clearing router
+  // state does not disturb the already-mounted gallery.
+  const [pendingFocusId, setPendingFocusId] = useState<string | null>(
+    () => returnFocusAchievementId
+  );
+
+  useEffect(() => {
+    if (returnFocusAchievementId) {
+      setPendingFocusId(returnFocusAchievementId);
+    }
+  }, [returnFocusAchievementId]);
+
+  const [introStage, setIntroStage] = useState<IntroStage>(() =>
+    hasArchivePreloadCompleted() || Boolean(returnFocusAchievementId)
+      ? 'complete'
+      : 'black-intro'
+  );
+
+  useEffect(() => {
+    if (returnFocusAchievementId) {
+      setIntroStage('complete');
+    }
+  }, [returnFocusAchievementId]);
+
+  // When returning to "/" without a specialist focus target (e.g. from /philosophy),
+  // signal destination ready cleanly once initial frames paint.
+  useEffect(() => {
+    if (pendingFocusId || returnFocusAchievementId) return;
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        markDestinationReady('/');
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [markDestinationReady, pendingFocusId, returnFocusAchievementId]);
 
   const preloadAssets = useMemo(
     () =>
@@ -38,6 +85,14 @@ export function HomePage() {
   const handleCertEntranceComplete = useCallback(() => {
     setIntroStage('complete');
   }, []);
+
+  const handleFocusAchievementConsumed = useCallback(() => {
+    setPendingFocusId(null);
+    markDestinationReady('/');
+    if (resolveSpecialistReturnFocusId(location.state)) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, location.state, markDestinationReady, navigate]);
 
   const introVisible = introStage === 'black-intro' || introStage === 'homepage-reveal';
   const stageRevealed = introStage !== 'black-intro';
@@ -79,6 +134,8 @@ export function HomePage() {
         stageRevealed={stageRevealed}
         frameOverlayActive={introVisible}
         certIntroPhase={certIntroPhase}
+        focusAchievementId={pendingFocusId}
+        onFocusAchievementConsumed={handleFocusAchievementConsumed}
         onCertEntranceComplete={handleCertEntranceComplete}
         externalFrameAnchorRef={frameAnchorRef}
       />

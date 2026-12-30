@@ -8,49 +8,96 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { PortfolioSoundEngine } from '../utils/soundEngine';
+import { AmbientComposition } from '../audio/AmbientComposition';
+import { AudioEngine } from '../audio/AudioEngine';
+import { SoundInteractionManager } from '../audio/SoundInteractionManager';
 
 interface SoundContextValue {
   soundEnabled: boolean;
   toggleSound: () => void;
   setInteractionVelocity: (velocityNorm: number) => void;
-  triggerCardClick: () => void;
+  triggerCardClick: (targetIndex?: number, direction?: number) => void;
+  triggerInteractionSound: (pointerXNorm?: number) => void;
+  notifyRouteChange: (pathname: string) => void;
 }
 
 const SoundContext = createContext<SoundContextValue | null>(null);
 
-export function SoundProvider({ children }: { children: ReactNode }) {
-  const [soundEnabled, setSoundEnabled] = useState(false);
-  const engineRef = useRef<PortfolioSoundEngine | null>(null);
+interface SoundRuntime {
+  engine: AudioEngine;
+  composition: AmbientComposition;
+  interactions: SoundInteractionManager;
+}
 
-  const getEngine = useCallback(() => {
-    if (!engineRef.current) {
-      engineRef.current = new PortfolioSoundEngine();
+export function SoundProvider({ children }: { children: ReactNode }) {
+  // Always start SOUND OFF on initial load (zero autoplay)
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const runtimeRef = useRef<SoundRuntime | null>(null);
+  const lastPathnameRef = useRef<string | null>(null);
+
+  const getRuntime = useCallback((): SoundRuntime => {
+    if (!runtimeRef.current) {
+      const engine = new AudioEngine();
+      const composition = new AmbientComposition(engine);
+      const interactions = new SoundInteractionManager(engine, composition);
+      runtimeRef.current = { engine, composition, interactions };
     }
-    return engineRef.current;
+    return runtimeRef.current;
   }, []);
 
   const toggleSound = useCallback(() => {
     setSoundEnabled((prev) => {
       const next = !prev;
-      getEngine().setEnabled(next);
+      const runtime = getRuntime();
+      if (next) {
+        // Initialize Web Audio graph synchronously inside the explicit user gesture
+        const ctx = runtime.engine.ensureInitialized();
+        if (!ctx) {
+          return false;
+        }
+        runtime.composition.build();
+        runtime.interactions.attach();
+        runtime.interactions.resetScrollState();
+        void runtime.engine.setEnabled(true);
+      } else {
+        void runtime.engine.setEnabled(false);
+      }
       return next;
     });
-  }, [getEngine]);
+  }, [getRuntime]);
 
   const setInteractionVelocity = useCallback((velocityNorm: number) => {
-    engineRef.current?.setVelocity(velocityNorm);
+    runtimeRef.current?.interactions.setDragVelocity(velocityNorm);
   }, []);
 
-  const triggerCardClick = useCallback(() => {
-    engineRef.current?.triggerCardClick();
+  const triggerCardClick = useCallback((targetIndex = 0, direction = 1) => {
+    runtimeRef.current?.composition.triggerCertificateTransition(1, targetIndex, direction);
+  }, []);
+
+  const triggerInteractionSound = useCallback((pointerXNorm = 0) => {
+    runtimeRef.current?.composition.triggerClickAccent(pointerXNorm);
+  }, []);
+
+  const notifyRouteChange = useCallback((pathname: string) => {
+    const normalized = pathname.trim().toLowerCase().replace(/\/+$/, '') || '/';
+    const isInitialMount = lastPathnameRef.current === null;
+    const didChange = lastPathnameRef.current !== normalized;
+    lastPathnameRef.current = normalized;
+
+    const runtime = runtimeRef.current;
+    if (!runtime || !didChange) return;
+    runtime.interactions.resetScrollState();
+    // Skip initial mount; reuse existing triggerClickAccent only when no recent click played it (e.g. Back/Forward)
+    if (!isInitialMount) {
+      runtime.composition.handleNavigationChange();
+    }
   }, []);
 
   // Suspend audio cleanly when tab is hidden and smoothly resume when visible again
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const handleVisibility = () => {
-      engineRef.current?.setTabHidden(document.visibilityState === 'hidden');
+      runtimeRef.current?.engine.setTabHidden(document.visibilityState === 'hidden');
     };
     handleVisibility();
     document.addEventListener('visibilitychange', handleVisibility);
@@ -59,11 +106,15 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Dispose AudioContext and oscillators on unmount
+  // Dispose singleton AudioContext, oscillators, timers, and listeners on unmount
   useEffect(() => {
     return () => {
-      engineRef.current?.dispose();
-      engineRef.current = null;
+      const runtime = runtimeRef.current;
+      runtimeRef.current = null;
+      if (!runtime) return;
+      runtime.interactions.dispose();
+      runtime.composition.dispose();
+      runtime.engine.dispose();
     };
   }, []);
 
@@ -73,8 +124,17 @@ export function SoundProvider({ children }: { children: ReactNode }) {
       toggleSound,
       setInteractionVelocity,
       triggerCardClick,
+      triggerInteractionSound,
+      notifyRouteChange,
     }),
-    [soundEnabled, toggleSound, setInteractionVelocity, triggerCardClick]
+    [
+      soundEnabled,
+      toggleSound,
+      setInteractionVelocity,
+      triggerCardClick,
+      triggerInteractionSound,
+      notifyRouteChange,
+    ]
   );
 
   return <SoundContext.Provider value={value}>{children}</SoundContext.Provider>;

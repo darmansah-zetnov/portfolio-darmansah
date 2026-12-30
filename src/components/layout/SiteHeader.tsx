@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import {
   CONTACT_EMAIL,
   CONTACT_EMAIL_MAILTO_ACTIVE,
@@ -10,9 +10,24 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { useSound } from '../../context/SoundContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useGlobalTransition } from '../../context/GlobalTransitionContext';
 import { LanguageSelector } from '../philosophy/LanguageSelector';
-import { computeAutoHideVisibility } from '../../utils/navigation';
+import {
+  MENU_CLOSE_DURATION_MS,
+  MENU_LINK_STAGGER_MS,
+  MENU_OPEN_DURATION_MS,
+  computeAutoHideVisibility,
+  computeRadialRevealGeometry,
+  type RadialRevealGeometry,
+} from '../../utils/navigation';
 import { PHILOSOPHY_HERO } from '../../data/philosophy';
+
+type MenuPhase = 'closed' | 'opening' | 'open' | 'closing';
+
+function supportsRadialClipPath(): boolean {
+  if (typeof CSS === 'undefined' || typeof CSS.supports !== 'function') return true;
+  return CSS.supports('clip-path', 'circle(0px at 0px 0px)');
+}
 
 /**
  * Minimal frameless navigation:
@@ -24,19 +39,27 @@ import { PHILOSOPHY_HERO } from '../../data/philosophy';
 export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
+  const [menuPhase, setMenuPhase] = useState<MenuPhase>('closed');
+  const [radialState, setRadialState] = useState<RadialRevealGeometry & { expanded: boolean }>({
+    originX: 1396,
+    originY: 30,
+    radius: 1700,
+    expanded: false,
+  });
   const [visible, setVisible] = useState(true);
   const [isAtTop, setIsAtTop] = useState(true);
   const location = useLocation();
-  const navigate = useNavigate();
   const isPhilosophyRoute = location.pathname === '/philosophy';
   const isHomeRoute = location.pathname === '/';
   const navVisible = visible || menuOpen;
   const labelVisible = isPhilosophyRoute && isAtTop && !menuOpen;
   const { language, setLanguage } = useLanguage();
-  const { soundEnabled, toggleSound } = useSound();
+  const { soundEnabled, toggleSound, triggerInteractionSound } = useSound();
   const { theme, toggleTheme } = useTheme();
+  const { isTransitioning, navigateWithTransition, registerMenuCloser } = useGlobalTransition();
   const useLightOverlay = isHomeRoute && theme === 'light';
   const useLightHeaderInk = useLightOverlay;
+  const hasRadialClipSupport = useRef<boolean>(supportsRadialClipPath()).current;
 
   const [settledOverlayTheme, setSettledOverlayTheme] = useState<'dark' | 'light'>(theme);
   const [themeWave, setThemeWave] = useState<{
@@ -49,10 +72,17 @@ export function SiteHeader() {
   } | null>(null);
 
   const lastScrollYRef = useRef(0);
+  const savedScrollYRef = useRef(0);
   const visibleRef = useRef(true);
   const isAtTopRef = useRef(true);
   const menuOpenRef = useRef(false);
+  const menuPhaseRef = useRef<MenuPhase>('closed');
+  const isTransitioningRef = useRef(isTransitioning);
+  isTransitioningRef.current = isTransitioning;
+  const openTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const radialRafRef = useRef<number | null>(null);
+  const radialRaf2Ref = useRef<number | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const lightsButtonRef = useRef<HTMLButtonElement | null>(null);
   const waveIdRef = useRef(0);
@@ -60,41 +90,141 @@ export function SiteHeader() {
   const waveRafRef = useRef<number | null>(null);
   const waveRaf2Ref = useRef<number | null>(null);
 
-  const openMenu = () => {
+  const clearMenuTimers = () => {
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
-    setIsClosing(false);
-    setMenuOpen(true);
+    if (radialRafRef.current !== null) {
+      window.cancelAnimationFrame(radialRafRef.current);
+      radialRafRef.current = null;
+    }
+    if (radialRaf2Ref.current !== null) {
+      window.cancelAnimationFrame(radialRaf2Ref.current);
+      radialRaf2Ref.current = null;
+    }
   };
 
-  const closeMenu = (navigateTo?: string) => {
-    if (!menuOpenRef.current) {
-      if (navigateTo) navigate(navigateTo);
-      return;
-    }
+  const measureTriggerGeometry = (): RadialRevealGeometry => {
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
+    return computeRadialRevealGeometry(triggerRef.current?.getBoundingClientRect(), vw, vh);
+  };
+
+  const openMenu = () => {
+    if (menuPhaseRef.current === 'opening' || menuPhaseRef.current === 'closing') return;
+    if (menuPhaseRef.current === 'open') return;
+    clearMenuTimers();
+
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setIsClosing(true);
-    setMenuOpen(false);
-    if (closeTimerRef.current !== null) {
-      window.clearTimeout(closeTimerRef.current);
-    }
-    if (prefersReducedMotion && navigateTo) {
-      closeTimerRef.current = null;
-      setIsClosing(false);
-      navigate(navigateTo);
+    const geo = measureTriggerGeometry();
+    savedScrollYRef.current = Math.max(0, window.scrollY || 0);
+
+    menuPhaseRef.current = prefersReducedMotion ? 'open' : 'opening';
+    setMenuPhase(menuPhaseRef.current);
+    setIsClosing(false);
+    setRadialState({
+      ...geo,
+      expanded: prefersReducedMotion || !hasRadialClipSupport,
+    });
+    setMenuOpen(true);
+
+    if (prefersReducedMotion || !hasRadialClipSupport) {
       return;
     }
+
+    // Double-rAF guarantees the browser paints circle(0px at x y) before expanding outward
+    radialRafRef.current = window.requestAnimationFrame(() => {
+      radialRafRef.current = null;
+      radialRaf2Ref.current = window.requestAnimationFrame(() => {
+        radialRaf2Ref.current = null;
+        if (menuPhaseRef.current !== 'opening') return;
+        setRadialState((prev) => ({ ...prev, expanded: true }));
+      });
+    });
+
+    openTimerRef.current = window.setTimeout(() => {
+      openTimerRef.current = null;
+      if (menuPhaseRef.current !== 'opening') return;
+      menuPhaseRef.current = 'open';
+      setMenuPhase('open');
+    }, MENU_OPEN_DURATION_MS + 40);
+  };
+
+  const instantCloseMenu = useCallback(() => {
+    clearMenuTimers();
+    const geo = measureTriggerGeometry();
+    menuPhaseRef.current = 'closed';
+    menuOpenRef.current = false;
+    setMenuPhase('closed');
+    setIsClosing(false);
+    setMenuOpen(false);
+    setRadialState({ ...geo, expanded: false });
+  }, []);
+
+  useEffect(() => {
+    registerMenuCloser(instantCloseMenu);
+    return () => registerMenuCloser(null);
+  }, [instantCloseMenu, registerMenuCloser]);
+
+  const closeMenu = (options?: { force?: boolean }) => {
+    if (!options?.force && (menuPhaseRef.current === 'closing' || menuPhaseRef.current === 'closed')) {
+      return;
+    }
+    if (!menuOpenRef.current && !options?.force) {
+      return;
+    }
+    clearMenuTimers();
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const geo = measureTriggerGeometry();
+
+    if (prefersReducedMotion || !hasRadialClipSupport) {
+      menuPhaseRef.current = 'closed';
+      setMenuPhase('closed');
+      setIsClosing(false);
+      setMenuOpen(false);
+      setRadialState({ ...geo, expanded: false });
+      if (Math.abs((window.scrollY || 0) - savedScrollYRef.current) > 1) {
+        window.scrollTo({ top: savedScrollYRef.current, behavior: 'instant' });
+      }
+      return;
+    }
+
+    menuPhaseRef.current = 'closing';
+    setMenuPhase('closing');
+    setIsClosing(true);
+    setMenuOpen(false);
+    // Contract cleanly toward the current CLOSE button center
+    setRadialState({ ...geo, expanded: false });
+
     closeTimerRef.current = window.setTimeout(() => {
       closeTimerRef.current = null;
+      menuPhaseRef.current = 'closed';
+      setMenuPhase('closed');
       setIsClosing(false);
-      if (navigateTo) {
-        navigate(navigateTo);
+      if (Math.abs((window.scrollY || 0) - savedScrollYRef.current) > 1) {
+        window.scrollTo({ top: savedScrollYRef.current, behavior: 'instant' });
       }
-    }, 710);
+    }, MENU_CLOSE_DURATION_MS);
+  };
+
+  const handleMenuTriggerClick = () => {
+    if (menuPhaseRef.current === 'opening' || menuPhaseRef.current === 'closing') return;
+    if (isTransitioning) return;
+    if (menuOpen) {
+      closeMenu();
+    } else {
+      openMenu();
+    }
   };
 
   const handleNavItemClick = (event: MouseEvent<HTMLAnchorElement>, targetPath: string) => {
@@ -112,7 +242,11 @@ export function SiteHeader() {
       closeMenu();
       return;
     }
-    closeMenu(targetPath);
+    navigateWithTransition(targetPath, {
+      originEl: event.currentTarget,
+      fromMenu: true,
+      source: 'menu',
+    });
   };
 
   const handleLightsToggle = () => {
@@ -190,9 +324,7 @@ export function SiteHeader() {
 
   useEffect(() => {
     return () => {
-      if (closeTimerRef.current !== null) {
-        window.clearTimeout(closeTimerRef.current);
-      }
+      clearMenuTimers();
       if (waveTimerRef.current !== null) {
         window.clearTimeout(waveTimerRef.current);
       }
@@ -207,21 +339,28 @@ export function SiteHeader() {
 
   useEffect(() => {
     menuOpenRef.current = menuOpen;
-    if (menuOpen) {
+    if (menuOpen || isClosing || isTransitioning) {
       visibleRef.current = true;
       setVisible(true);
       document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
     }
     return () => {
-      document.body.style.overflow = '';
+      if (!isTransitioningRef.current) {
+        document.body.style.overflow = '';
+        document.documentElement.style.overflow = '';
+      }
     };
-  }, [menuOpen]);
+  }, [menuOpen, isClosing, isTransitioning]);
 
-  // Close menu and reset header visibility whenever route changes
+  // Close menu and reset header visibility whenever route changes (e.g. browser Back/Forward)
   useEffect(() => {
-    closeMenu();
+    if (menuOpenRef.current || menuPhaseRef.current === 'opening') {
+      instantCloseMenu();
+    }
     const safeScroll = Math.max(window.scrollY, 0);
     const nextAtTop = safeScroll <= 3;
     visibleRef.current = true;
@@ -229,20 +368,21 @@ export function SiteHeader() {
     isAtTopRef.current = nextAtTop;
     setIsAtTop(nextAtTop);
     lastScrollYRef.current = safeScroll;
-  }, [location.pathname]);
+  }, [instantCloseMenu, location.pathname]);
 
-  // Escape key closes overlay and returns focus to hamburger trigger
+  // Escape key plays the shared interaction sound, contracts menu radially, and returns focus
   useEffect(() => {
     if (!menuOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        closeMenu();
+        triggerInteractionSound(0);
+        closeMenu({ force: true });
         triggerRef.current?.focus();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen]);
+  }, [menuOpen, triggerInteractionSound]);
 
   // Single passive rAF-throttled scroll listener:
   // - Hamburger button: global scroll-direction auto-hide with threshold hysteresis
@@ -327,7 +467,13 @@ export function SiteHeader() {
             <button
               type="button"
               tabIndex={menuOpen ? 0 : -1}
-              onClick={() => closeMenu('/')}
+              onClick={(event) =>
+                navigateWithTransition('/', {
+                  originEl: event.currentTarget,
+                  fromMenu: true,
+                  source: 'menu',
+                })
+              }
               className={`philosophy-type col-start-1 row-start-1 inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] text-[#FFFFFF] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#D4D4D8] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
                 menuOpen
                   ? 'pointer-events-auto translate-y-0 opacity-100'
@@ -341,12 +487,16 @@ export function SiteHeader() {
           <button
             type="button"
             tabIndex={isHomeRoute || menuOpen ? 0 : -1}
-            onClick={() => {
+            onClick={(event) => {
               if (isHomeRoute) {
                 if (menuOpen) closeMenu();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               } else {
-                closeMenu('/');
+                navigateWithTransition('/', {
+                  originEl: event.currentTarget,
+                  fromMenu: menuOpen,
+                  source: menuOpen ? 'menu' : 'control',
+                });
               }
             }}
             className={`philosophy-type inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
@@ -404,7 +554,7 @@ export function SiteHeader() {
           <button
             ref={triggerRef}
             type="button"
-            onClick={() => (menuOpen ? closeMenu() : openMenu())}
+            onClick={handleMenuTriggerClick}
             onFocus={() => {
               visibleRef.current = true;
               setVisible(true);
@@ -445,7 +595,7 @@ export function SiteHeader() {
         </div>
       </div>
 
-      {/* Full-screen minimal editorial navigation overlay with vertical curtain transition and radial theme ripple */}
+      {/* Full-screen minimal editorial navigation overlay with circular radial aperture reveal */}
       <div
         id="site-navigation-overlay"
         role="dialog"
@@ -453,17 +603,35 @@ export function SiteHeader() {
         aria-label="Site navigation"
         aria-hidden={!menuOpen}
         data-overlay-theme={useLightOverlay ? 'light' : 'dark'}
+        data-menu-phase={menuPhase}
+        data-radial-origin={`${radialState.originX},${radialState.originY}`}
+        data-radial-radius={radialState.radius}
+        data-radial-expanded={radialState.expanded ? 'true' : 'false'}
         style={{
-          clipPath: menuOpen ? 'inset(0% 0% 0% 0%)' : 'inset(0% 0% 100% 0%)',
-          transition: menuOpen
-            ? 'clip-path 700ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0ms linear 0ms'
-            : 'clip-path 560ms cubic-bezier(0.65, 0, 0.35, 1) 80ms, opacity 220ms cubic-bezier(0.4, 0, 0.2, 1) 460ms, visibility 0ms linear 680ms',
-          willChange: menuOpen || isClosing ? 'clip-path, opacity' : 'auto',
+          clipPath: hasRadialClipSupport
+            ? `circle(${radialState.expanded ? radialState.radius : 0}px at ${radialState.originX}px ${radialState.originY}px)`
+            : undefined,
+          transition: hasRadialClipSupport
+            ? menuPhase === 'opening' && !radialState.expanded
+              ? 'none'
+              : menuPhase === 'opening' || menuPhase === 'open'
+                ? `clip-path ${MENU_OPEN_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0ms linear 0ms`
+                : menuPhase === 'closing'
+                  ? `clip-path ${MENU_CLOSE_DURATION_MS}ms cubic-bezier(0.65, 0, 0.35, 1), visibility 0ms linear ${MENU_CLOSE_DURATION_MS}ms`
+                  : 'none'
+            : 'opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0ms linear 0ms',
+          willChange: menuPhase === 'opening' || menuPhase === 'closing' ? 'clip-path' : 'auto',
         }}
         className={`fixed inset-0 z-40 overflow-x-clip overflow-y-auto motion-reduce:![clip-path:none] motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms] ${
           isHomeRoute && settledOverlayTheme === 'light' ? 'bg-[#F2F4F7]' : 'bg-[#000000]'
         } ${
-          menuOpen ? 'visible opacity-100' : 'invisible pointer-events-none opacity-0'
+          hasRadialClipSupport
+            ? menuPhase !== 'closed'
+              ? 'visible opacity-100'
+              : 'invisible pointer-events-none opacity-0'
+            : menuOpen
+              ? 'visible opacity-100'
+              : 'invisible pointer-events-none opacity-0'
         }`}
       >
         {isHomeRoute && themeWave && (
@@ -500,8 +668,8 @@ export function SiteHeader() {
           >
             <ul className="flex flex-col items-start gap-[clamp(0.2rem,0.55svh,0.35rem)]">
               {ROUTES.map((route, idx) => {
-                const openDelayMs = 40 + idx * 56;
-                const closeDelayMs = (ROUTES.length - 1 - idx) * 44;
+                const openDelayMs = 110 + idx * MENU_LINK_STAGGER_MS;
+                const closeDelayMs = (ROUTES.length - 1 - idx) * 32;
 
                 return (
                   <li
@@ -511,13 +679,13 @@ export function SiteHeader() {
                       transform: menuOpen
                         ? 'translate3d(0, 0, 0)'
                         : isClosing
-                          ? 'translate3d(0, -12px, 0)'
-                          : 'translate3d(0, -16px, 0)',
-                      filter: menuOpen ? 'blur(0px)' : isClosing ? 'blur(7px)' : 'blur(10px)',
+                          ? 'translate3d(0, -10px, 0)'
+                          : 'translate3d(0, 14px, 0)',
+                      filter: menuOpen ? 'blur(0px)' : isClosing ? 'blur(5px)' : 'blur(6px)',
                       transition: menuOpen
-                        ? `transform 660ms cubic-bezier(0.22, 1, 0.36, 1) ${openDelayMs}ms, opacity 580ms cubic-bezier(0.22, 1, 0.36, 1) ${openDelayMs}ms, filter 660ms cubic-bezier(0.22, 1, 0.36, 1) ${openDelayMs}ms`
+                        ? `transform 580ms cubic-bezier(0.22, 1, 0.36, 1) ${openDelayMs}ms, opacity 500ms cubic-bezier(0.22, 1, 0.36, 1) ${openDelayMs}ms, filter 560ms cubic-bezier(0.22, 1, 0.36, 1) ${openDelayMs}ms`
                         : isClosing
-                          ? `transform 400ms cubic-bezier(0.4, 0, 0.2, 1) ${closeDelayMs}ms, opacity 340ms cubic-bezier(0.4, 0, 0.2, 1) ${closeDelayMs}ms, filter 380ms cubic-bezier(0.4, 0, 0.2, 1) ${closeDelayMs}ms`
+                          ? `transform 260ms cubic-bezier(0.4, 0, 0.2, 1) ${closeDelayMs}ms, opacity 220ms cubic-bezier(0.4, 0, 0.2, 1) ${closeDelayMs}ms, filter 240ms cubic-bezier(0.4, 0, 0.2, 1) ${closeDelayMs}ms`
                           : 'none',
                       willChange: menuOpen || isClosing ? 'transform, opacity, filter' : 'auto',
                     }}
@@ -555,9 +723,9 @@ export function SiteHeader() {
               transform: menuOpen ? 'translate3d(0, 0, 0)' : 'translate3d(0, 8px, 0)',
               filter: menuOpen ? 'blur(0px)' : 'blur(4px)',
               transition: menuOpen
-                ? `transform 580ms cubic-bezier(0.22, 1, 0.36, 1) ${40 + ROUTES.length * 56}ms, opacity 520ms cubic-bezier(0.22, 1, 0.36, 1) ${40 + ROUTES.length * 56}ms, filter 580ms cubic-bezier(0.22, 1, 0.36, 1) ${40 + ROUTES.length * 56}ms`
+                ? `transform 520ms cubic-bezier(0.22, 1, 0.36, 1) ${110 + ROUTES.length * MENU_LINK_STAGGER_MS}ms, opacity 460ms cubic-bezier(0.22, 1, 0.36, 1) ${110 + ROUTES.length * MENU_LINK_STAGGER_MS}ms, filter 500ms cubic-bezier(0.22, 1, 0.36, 1) ${110 + ROUTES.length * MENU_LINK_STAGGER_MS}ms`
                 : isClosing
-                  ? 'transform 260ms cubic-bezier(0.4, 0, 0.2, 1) 0ms, opacity 220ms cubic-bezier(0.4, 0, 0.2, 1) 0ms, filter 240ms cubic-bezier(0.4, 0, 0.2, 1) 0ms'
+                  ? 'transform 220ms cubic-bezier(0.4, 0, 0.2, 1) 0ms, opacity 180ms cubic-bezier(0.4, 0, 0.2, 1) 0ms, filter 200ms cubic-bezier(0.4, 0, 0.2, 1) 0ms'
                   : 'none',
               willChange: menuOpen || isClosing ? 'transform, opacity, filter' : 'auto',
             }}

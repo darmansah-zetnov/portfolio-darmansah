@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { ROUTES, SITE_NAME, type RoutePath } from '../../data/routes';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useGlobalTransition } from '../../context/GlobalTransitionContext';
 import type { LanguageCode } from '../../data/philosophy';
 
 interface ContactLinkConfig {
@@ -89,6 +90,7 @@ const FOOTER_COPY: Record<LanguageCode, FooterCopy> = {
 export function SiteFooter() {
   const { language } = useLanguage();
   const { theme } = useTheme();
+  const { createLinkClickHandler } = useGlobalTransition();
   const { pathname } = useLocation();
   const isLight = pathname === '/' && theme === 'light';
   const copy = FOOTER_COPY[language];
@@ -150,6 +152,7 @@ export function SiteFooter() {
                       <NavLink
                         to={route.path}
                         end={route.path === '/'}
+                        onClick={createLinkClickHandler(route.path)}
                         aria-label={`${route.chapterIndex} ${label}`}
                         className={({ isActive }) =>
                           `group inline-grid min-h-[36px] touch-manipulation grid-cols-[1.5rem_auto] items-baseline gap-x-3.5 py-1 transition-colors duration-200 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 sm:grid-cols-[1.75rem_auto] sm:gap-x-4 ${

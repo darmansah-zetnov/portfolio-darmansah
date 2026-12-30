@@ -24,6 +24,10 @@ export interface AchievementItem {
   ctaLabel: LocalizedText;
   /** Exact local public path to an authentic unmodified certificate scan, or undefined for editorial plates. */
   imageSrc?: string;
+  /** Exact natural pixel width of the unmodified source image. */
+  naturalWidth?: number;
+  /** Exact natural pixel height of the unmodified source image. */
+  naturalHeight?: number;
   imageAlt: LocalizedText;
   /** Natural landscape aspect ratio (width / height) for exact uncropped framing. */
   aspectRatio: number;
@@ -38,7 +42,7 @@ export interface AchievementItem {
  * LEADERSHIP 2026, INNOVATION 2025, and ENGINEERING.
  *
  * - Excludes Philosophy (remains accessible via primary navigation at /philosophy).
- * - Preserves all three authentic unmodified certificate scans.
+ * - Preserves all three authentic unmodified full-resolution certificate scans.
  * - Represents Engineering with an honest minimal architectural editorial panel (zero fabricated certificates).
  * - Avoids all decorative separator characters (slashes, bullets, dots, dashes).
  */
@@ -62,7 +66,9 @@ export const ACHIEVEMENT_ITEMS: AchievementItem[] = [
       en: 'Explore Leadership',
       id: 'Jelajahi Leadership',
     },
-    imageSrc: '/assets/certificates/jcl-best-outlet-head.webp',
+    imageSrc: '/assets/certificates/jcl-best-outlet-head.jpg',
+    naturalWidth: 1223,
+    naturalHeight: 865,
     imageAlt: {
       en: 'Certificate awarded to Jamaludin Darmansah by PT Jakarta Coin Laundry for Best Store Manager KPI Achievement, June 2026.',
       id: 'Sertifikat penghargaan untuk Jamaludin Darmansah dari PT Jakarta Coin Laundry atas pencapaian KPI Kepala Outlet terbaik periode Juni 2026.',
@@ -88,7 +94,9 @@ export const ACHIEVEMENT_ITEMS: AchievementItem[] = [
       en: 'Explore Innovation',
       id: 'Jelajahi Innovation',
     },
-    imageSrc: '/assets/certificates/ai-talent-hub-finalist.webp',
+    imageSrc: '/assets/certificates/ai-talent-hub-finalist.jpg',
+    naturalWidth: 1755,
+    naturalHeight: 1241,
     imageAlt: {
       en: 'Finalist certificate awarded to Jamaludin Darmansah in the AI Talent Hub 2025 Final Project pitching competition by Universitas Indonesia and PT Pertamina (Persero).',
       id: 'Sertifikat finalis untuk Jamaludin Darmansah pada sesi pitching Final Project AI Talent Hub 2025 oleh Universitas Indonesia bersama PT Pertamina (Persero).',
@@ -114,7 +122,9 @@ export const ACHIEVEMENT_ITEMS: AchievementItem[] = [
       en: 'Explore Innovation',
       id: 'Jelajahi Innovation',
     },
-    imageSrc: '/assets/certificates/telkom-ai-talent-hub.webp',
+    imageSrc: '/assets/certificates/telkom-ai-talent-hub.jpg',
+    naturalWidth: 1755,
+    naturalHeight: 1240,
     imageAlt: {
       en: 'Certificate of Completion awarded to Jamaludin Darmansah for the AI Talent Hub Program by Telkom Corporate University myDigiLearn, 08 September 2025.',
       id: 'Sertifikat penyelesaian untuk Jamaludin Darmansah pada AI Talent Hub Program dari Telkom Corporate University myDigiLearn, 08 September 2025.',
@@ -165,4 +175,15 @@ export function getAchievementMetaLine(item: AchievementItem, language: Language
   const label = getAchievementText(item.categoryLabel, language).trim();
   const year = item.yearLabel.trim();
   return year ? `${label} ${year}` : label;
+}
+
+/**
+ * Resolves the stable achievement ID associated with a specialist route
+ * directly from ACHIEVEMENT_ITEMS (never relies on hardcoded array indexes).
+ */
+export function findAchievementIdByRoute(
+  route: RoutePath,
+  items: readonly AchievementItem[] = ACHIEVEMENT_ITEMS
+): string | undefined {
+  return items.find((item) => item.route === route)?.id;
 }
