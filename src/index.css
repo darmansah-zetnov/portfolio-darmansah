@@ -896,3 +896,108 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============================================================================
+ * Specialist Pages Monochromatic Editorial Design System
+ * Scoped strictly to /leadership, /engineering, and /innovation so the
+ * Homepage and /philosophy remain untouched.
+ * ============================================================================ */
+.specialist-theme {
+  /* Light theme tokens (refined editorial publication) */
+  --spec-bg: #f4f4f6;
+  --spec-bg-secondary: #ececef;
+  --spec-surface: #ffffff;
+  --spec-text-primary: #171717;
+  --spec-text-secondary: #666666;
+  --spec-text-muted: #929292;
+  --spec-border: rgba(0, 0, 0, 0.15);
+  --spec-border-subtle: rgba(0, 0, 0, 0.08);
+  --spec-hover-bg: rgba(0, 0, 0, 0.045);
+  --spec-focus: #171717;
+  --spec-invert-bg: #171717;
+  --spec-invert-text: #f4f4f6;
+  color-scheme: light;
+}
+
+.dark .specialist-theme {
+  /* Dark theme tokens (pure OLED black matching Homepage) */
+  --spec-bg: #000000;
+  --spec-bg-secondary: #0a0a0a;
+  --spec-surface: #111111;
+  --spec-text-primary: #f5f5f5;
+  --spec-text-secondary: #a3a3a3;
+  --spec-text-muted: #737373;
+  --spec-border: rgba(255, 255, 255, 0.16);
+  --spec-border-subtle: rgba(255, 255, 255, 0.08);
+  --spec-hover-bg: rgba(255, 255, 255, 0.06);
+  --spec-focus: #f5f5f5;
+  --spec-invert-bg: #f5f5f5;
+  --spec-invert-text: #000000;
+  color-scheme: dark;
+}
+
+html[data-specialist-route="true"],
+html[data-specialist-route="true"] body {
+  background-color: #f4f4f6;
+  color: #171717;
+  color-scheme: light;
+}
+
+html.dark[data-specialist-route="true"],
+html.dark[data-specialist-route="true"] body {
+  background-color: #000000;
+  color: #f5f5f5;
+  color-scheme: dark;
+}
+
+.specialist-theme ::selection {
+  background-color: rgba(23, 23, 23, 0.14);
+  color: #171717;
+}
+
+.dark .specialist-theme ::selection {
+  background-color: rgba(245, 245, 245, 0.2);
+  color: #f5f5f5;
+}
+
+.specialist-theme :focus-visible {
+  outline: 1.5px solid var(--spec-focus);
+  outline-offset: 3px;
+}
+
+.specialist-hero-title {
+  font-family: var(--font-philosophy);
+  font-weight: 300;
+  font-size: clamp(2.85rem, 6.8vw, 5.25rem);
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+  color: var(--spec-text-primary);
+  text-wrap: balance;
+}
+
+.specialist-hero-subtitle {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(1.35rem, 2.8vw, 2.15rem);
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+  color: var(--spec-text-secondary);
+}
+
+.specialist-section-title {
+  font-family: var(--font-philosophy);
+  font-weight: 300;
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: var(--spec-text-primary);
+  text-wrap: balance;
+}
+
+.specialist-meta-numeral {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+}
+

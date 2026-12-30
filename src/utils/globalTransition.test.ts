@@ -131,6 +131,14 @@ test('overlay surface avoids white flash on dark specialist transitions', () => 
     resolveTransitionOverlaySurface({ fromPath: '/innovation', toPath: '/philosophy', theme: 'dark' }),
     '#000000'
   );
+  assert.equal(
+    resolveTransitionOverlaySurface({ fromPath: '/leadership', toPath: '/engineering', theme: 'light' }),
+    '#F4F4F6'
+  );
+  assert.equal(
+    resolveTransitionOverlaySurface({ fromPath: '/engineering', toPath: '/innovation', theme: 'dark' }),
+    '#000000'
+  );
 });
 
 test('normalizeRoutePath and shouldInterceptBrowserPop handle browser navigation accurately', () => {

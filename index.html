@@ -5,6 +5,37 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#000000" />
     <meta name="googlebot" content="notranslate" />
+    <script>
+      (function () {
+        try {
+          var path = (window.location.pathname || '/').replace(/\/+$/, '').toLowerCase() || '/';
+          var isSpecialist = path === '/leadership' || path === '/engineering' || path === '/innovation';
+          var isHome = path === '/';
+          var stored = window.localStorage.getItem('jd-portfolio-theme');
+          var theme = stored === 'light' || stored === 'dark'
+            ? stored
+            : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+          var root = document.documentElement;
+          if (theme === 'dark') {
+            root.classList.add('dark');
+          } else {
+            root.classList.remove('dark');
+          }
+          if (isSpecialist) {
+            root.setAttribute('data-specialist-route', 'true');
+          }
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute(
+              'content',
+              theme === 'light'
+                ? (isSpecialist ? '#F4F4F6' : isHome ? '#F2F4F7' : '#000000')
+                : '#000000'
+            );
+          }
+        } catch (e) {}
+      })();
+    </script>
     <title>Jamaludin Darmansah — Personal Portfolio</title>
     <meta
       name="description"

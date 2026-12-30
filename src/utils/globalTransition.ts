@@ -202,6 +202,13 @@ export function resolveTransitionOverlaySurface(params: {
   if (fromNorm === '/' && toNorm === '/' && params.theme === 'light') {
     return '#F2F4F7';
   }
+  if (
+    isSpecialistReturnRoute(fromNorm) &&
+    isSpecialistReturnRoute(toNorm) &&
+    params.theme === 'light'
+  ) {
+    return '#F4F4F6';
+  }
   return '#000000';
 }
 

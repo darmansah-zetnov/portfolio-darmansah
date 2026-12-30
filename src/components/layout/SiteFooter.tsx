@@ -4,6 +4,7 @@ import { ROUTES, SITE_NAME, type RoutePath } from '../../data/routes';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useGlobalTransition } from '../../context/GlobalTransitionContext';
+import { isSpecialistReturnRoute } from '../../utils/globalTransition';
 import type { LanguageCode } from '../../data/philosophy';
 
 interface ContactLinkConfig {
@@ -92,19 +93,58 @@ export function SiteFooter() {
   const { theme } = useTheme();
   const { createLinkClickHandler } = useGlobalTransition();
   const { pathname } = useLocation();
+  const isSpecialistRoute = isSpecialistReturnRoute(pathname);
+  const isPhilosophyRoute = pathname === '/philosophy';
+  const useMinimalFooter = isSpecialistRoute || isPhilosophyRoute;
   const isLight = pathname === '/' && theme === 'light';
   const copy = FOOTER_COPY[language];
   const visibleContacts = CONTACT_LINKS.filter(
     (item) => item.id !== 'email' || isValidContactHref(item)
   );
 
-  const footerSurface = isLight
-    ? 'border-t border-[#0D0F14]/12 bg-[#EFF4F8] text-[#0D0F14]'
-    : 'bg-[#000000] text-[#F4F1F8]';
-  const primaryText = isLight ? 'text-[#0D0F14]' : 'text-[#F4F1F8]';
-  const mutedText = isLight ? 'text-[#4A5260]' : 'text-[#A5A0AD]';
-  const subtleText = isLight ? 'text-[#5C6472]' : 'text-[#A5A0AD]/75';
-  const contactText = isLight ? 'text-[#4A5260]' : 'text-[#B8B8B8]';
+  const footerSurface = isSpecialistRoute
+    ? 'border-t border-[var(--spec-border)] bg-[var(--spec-bg-secondary)] text-[var(--spec-text-primary)]'
+    : isLight
+      ? 'border-t border-[#0D0F14]/12 bg-[#EFF4F8] text-[#0D0F14]'
+      : 'bg-[#000000] text-[#F4F1F8]';
+  const primaryText = isSpecialistRoute
+    ? 'text-[var(--spec-text-primary)]'
+    : isLight
+      ? 'text-[#0D0F14]'
+      : 'text-[#F4F1F8]';
+  const mutedText = isSpecialistRoute
+    ? 'text-[var(--spec-text-secondary)]'
+    : isLight
+      ? 'text-[#4A5260]'
+      : 'text-[#A5A0AD]';
+  const subtleText = isSpecialistRoute
+    ? 'text-[var(--spec-text-secondary)]'
+    : isLight
+      ? 'text-[#5C6472]'
+      : 'text-[#A5A0AD]/75';
+  const contactText = isSpecialistRoute
+    ? 'text-[var(--spec-text-secondary)]'
+    : isLight
+      ? 'text-[#4A5260]'
+      : 'text-[#B8B8B8]';
+
+  if (useMinimalFooter) {
+    const minimalSurface = isSpecialistRoute
+      ? 'bg-[var(--spec-bg)] text-[var(--spec-text-secondary)]'
+      : 'bg-[#000000] text-[#A3A3A3]';
+
+    return (
+      <footer
+        className={`philosophy-type relative z-20 transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${minimalSurface}`}
+      >
+        <div className="philosophy-container mx-auto max-w-[1440px] pb-[max(2.25rem,calc(1.5rem+env(safe-area-inset-bottom,0px)))] pt-10">
+          <p className="text-[12px] font-light leading-none tracking-[0.01em]">
+            {copy.copyright}
+          </p>
+        </div>
+      </footer>
+    );
+  }
 
   return (
     <footer
@@ -156,17 +196,23 @@ export function SiteFooter() {
                         aria-label={`${route.chapterIndex} ${label}`}
                         className={({ isActive }) =>
                           `group inline-grid min-h-[36px] touch-manipulation grid-cols-[1.5rem_auto] items-baseline gap-x-3.5 py-1 transition-colors duration-200 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 sm:grid-cols-[1.75rem_auto] sm:gap-x-4 ${
-                            isLight
-                              ? `focus-visible:outline-[#0D0F14] ${
+                            isSpecialistRoute
+                              ? `focus-visible:outline-[var(--spec-focus)] ${
                                   isActive
-                                    ? 'text-[#0D0F14] font-normal'
-                                    : 'text-[#4A5260] hover:text-[#0D0F14]'
+                                    ? 'font-normal text-[var(--spec-text-primary)]'
+                                    : 'text-[var(--spec-text-secondary)] hover:text-[var(--spec-text-primary)]'
                                 }`
-                              : `focus-visible:outline-[#C7A2F2] ${
-                                  isActive
-                                    ? 'text-[#C7A2F2]'
-                                    : 'text-[#F4F1F8] hover:text-[#C7A2F2] active:text-[#7027E8]'
-                                }`
+                              : isLight
+                                ? `focus-visible:outline-[#0D0F14] ${
+                                    isActive
+                                      ? 'text-[#0D0F14] font-normal'
+                                      : 'text-[#4A5260] hover:text-[#0D0F14]'
+                                  }`
+                                : `focus-visible:outline-[#C7A2F2] ${
+                                    isActive
+                                      ? 'text-[#C7A2F2]'
+                                      : 'text-[#F4F1F8] hover:text-[#C7A2F2] active:text-[#7027E8]'
+                                  }`
                           }`
                         }
                       >
@@ -174,13 +220,17 @@ export function SiteFooter() {
                           <>
                             <span
                               className={`font-numeral text-[12px] leading-none tracking-[0.06em] transition-colors duration-200 ${
-                                isLight
+                                isSpecialistRoute
                                   ? isActive
-                                    ? 'text-[#0D0F14]/80'
-                                    : 'text-[#5C6472] group-hover:text-[#0D0F14]/80'
-                                  : isActive
-                                    ? 'text-[#C7A2F2]/90'
-                                    : 'text-[#A5A0AD]/75 group-hover:text-[#C7A2F2]/90 group-active:text-[#7027E8]'
+                                    ? 'text-[var(--spec-text-primary)]'
+                                    : 'text-[var(--spec-text-secondary)] group-hover:text-[var(--spec-text-primary)]'
+                                  : isLight
+                                    ? isActive
+                                      ? 'text-[#0D0F14]/80'
+                                      : 'text-[#5C6472] group-hover:text-[#0D0F14]/80'
+                                    : isActive
+                                      ? 'text-[#C7A2F2]/90'
+                                      : 'text-[#A5A0AD]/75 group-hover:text-[#C7A2F2]/90 group-active:text-[#7027E8]'
                               }`}
                             >
                               {route.chapterIndex}
@@ -221,9 +271,11 @@ export function SiteFooter() {
                             item.external ? `${item.label} (${copy.externalLinkHint})` : item.label
                           }
                           className={`group inline-flex min-h-[36px] touch-manipulation items-center gap-1.5 py-1 text-[clamp(0.9375rem,0.18vw+0.88rem,1.0625rem)] font-light leading-[1.3] tracking-[-0.012em] opacity-100 transition-colors duration-200 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 ${
-                            isLight
-                              ? 'text-[#4A5260] hover:text-[#0D0F14] focus-visible:outline-[#0D0F14]'
-                              : 'text-[#B8B8B8] hover:text-[#C7A2F2] focus-visible:outline-[#C7A2F2] active:text-[#7027E8]'
+                            isSpecialistRoute
+                              ? 'text-[var(--spec-text-secondary)] hover:text-[var(--spec-text-primary)] focus-visible:outline-[var(--spec-focus)]'
+                              : isLight
+                                ? 'text-[#4A5260] hover:text-[#0D0F14] focus-visible:outline-[#0D0F14]'
+                                : 'text-[#B8B8B8] hover:text-[#C7A2F2] focus-visible:outline-[#C7A2F2] active:text-[#7027E8]'
                           }`}
                         >
                           <span className="whitespace-nowrap">{item.label}</span>
@@ -231,9 +283,11 @@ export function SiteFooter() {
                             aria-hidden="true"
                             strokeWidth={1.5}
                             className={`h-3.5 w-3.5 shrink-0 opacity-100 transition-colors duration-200 ${
-                              isLight
-                                ? 'text-[#4A5260] group-hover:text-[#0D0F14]'
-                                : 'text-[#B8B8B8] group-hover:text-[#C7A2F2] group-active:text-[#7027E8]'
+                              isSpecialistRoute
+                                ? 'text-[var(--spec-text-secondary)] group-hover:text-[var(--spec-text-primary)]'
+                                : isLight
+                                  ? 'text-[#4A5260] group-hover:text-[#0D0F14]'
+                                  : 'text-[#B8B8B8] group-hover:text-[#C7A2F2] group-active:text-[#7027E8]'
                             }`}
                           />
                         </a>

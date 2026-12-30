@@ -108,6 +108,158 @@ export const ROUTES: RouteMetaConfig[] = [
   },
 ];
 
+export type SpecialistRoutePath = '/leadership' | '/engineering' | '/innovation';
+
+export interface SpecialistSectionConfig {
+  id: string;
+  index: string;
+  title: string;
+  layout: 'full' | 'two-column' | 'grid-two' | 'media';
+  columns?: {
+    id: string;
+    label: string;
+  }[];
+}
+
+export interface SpecialistPageConfig {
+  path: SpecialistRoutePath;
+  chapterIndex: string;
+  categoryLabel: string;
+  title: string;
+  subtitle: string;
+  sections: SpecialistSectionConfig[];
+}
+
+export const SPECIALIST_CHAPTER_ORDER: {
+  path: SpecialistRoutePath;
+  chapterIndex: string;
+  label: string;
+}[] = [
+  { path: '/leadership', chapterIndex: '01', label: 'Leadership' },
+  { path: '/engineering', chapterIndex: '02', label: 'Engineering' },
+  { path: '/innovation', chapterIndex: '03', label: 'Innovation' },
+];
+
+export const SPECIALIST_PAGES: Record<SpecialistRoutePath, SpecialistPageConfig> = {
+  '/leadership': {
+    path: '/leadership',
+    chapterIndex: '01',
+    categoryLabel: 'Operations and People',
+    title: 'Leadership',
+    subtitle: 'in practice',
+    sections: [
+      {
+        id: 'overview',
+        index: '01',
+        title: 'Overview',
+        layout: 'two-column',
+      },
+      {
+        id: 'experience',
+        index: '02',
+        title: 'Experience',
+        layout: 'two-column',
+      },
+      {
+        id: 'focus',
+        index: '03',
+        title: 'Scope',
+        layout: 'grid-two',
+        columns: [
+          { id: 'store-operations', label: 'Store operations' },
+          { id: 'team-coordination', label: 'Team coordination' },
+          { id: 'decision-making', label: 'Decision-making' },
+          { id: 'service', label: 'Service and problem-solving' },
+        ],
+      },
+      {
+        id: 'documentation',
+        index: '04',
+        title: 'Documentation',
+        layout: 'media',
+      },
+    ],
+  },
+  '/engineering': {
+    path: '/engineering',
+    chapterIndex: '02',
+    categoryLabel: 'Systems and Technical Thinking',
+    title: 'Engineering',
+    subtitle: 'and structure',
+    sections: [
+      {
+        id: 'overview',
+        index: '01',
+        title: 'Overview',
+        layout: 'two-column',
+      },
+      {
+        id: 'projects',
+        index: '02',
+        title: 'Projects',
+        layout: 'two-column',
+      },
+      {
+        id: 'scope',
+        index: '03',
+        title: 'Scope',
+        layout: 'grid-two',
+        columns: [
+          { id: 'technical-projects', label: 'Technical projects' },
+          { id: 'systems-thinking', label: 'Systems thinking' },
+          { id: 'development-process', label: 'Development process' },
+          { id: 'engineering-decisions', label: 'Engineering decisions' },
+        ],
+      },
+      {
+        id: 'documentation',
+        index: '04',
+        title: 'Documentation',
+        layout: 'media',
+      },
+    ],
+  },
+  '/innovation': {
+    path: '/innovation',
+    chapterIndex: '03',
+    categoryLabel: 'Ideas and Exploration',
+    title: 'Innovation',
+    subtitle: 'and possibility',
+    sections: [
+      {
+        id: 'overview',
+        index: '01',
+        title: 'Overview',
+        layout: 'two-column',
+      },
+      {
+        id: 'explorations',
+        index: '02',
+        title: 'Explorations',
+        layout: 'two-column',
+      },
+      {
+        id: 'scope',
+        index: '03',
+        title: 'Scope',
+        layout: 'grid-two',
+        columns: [
+          { id: 'creative-problem-solving', label: 'Creative problem-solving' },
+          { id: 'experimentation', label: 'Experimentation' },
+          { id: 'process-improvement', label: 'Process improvement' },
+          { id: 'approaching-change', label: 'Approaching change' },
+        ],
+      },
+      {
+        id: 'documentation',
+        index: '04',
+        title: 'Documentation',
+        layout: 'media',
+      },
+    ],
+  },
+};
+
 export const PLACEHOLDER_CONTENT: Record<Exclude<RoutePath, '/philosophy'>, PlaceholderPageContent> = {
   '/': {
     path: '/',
@@ -142,17 +294,16 @@ export const PLACEHOLDER_CONTENT: Record<Exclude<RoutePath, '/philosophy'>, Plac
   '/leadership': {
     path: '/leadership',
     index: '01',
-    eyebrow: 'Operations & Leadership',
+    eyebrow: 'Operations & People',
     heading: 'Leadership',
     headingEmphasis: 'in practice',
-    summary:
-      'This chapter is reserved for Jamaludin Darmansah’s professional experience in leadership and operations, including work as a Store Manager.',
-    note: 'Specific employment history, dates, responsibilities, and outcomes will be published here once supplied. No placeholder achievements are listed.',
+    summary: '',
+    note: '',
     focusAreas: [
-      { label: 'Store operations', description: 'Intended documentation of daily operational rhythm and continuity.' },
-      { label: 'Team coordination', description: 'Intended reflections on working alongside and aligning people.' },
-      { label: 'Decision-making', description: 'Intended perspective on practical trade-offs and accountability.' },
-      { label: 'Service & problem-solving', description: 'Intended lessons drawn from real operational environments.' },
+      { label: 'Store operations', description: '' },
+      { label: 'Team coordination', description: '' },
+      { label: 'Decision-making', description: '' },
+      { label: 'Service & problem-solving', description: '' },
     ],
     primaryCtaLabel: 'Read Philosophy',
     primaryCtaTo: '/philosophy',
@@ -160,17 +311,16 @@ export const PLACEHOLDER_CONTENT: Record<Exclude<RoutePath, '/philosophy'>, Plac
   '/engineering': {
     path: '/engineering',
     index: '02',
-    eyebrow: 'Systems & Technical Work',
+    eyebrow: 'Systems & Technical Thinking',
     heading: 'Engineering',
     headingEmphasis: 'and structure',
-    summary:
-      'This chapter is reserved for engineering-related experience, technical interests, systems thinking, and documented problem-solving approaches.',
-    note: 'Verified projects, technical implementations, and engineering decisions will be added in a subsequent phase without fabricated work.',
+    summary: '',
+    note: '',
     focusAreas: [
-      { label: 'Technical projects', description: 'Space prepared for documented builds and implementations.' },
-      { label: 'Systems thinking', description: 'Space prepared for how components and constraints connect.' },
-      { label: 'Development process', description: 'Space prepared for working methods and iterative reasoning.' },
-      { label: 'Engineering decisions', description: 'Space prepared for trade-offs, clarity, and maintainability.' },
+      { label: 'Technical projects', description: '' },
+      { label: 'Systems thinking', description: '' },
+      { label: 'Development process', description: '' },
+      { label: 'Engineering decisions', description: '' },
     ],
     primaryCtaLabel: 'Read Philosophy',
     primaryCtaTo: '/philosophy',
@@ -178,19 +328,19 @@ export const PLACEHOLDER_CONTENT: Record<Exclude<RoutePath, '/philosophy'>, Plac
   '/innovation': {
     path: '/innovation',
     index: '03',
-    eyebrow: 'Ideas & Change',
+    eyebrow: 'Ideas & Exploration',
     heading: 'Innovation',
     headingEmphasis: 'and possibility',
-    summary:
-      'This chapter is reserved for thinking related to innovation, creative problem-solving, experimentation, and practical improvements.',
-    note: 'Specific explorations, improvements, and experiments will be published here once supplied. No unverified claims or outcomes are included.',
+    summary: '',
+    note: '',
     focusAreas: [
-      { label: 'Creative problem-solving', description: 'Space prepared for framing challenges from alternate angles.' },
-      { label: 'Experimentation', description: 'Space prepared for testing ideas against reality.' },
-      { label: 'Process improvement', description: 'Space prepared for thoughtful adjustments to existing workflows.' },
-      { label: 'Approaching change', description: 'Space prepared for balancing curiosity with practical grounding.' },
+      { label: 'Creative problem-solving', description: '' },
+      { label: 'Experimentation', description: '' },
+      { label: 'Process improvement', description: '' },
+      { label: 'Approaching change', description: '' },
     ],
     primaryCtaLabel: 'Read Philosophy',
     primaryCtaTo: '/philosophy',
   },
 };
+

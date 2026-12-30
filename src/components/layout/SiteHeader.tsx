@@ -11,6 +11,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useSound } from '../../context/SoundContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useGlobalTransition } from '../../context/GlobalTransitionContext';
+import { isSpecialistReturnRoute } from '../../utils/globalTransition';
 import { LanguageSelector } from '../philosophy/LanguageSelector';
 import {
   MENU_CLOSE_DURATION_MS,
@@ -51,13 +52,15 @@ export function SiteHeader() {
   const location = useLocation();
   const isPhilosophyRoute = location.pathname === '/philosophy';
   const isHomeRoute = location.pathname === '/';
+  const isSpecialistRoute = isSpecialistReturnRoute(location.pathname);
+  const supportsThemeToggle = isHomeRoute || isSpecialistRoute;
   const navVisible = visible || menuOpen;
   const labelVisible = isPhilosophyRoute && isAtTop && !menuOpen;
   const { language, setLanguage } = useLanguage();
   const { soundEnabled, toggleSound, triggerInteractionSound } = useSound();
   const { theme, toggleTheme } = useTheme();
   const { isTransitioning, navigateWithTransition, registerMenuCloser } = useGlobalTransition();
-  const useLightOverlay = isHomeRoute && theme === 'light';
+  const useLightOverlay = supportsThemeToggle && theme === 'light';
   const useLightHeaderInk = useLightOverlay;
   const hasRadialClipSupport = useRef<boolean>(supportsRadialClipPath()).current;
 
@@ -268,7 +271,7 @@ export function SiteHeader() {
       waveRaf2Ref.current = null;
     }
 
-    if (prefersReducedMotion || !menuOpen || !isHomeRoute) {
+    if (prefersReducedMotion || !menuOpen || !supportsThemeToggle) {
       setThemeWave(null);
       setSettledOverlayTheme(nextTheme);
       toggleTheme();
@@ -503,7 +506,9 @@ export function SiteHeader() {
               themeWave ? 'delay-[140ms]' : ''
             } ${
               useLightHeaderInk
-                ? 'text-[#09090B] hover:text-[#27272A]'
+                ? isSpecialistRoute
+                  ? 'text-[#171717] hover:text-[#525252]'
+                  : 'text-[#09090B] hover:text-[#27272A]'
                 : 'text-[#FFFFFF] hover:text-[#D4D4D8]'
             } ${
               (isHomeRoute && navVisible) || menuOpen
@@ -530,7 +535,9 @@ export function SiteHeader() {
               themeWave ? 'delay-[140ms]' : ''
             } ${
               useLightHeaderInk
-                ? 'text-[#09090B] hover:text-[#27272A]'
+                ? isSpecialistRoute
+                  ? 'text-[#171717] hover:text-[#525252]'
+                  : 'text-[#09090B] hover:text-[#27272A]'
                 : 'text-[#FFFFFF] hover:text-[#D4D4D8]'
             } ${
               navVisible
@@ -567,7 +574,9 @@ export function SiteHeader() {
               themeWave ? 'delay-[140ms]' : ''
             } ${
               useLightHeaderInk
-                ? 'text-[#09090B] hover:text-[#27272A]'
+                ? isSpecialistRoute
+                  ? 'text-[#171717] hover:text-[#525252]'
+                  : 'text-[#09090B] hover:text-[#27272A]'
                 : 'text-[#FFFFFF] hover:text-[#D4D4D8]'
             } ${
               navVisible
@@ -623,7 +632,11 @@ export function SiteHeader() {
           willChange: menuPhase === 'opening' || menuPhase === 'closing' ? 'clip-path' : 'auto',
         }}
         className={`fixed inset-0 z-40 overflow-x-clip overflow-y-auto motion-reduce:![clip-path:none] motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms] ${
-          isHomeRoute && settledOverlayTheme === 'light' ? 'bg-[#F2F4F7]' : 'bg-[#000000]'
+          supportsThemeToggle && settledOverlayTheme === 'light'
+            ? isSpecialistRoute
+              ? 'bg-[#F4F4F6]'
+              : 'bg-[#F2F4F7]'
+            : 'bg-[#000000]'
         } ${
           hasRadialClipSupport
             ? menuPhase !== 'closed'
@@ -634,7 +647,7 @@ export function SiteHeader() {
               : 'invisible pointer-events-none opacity-0'
         }`}
       >
-        {isHomeRoute && themeWave && (
+        {supportsThemeToggle && themeWave && (
           <div
             key={themeWave.id}
             aria-hidden="true"
@@ -646,7 +659,11 @@ export function SiteHeader() {
               willChange: 'clip-path',
             }}
             className={`pointer-events-none fixed inset-0 z-0 motion-reduce:hidden ${
-              themeWave.targetTheme === 'light' ? 'bg-[#F2F4F7]' : 'bg-[#000000]'
+              themeWave.targetTheme === 'light'
+                ? isSpecialistRoute
+                  ? 'bg-[#F4F4F6]'
+                  : 'bg-[#F2F4F7]'
+                : 'bg-[#000000]'
             }`}
           />
         )}
@@ -776,7 +793,7 @@ export function SiteHeader() {
                 neutral={true}
                 light={useLightOverlay}
               />
-              {isHomeRoute && (
+              {supportsThemeToggle && (
                 <button
                   ref={lightsButtonRef}
                   type="button"
