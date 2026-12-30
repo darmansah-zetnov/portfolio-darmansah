@@ -125,7 +125,7 @@ export function LeadershipPage() {
         {hasArtifacts ? (
           <span
             ref={scrollCueRef}
-            className="self-start text-[10.5px] font-normal uppercase tracking-[0.18em] text-[var(--spec-text-muted)] transition-opacity duration-300 will-change-[opacity]"
+            className="type-control self-start text-[10.5px] font-medium tracking-[0.08em] text-[var(--spec-text-muted)] transition-opacity duration-300 will-change-[opacity]"
           >
             {scrollCueLabel}
           </span>

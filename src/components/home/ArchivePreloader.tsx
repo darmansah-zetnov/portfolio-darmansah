@@ -354,13 +354,13 @@ export function ArchivePreloader({
         {/* Top editorial status header */}
         <div className="mb-2.5 flex items-baseline justify-between gap-4">
           <span
-            className={`text-[11px] font-normal uppercase leading-none tracking-[0.1em] sm:text-[11.5px] ${primaryInkClass}`}
+            className={`type-nav text-[11px] font-medium uppercase leading-none tracking-[0.06em] sm:text-[11.5px] ${primaryInkClass}`}
           >
             INITIALIZING ARCHIVE
           </span>
           <span
             ref={percentTextRef}
-            className={`font-numeral text-[11.5px] font-normal leading-none tracking-[0.06em] tabular-nums sm:text-[12px] ${primaryInkClass}`}
+            className={`type-meta text-[11.5px] font-normal leading-none tracking-[0.06em] tabular-nums sm:text-[12px] ${primaryInkClass}`}
           >
             {reducedMotion ? '100%' : '00%'}
           </span>
@@ -379,13 +379,13 @@ export function ArchivePreloader({
         {/* Bottom personal-branding signature row */}
         <div className="mt-2.5 flex items-baseline justify-between gap-4">
           <span
-            className={`text-[10.5px] font-light uppercase leading-none tracking-[0.12em] sm:text-[11px] ${mutedInkClass}`}
+            className={`type-nav text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] sm:text-[11px] ${mutedInkClass}`}
           >
             JAMALUDIN DARMANSAH
           </span>
           <span
             ref={statusTextRef}
-            className={`text-[10.5px] font-light uppercase leading-none tracking-[0.1em] sm:text-[11px] ${mutedInkClass}`}
+            className={`type-nav text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] sm:text-[11px] ${mutedInkClass}`}
           >
             {reducedMotion ? 'READY' : 'LOADING'}
           </span>

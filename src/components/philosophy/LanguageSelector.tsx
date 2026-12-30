@@ -26,7 +26,7 @@ export function LanguageSelector({
     ? 'text-[#0D0F14]/75 group-hover:text-[#0D0F14]'
     : neutral
       ? 'text-[#F0EEF2]/78 group-hover:text-[#F0EEF2]'
-      : 'text-[#F4F1F8]/78 group-hover:text-[#C7A2F2]';
+      : 'text-[#F4F1F8]/78 group-hover:text-[#F4F1F8]';
   const stateActiveClass = light
     ? 'text-[#0D0F14]'
     : neutral
@@ -36,7 +36,7 @@ export function LanguageSelector({
     ? 'text-[#6A7280] group-hover:text-[#3E4552]'
     : neutral
       ? 'text-[#77747C] group-hover:text-[#AAA7AF]'
-      : 'text-[#8C8794] group-hover:text-[#C7A2F2]';
+      : 'text-[#8C8794] group-hover:text-[#F4F1F8]';
 
   return (
     <button
@@ -53,14 +53,14 @@ export function LanguageSelector({
           ? `${label}: Indonesian on. Switch to English.`
           : `${label}: Indonesian off (English). Switch to Indonesian.`
       }
-      className="philosophy-type group inline-flex cursor-pointer items-center gap-1.5 bg-transparent px-0 py-1 text-[11.5px] font-light leading-[1.25] tracking-[0.04em] transition-colors duration-300 sm:text-[12px]"
+      className="type-control group inline-flex cursor-pointer items-center gap-1.5 bg-transparent px-0 py-1 text-[11px] font-medium leading-[1.25] tracking-[0.06em] transition-colors duration-300 sm:text-[11.5px]"
     >
       <span className={`relative transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${labelClass}`}>
         ID
         {showUnderline && isIndonesian && (
           <span
             aria-hidden="true"
-            className="absolute inset-x-0 -bottom-1.5 h-[1px] bg-[#C7A2F2]/90"
+            className="absolute inset-x-0 -bottom-1.5 h-[1px] bg-[#F4F1F8]/80"
           />
         )}
       </span>

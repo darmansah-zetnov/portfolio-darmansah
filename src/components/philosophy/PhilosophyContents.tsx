@@ -329,14 +329,14 @@ export function PhilosophyContents({
                     aria-expanded={isExpanded}
                     aria-controls={panelId}
                     onClick={() => handleToggleChapter(chapter.id)}
-                    className="group grid w-full min-h-[84px] touch-manipulation grid-cols-[2.25rem_minmax(0,1fr)_auto] items-baseline gap-x-4 py-6 text-left transition-colors duration-200 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:-outline-offset-2 focus-visible:outline-[#C7A2F2] sm:min-h-[98px] sm:grid-cols-[3rem_minmax(0,1fr)_auto] sm:gap-x-5 sm:py-7 lg:min-h-[112px] lg:grid-cols-[3.75rem_minmax(0,1fr)_auto] lg:gap-x-6 lg:py-8"
+                    className="group grid w-full min-h-[84px] touch-manipulation grid-cols-[2.25rem_minmax(0,1fr)_auto] items-baseline gap-x-4 py-6 text-left transition-colors duration-200 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:-outline-offset-2 focus-visible:outline-[#F4F1F8] sm:min-h-[98px] sm:grid-cols-[3rem_minmax(0,1fr)_auto] sm:gap-x-5 sm:py-7 lg:min-h-[112px] lg:grid-cols-[3.75rem_minmax(0,1fr)_auto] lg:gap-x-6 lg:py-8"
                   >
                     {/* Column 1: consistent Roman numeral column (36px / 48px / 60px) */}
                     <span
-                      className={`font-[family-name:var(--font-serif)] shrink-0 whitespace-nowrap text-[clamp(1.55rem,2.4vw,2.25rem)] font-normal leading-none tracking-[0.02em] tabular-nums transition-colors duration-200 ${
+                      className={`type-meta shrink-0 whitespace-nowrap text-[clamp(0.875rem,0.9vw+0.68rem,1.05rem)] font-medium leading-none tracking-[0.06em] transition-colors duration-200 ${
                         isExpanded
-                          ? 'text-[#D8B8FF]'
-                          : 'text-[#B48AF5] [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-[#D8B8FF] group-focus-visible:text-[#D8B8FF]'
+                          ? 'text-[#F4F1F8]'
+                          : 'text-[#A5A0AD] [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-[#F4F1F8] group-focus-visible:text-[#F4F1F8]'
                       }`}
                     >
                       {chapter.roman}
@@ -345,7 +345,7 @@ export function PhilosophyContents({
                     {/* Column 2: bilingual chapter title hierarchy */}
                     <span className="block min-w-0">
                       <span
-                        className={`philosophy-heading block text-[clamp(1.2rem,2vw,1.8rem)] font-light leading-[1.2] tracking-[-0.022em] [text-wrap:balance] transition-colors duration-200 ${
+                        className={`philosophy-heading block text-[clamp(1.25rem,2vw,1.8rem)] font-medium leading-[1.18] tracking-[-0.024em] [text-wrap:balance] transition-colors duration-200 ${
                           isExpanded
                             ? 'text-[#FFFFFF]'
                             : 'text-[#F4F1F8] group-hover:text-[#FFFFFF]'
@@ -353,14 +353,14 @@ export function PhilosophyContents({
                       >
                         {chapter.title}
                       </span>
-                      <span className="philosophy-italic mt-1.5 block text-[clamp(0.875rem,0.2vw+0.82rem,0.95rem)] font-light leading-[1.42] tracking-[0em] text-[#AEA8B8] transition-colors duration-200 group-hover:text-[#CBC5D4]">
+                      <span className="philosophy-italic mt-1.5 block text-[clamp(0.875rem,0.18vw+0.84rem,0.95rem)] font-normal leading-[1.45] tracking-[0em] text-[#AEA8B8] transition-colors duration-200 group-hover:text-[#CBC5D4]">
                         {chapter.titleId}
                       </span>
                     </span>
 
                     {/* Column 3: subtle principle count + accordion chevron */}
                     <span className="flex shrink-0 items-center justify-end gap-2.5 self-center pl-2 sm:gap-5 sm:pl-4 lg:gap-6">
-                      <span className="whitespace-nowrap text-[11px] font-light leading-none tracking-[0.06em] text-[#948E9F] tabular-nums transition-colors duration-200 group-hover:text-[#C5BECF] sm:text-[12px]">
+                      <span className="type-meta whitespace-nowrap text-[10.5px] font-normal leading-none tracking-[0.06em] text-[#948E9F] transition-colors duration-200 group-hover:text-[#C5BECF] sm:text-[11px]">
                         <span aria-hidden="true">
                           {principleCount}
                           <span className="hidden min-[440px]:inline">
@@ -377,7 +377,7 @@ export function PhilosophyContents({
                       <ChevronDown
                         className={`h-4 w-4 shrink-0 transition-[transform,color] duration-[280ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:!transition-none ${
                           isExpanded
-                            ? 'rotate-180 text-[#C7A2F2]'
+                            ? 'rotate-180 text-[#F4F1F8]'
                             : 'text-[#948E9F] group-hover:text-[#F4F1F8]'
                         }`}
                         strokeWidth={1.35}
@@ -407,7 +407,7 @@ export function PhilosophyContents({
                         {/* Left-aligned editorial chapter description without forced hyphenation */}
                         <p
                           lang={language}
-                          className="max-w-[60ch] text-left text-[clamp(0.875rem,0.18vw+0.84rem,0.95rem)] font-light leading-[1.68] tracking-[0em] text-[#B8B4C0] [hyphens:none] [overflow-wrap:normal] [word-break:normal]"
+                          className="type-body max-w-[60ch] text-left text-[#B8B4C0] [hyphens:none] [overflow-wrap:normal] [word-break:normal]"
                         >
                           {chapter.description[language]}
                         </p>
@@ -428,26 +428,26 @@ export function PhilosophyContents({
                                   tabIndex={isExpanded ? 0 : -1}
                                   aria-current={isCurrent ? 'location' : undefined}
                                   onClick={(e) => handlePrincipleLinkClick(e, principle.id)}
-                                  className="group/link grid min-h-[56px] w-full touch-manipulation grid-cols-[2.5rem_minmax(0,1fr)_auto] items-baseline gap-x-2 py-4 transition-colors duration-200 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:-outline-offset-2 focus-visible:outline-[#C7A2F2] sm:gap-x-3 sm:py-[18px] lg:py-5"
+                                  className="group/link grid min-h-[56px] w-full touch-manipulation grid-cols-[2.5rem_minmax(0,1fr)_auto] items-baseline gap-x-2 py-4 transition-colors duration-200 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:-outline-offset-2 focus-visible:outline-[#F4F1F8] sm:gap-x-3 sm:py-[18px] lg:py-5"
                                 >
-                                  {/* Column 1: fixed 40px principle number (uniform soft electric purple) */}
-                                  <span className="philosophy-principle-numeral shrink-0 whitespace-nowrap text-[13px] tracking-[0.06em] text-[#C7A2F2] transition-colors duration-200 [@media(hover:hover)_and_(pointer:fine)]:group-hover/link:text-[#D8B8FF] sm:text-[13.5px]">
+                                  {/* Column 1: fixed 40px principle number (IBM Plex Mono) */}
+                                  <span className="philosophy-principle-numeral shrink-0 whitespace-nowrap text-[11.5px] tracking-[0.06em] text-[#A5A0AD] transition-colors duration-200 [@media(hover:hover)_and_(pointer:fine)]:group-hover/link:text-[#F4F1F8] sm:text-[12px]">
                                     {principle.number}
                                   </span>
 
-                                  {/* Column 2: Indonesian title (uniform soft white) + English italic subtitle (uniform light grey) */}
+                                  {/* Column 2: Indonesian title (IBM Plex Mono) + English italic subtitle (IBM Plex Mono) */}
                                   <span className="block min-w-0">
-                                    <span className="philosophy-heading block text-[clamp(0.95rem,0.2vw+0.91rem,1.075rem)] font-light leading-[1.32] tracking-[-0.012em] text-[#F4F1F8] transition-colors duration-200 [@media(hover:hover)_and_(pointer:fine)]:group-hover/link:text-[#D8B8FF]">
+                                    <span className="philosophy-heading block text-[clamp(0.98rem,0.18vw+0.94rem,1.1rem)] font-medium leading-[1.3] tracking-[-0.016em] text-[#F4F1F8] transition-colors duration-200 [@media(hover:hover)_and_(pointer:fine)]:group-hover/link:text-[#FFFFFF]">
                                       {principle.titleId}
                                     </span>
-                                    <span className="philosophy-italic mt-1 block text-[clamp(0.8125rem,0.14vw+0.78rem,0.875rem)] font-light leading-[1.4] tracking-[0em] text-[#AEA8B8] transition-colors duration-200 [@media(hover:hover)_and_(pointer:fine)]:group-hover/link:text-[#CBC5D4]">
+                                    <span className="philosophy-italic mt-1 block text-[clamp(0.84rem,0.12vw+0.8rem,0.9rem)] font-normal leading-[1.42] tracking-[0em] text-[#AEA8B8] transition-colors duration-200 [@media(hover:hover)_and_(pointer:fine)]:group-hover/link:text-[#D4D4D8]">
                                       {principle.subtitleEn}
                                     </span>
                                   </span>
 
-                                  {/* Column 3: internal navigation chevron-right (uniform secondary grey) */}
+                                  {/* Column 3: internal navigation chevron-right */}
                                   <ChevronRight
-                                    className="h-4 w-4 shrink-0 self-center text-[#948E9F] transition-[transform,color] duration-200 ease-[cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:!transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover/link:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover/link:text-[#D8B8FF]"
+                                    className="h-4 w-4 shrink-0 self-center text-[#948E9F] transition-[transform,color] duration-200 ease-[cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:!transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover/link:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover/link:text-[#F4F1F8]"
                                     strokeWidth={1.4}
                                     aria-hidden="true"
                                   />

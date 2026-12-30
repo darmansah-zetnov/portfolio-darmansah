@@ -11,21 +11,24 @@
   --color-electric-violet: #7027e8;
   --color-soft-magenta: #c13ceb;
 
-  --font-sans: "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
-  --font-instrument-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
-  --font-playfair: "Playfair Display", Georgia, "Times New Roman", serif;
-  --font-display: "Barlow Condensed", "Geist", sans-serif;
-  --font-philosophy: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-heading-weight: 300;
-  --font-principle-numeral: "Big Shoulders Display", "Barlow Condensed", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: var(--font-mono);
+  --font-body: var(--font-mono);
+  --font-display: var(--font-mono);
+  --font-serif: var(--font-mono);
+  --font-instrument-serif: var(--font-mono);
+  --font-playfair: var(--font-mono);
+  --font-philosophy: var(--font-mono);
+  --font-heading-weight: 500;
+  --font-principle-numeral: var(--font-mono);
 }
 
 @layer base {
   html {
     background-color: #000000;
     color: #f4f1f8;
-    font-family: var(--font-sans);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums lining-nums;
     scroll-behavior: smooth;
     color-scheme: dark;
     overflow-x: clip;
@@ -39,10 +42,12 @@
     color: #f4f1f8;
     min-height: 100vh;
     overflow-x: clip;
+    font-family: var(--font-mono);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums lining-nums;
     scrollbar-width: none;
     -ms-overflow-style: none;
-    font-feature-settings: "ss01" on, "cv01" on;
-    letter-spacing: 0.008em;
+    letter-spacing: -0.005em;
   }
 
   /* Cross-browser hidden scrollbar (Chrome, Safari, iOS, Android, Brave) */
@@ -79,113 +84,188 @@
   }
 
   :focus-visible {
-    outline: 1.5px solid #c7a2f2;
+    outline: 1.5px solid #d4d4d8;
     outline-offset: 3px;
   }
 }
 
 .font-editorial {
-  font-family: var(--font-serif);
+  font-family: var(--font-mono);
   font-style: italic;
+  font-weight: 400;
 }
 
 .font-numeral {
-  font-family: var(--font-display);
-  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* Shared /philosophy editorial design system (Inter primary, bright lavender #D8B8FF subtitles) */
-.philosophy-type {
-  font-family: var(--font-philosophy);
-  font-feature-settings: "cv02" on, "cv03" on, "cv04" on, "cv11" on;
-}
-
+/* ============================================================================
+ * Centralized IBM Plex Mono Typography System (Single Global Typeface)
+ *   Single Family: IBM Plex Mono (400 Regular / 500 Medium / 400 Italic)
+ *   Hierarchy via size, weight, line-height, tracking, opacity, and alignment.
+ * ============================================================================ */
 @layer components {
+  /* Navbar & uppercase interface labels — IBM Plex Mono Medium, exact 0.06em tracking */
+  .type-nav {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums lining-nums;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    line-height: 1;
+  }
+
+  /* Interactive UI buttons (Inspect, Close, Prev, Next, Reset) — IBM Plex Mono Medium */
+  .type-control {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums lining-nums;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    line-height: 1;
+  }
+
+  /* Hero & primary page headings — IBM Plex Mono Regular (400) */
+  .type-display {
+    font-family: var(--font-mono);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums lining-nums;
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  /* Section & project headings — IBM Plex Mono Medium (500) */
+  .type-heading {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums lining-nums;
+    letter-spacing: -0.015em;
+    line-height: 1.24;
+    text-wrap: balance;
+  }
+
+  /* Supporting titles / lead subtitles — IBM Plex Mono Regular (400) */
+  .type-subtitle {
+    font-family: var(--font-mono);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums lining-nums;
+    letter-spacing: -0.005em;
+    line-height: 1.5;
+  }
+
+  /* Body prose & descriptions — IBM Plex Mono Regular (400), comfortable reading rhythm */
+  .type-body {
+    font-family: var(--font-mono);
+    font-weight: 400;
+    font-size: clamp(0.875rem, 0.14vw + 0.84rem, 0.9375rem);
+    line-height: 1.72;
+    letter-spacing: -0.005em;
+  }
+
+  /* Technical metadata — IDs, numbers, years, dimensions, category indicators */
+  .type-meta {
+    font-family: var(--font-mono);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums lining-nums;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* Homepage Certificate Showcase — IBM Plex Mono Medium (500) + Regular (400) */
+  .type-cert-title {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: clamp(1.18rem, 0.55vw + 1.05rem, 1.5rem);
+    line-height: 1.26;
+    letter-spacing: -0.018em;
+    text-wrap: balance;
+  }
+
+  .type-cert-desc {
+    font-family: var(--font-mono);
+    font-weight: 400;
+    font-size: clamp(0.84rem, 0.12vw + 0.81rem, 0.90625rem);
+    line-height: 1.66;
+    letter-spacing: -0.004em;
+  }
+
+  .philosophy-type {
+    font-family: var(--font-mono);
+  }
+
   .philosophy-heading {
-    font-family: var(--font-philosophy);
-    font-weight: var(--font-heading-weight, 300);
+    font-family: var(--font-mono);
+    font-weight: var(--font-heading-weight, 500);
+    letter-spacing: -0.016em;
   }
 }
 
 .philosophy-numeral {
-  font-family: var(--font-philosophy);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 500;
 }
 
 .philosophy-principle-numeral {
-  font-family: var(--font-philosophy);
-  font-weight: var(--font-heading-weight, 300);
+  font-family: var(--font-mono);
+  font-weight: 400;
   font-variant-numeric: tabular-nums lining-nums;
 }
 
 @layer components {
   .philosophy-display-numeral {
-    font-family: var(--font-principle-numeral);
-    font-weight: 300;
+    font-family: var(--font-mono);
+    font-weight: 400;
     font-variant-numeric: tabular-nums lining-nums;
-    line-height: 0.84;
+    line-height: 0.9;
+    letter-spacing: -0.03em;
   }
 }
 
 .philosophy-italic {
-  font-family: var(--font-philosophy);
+  font-family: var(--font-mono);
   font-style: italic;
+  font-weight: 400;
 }
 
 .philosophy-subtitle {
   display: block;
-  font-family: var(--font-instrument-serif);
+  font-family: var(--font-mono);
   font-style: italic;
   font-weight: 400;
-  font-size: clamp(1.2rem, 4vw, 1.75rem);
-  line-height: 1.28;
-  letter-spacing: 0.01em;
-  color: #c084fc;
+  font-size: clamp(0.95rem, 1.8vw, 1.2rem);
+  line-height: 1.4;
+  letter-spacing: -0.004em;
+  color: rgba(244, 241, 248, 0.68);
 }
 
 @media (min-width: 1025px) {
   .philosophy-subtitle {
-    font-size: 1.45rem;
+    font-size: 1.125rem;
   }
 }
 
 .philosophy-subtitle-text {
   display: inline-block;
-  padding-right: 0.14em;
-  padding-bottom: 0.06em;
-  color: #c084fc;
-  background: linear-gradient(92deg, #ffffff 0%, #e9d5ff 35%, #c084fc 70%, #a855f7 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 14px rgba(168, 85, 247, 0.28));
+  padding-right: 0.08em;
+  padding-bottom: 0.04em;
+  color: rgba(244, 241, 248, 0.72);
 }
 
 .reflection-gradient-text {
-  color: #D4D4D8;
-}
-
-@supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  .reflection-gradient-text {
-    background-image: linear-gradient(175deg, #F4F4F5 0%, #E4E4E7 50%, #B4ADC9 100%);
-    background-repeat: no-repeat;
-    background-size: 100% 100%;
-    background-position: 0% 0%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
+  color: #d4d4d8;
 }
 
 /* Scoped strictly to the fullscreen minimal editorial navigation overlay */
 .site-nav-link {
-  --site-nav-tracking: -0.065em;
-  font-family: var(--font-philosophy);
-  font-weight: 300;
+  --site-nav-tracking: -0.02em;
+  font-family: var(--font-mono);
+  font-weight: 400;
   letter-spacing: var(--site-nav-tracking);
-  line-height: 1.08;
-  font-size: clamp(2.25rem, 6vw, 4.5rem);
+  line-height: 1.15;
+  font-size: clamp(1.75rem, 4.4vw, 3.45rem);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -228,36 +308,51 @@
 }
 
 @layer components {
-  /* Unified full-justified editorial typesetting for /philosophy principle reflections
-     across all viewports (mobile portrait, mobile landscape, tablet, and desktop):
-     flush left & right on every non-final line, left-aligned last line, zero hyphenation. */
+  /* Balanced monospaced typesetting for /philosophy principle reflections:
+     left-aligned on narrow mobile to avoid wide word-spacing rivers,
+     controlled justify on tablet/desktop, zero hyphenation. */
   .reflection-text,
   .philosophy-body-justify {
-    text-align: justify;
+    text-align: left;
     text-align-last: left;
-    text-justify: inter-word;
     -webkit-hyphens: none;
     -ms-hyphens: none;
     hyphens: none;
     word-break: normal;
     overflow-wrap: normal;
     word-spacing: normal;
-    letter-spacing: normal;
+    letter-spacing: -0.004em;
+  }
+
+  @media (min-width: 768px) {
+    .reflection-text,
+    .philosophy-body-justify {
+      text-align: justify;
+      text-align-last: left;
+      text-justify: inter-word;
+    }
   }
 
   /* Applied per measured non-last line inside the masked L->R reflection reveal */
   .philosophy-body-justify-line {
-    text-align: justify;
-    text-align-last: justify;
-    text-justify: inter-word;
+    text-align: left;
+    text-align-last: left;
     -webkit-hyphens: none;
     -ms-hyphens: none;
     hyphens: none;
     word-break: normal;
     overflow-wrap: normal;
     word-spacing: normal;
-    letter-spacing: normal;
+    letter-spacing: -0.004em;
     white-space: nowrap;
+  }
+
+  @media (min-width: 768px) {
+    .philosophy-body-justify-line {
+      text-align: justify;
+      text-align-last: justify;
+      text-justify: inter-word;
+    }
   }
 
   /* Applied strictly to the final measured line so it stays cleanly left-aligned */
@@ -312,24 +407,24 @@
 }
 
 .philosophy-hero-lead {
-  font-family: var(--font-philosophy);
-  font-weight: 300;
+  font-family: var(--font-mono);
+  font-weight: 400;
   font-style: normal;
   color: #f5f5f7;
-  letter-spacing: -0.065em;
-  line-height: 0.92;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
   text-shadow:
     0 6px 30px rgba(0, 0, 0, 0.94),
     0 2px 8px rgba(0, 0, 0, 0.88);
 }
 
 .philosophy-hero-emphasis {
-  font-family: var(--font-playfair);
+  font-family: var(--font-mono);
   font-style: italic;
-  font-weight: 700;
+  font-weight: 400;
   color: #ffffff;
   letter-spacing: -0.02em;
-  line-height: 0.96;
+  line-height: 1.02;
   text-shadow:
     0 6px 30px rgba(0, 0, 0, 0.94),
     0 2px 8px rgba(0, 0, 0, 0.88);
@@ -363,66 +458,66 @@
 :root {
   --philosophy-content-gutter: 1.5rem;
 
-  /* 8-tier Philosophy Editorial Typography Hierarchy (Inter Light primary) */
+  /* 8-tier Philosophy Editorial Typography Hierarchy (Unified IBM Plex Mono) */
   /* 1. Main Title */
-  --philo-main-title-size: clamp(2.5rem, 6.2vw, 5.25rem);
-  --philo-main-title-weight: 300;
-  --philo-main-title-tracking: -0.05em;
-  --philo-main-title-leading: 0.98;
+  --philo-main-title-size: clamp(2.15rem, 4.8vw, 4rem);
+  --philo-main-title-weight: 400;
+  --philo-main-title-tracking: -0.024em;
+  --philo-main-title-leading: 1.08;
   --philo-main-title-color: #f5f5f7;
 
   /* 2. Subheading 1 */
-  --philo-subheading-1-size: clamp(2.15rem, 4.1vw, 3.25rem);
-  --philo-subheading-1-weight: 300;
-  --philo-subheading-1-tracking: -0.04em;
-  --philo-subheading-1-leading: 1.04;
+  --philo-subheading-1-size: clamp(1.8rem, 3.4vw, 2.75rem);
+  --philo-subheading-1-weight: 500;
+  --philo-subheading-1-tracking: -0.022em;
+  --philo-subheading-1-leading: 1.12;
   --philo-subheading-1-color: #f4f1f8;
 
   /* 3. Subheading 2 */
-  --philo-subheading-2-size: clamp(1.2rem, 2vw, 1.55rem);
-  --philo-subheading-2-weight: 300;
-  --philo-subheading-2-tracking: -0.02em;
-  --philo-subheading-2-leading: 1.22;
+  --philo-subheading-2-size: clamp(1.1rem, 1.75vw, 1.4rem);
+  --philo-subheading-2-weight: 500;
+  --philo-subheading-2-tracking: -0.015em;
+  --philo-subheading-2-leading: 1.28;
   --philo-subheading-2-color: #f4f1f8;
 
   /* 4. Tagline 1 */
-  --philo-tagline-1-size: clamp(0.875rem, 0.35vw + 0.8rem, 1rem);
-  --philo-tagline-1-weight: 300;
-  --philo-tagline-1-tracking: 0em;
-  --philo-tagline-1-leading: 1.55;
+  --philo-tagline-1-size: clamp(0.875rem, 0.2vw + 0.82rem, 0.9375rem);
+  --philo-tagline-1-weight: 400;
+  --philo-tagline-1-tracking: -0.004em;
+  --philo-tagline-1-leading: 1.66;
   --philo-tagline-1-color: #a5a0ad;
 
   /* 5. Tagline 2 */
-  --philo-tagline-2-size: clamp(0.8125rem, 0.25vw + 0.76rem, 0.9375rem);
-  --philo-tagline-2-weight: 300;
-  --philo-tagline-2-tracking: 0em;
-  --philo-tagline-2-leading: 1.42;
-  --philo-tagline-2-color: rgba(202, 182, 232, 0.74);
+  --philo-tagline-2-size: clamp(0.8125rem, 0.18vw + 0.77rem, 0.9rem);
+  --philo-tagline-2-weight: 400;
+  --philo-tagline-2-tracking: -0.002em;
+  --philo-tagline-2-leading: 1.52;
+  --philo-tagline-2-color: rgba(244, 241, 248, 0.64);
 
   /* 6. Tagline 3 */
-  --philo-tagline-3-size: clamp(0.75rem, 0.15vw + 0.72rem, 0.84375rem);
-  --philo-tagline-3-weight: 300;
-  --philo-tagline-3-tracking: 0.02em;
-  --philo-tagline-3-leading: 1.4;
+  --philo-tagline-3-size: clamp(0.75rem, 0.1vw + 0.71rem, 0.8125rem);
+  --philo-tagline-3-weight: 400;
+  --philo-tagline-3-tracking: 0.06em;
+  --philo-tagline-3-leading: 1.42;
   --philo-tagline-3-color: rgba(165, 160, 173, 0.78);
 
   /* 7. Body Text 1 */
-  --philo-body-1-size: clamp(0.9375rem, 0.3vw + 0.86rem, 1.0625rem);
-  --philo-body-1-weight: 300;
-  --philo-body-1-tracking: 0em;
-  --philo-body-1-leading: 1.65;
+  --philo-body-1-size: clamp(0.875rem, 0.16vw + 0.84rem, 0.95rem);
+  --philo-body-1-weight: 400;
+  --philo-body-1-tracking: -0.004em;
+  --philo-body-1-leading: 1.72;
   --philo-body-1-color: #d8d4df;
 
   /* 8. Body Text 2 */
-  --philo-body-2-size: clamp(0.8125rem, 0.2vw + 0.77rem, 0.9rem);
-  --philo-body-2-weight: 300;
-  --philo-body-2-tracking: 0em;
-  --philo-body-2-leading: 1.6;
+  --philo-body-2-size: clamp(0.82rem, 0.14vw + 0.79rem, 0.9rem);
+  --philo-body-2-weight: 400;
+  --philo-body-2-tracking: -0.002em;
+  --philo-body-2-leading: 1.68;
   --philo-body-2-color: #b5b0be;
 
-  /* Subtle semantic accents for index markers & hairlines */
-  --philo-roman-color: #b48af5;
-  --philo-divider-color: rgba(244, 241, 248, 0.08);
+  /* Monochromatic editorial accents for index markers & hairlines */
+  --philo-roman-color: rgba(244, 241, 248, 0.56);
+  --philo-divider-color: rgba(244, 241, 248, 0.09);
 }
 
 @media (min-width: 768px) {
@@ -446,7 +541,7 @@
 
 /* Reusable 8-tier typography utility classes (opt-in per section) */
 .philo-main-title {
-  font-family: var(--font-philosophy);
+  font-family: var(--font-mono);
   font-size: var(--philo-main-title-size);
   font-weight: var(--philo-main-title-weight);
   letter-spacing: var(--philo-main-title-tracking);
@@ -455,7 +550,7 @@
 }
 
 .philo-subheading-1 {
-  font-family: var(--font-philosophy);
+  font-family: var(--font-mono);
   font-size: var(--philo-subheading-1-size);
   font-weight: var(--philo-subheading-1-weight);
   letter-spacing: var(--philo-subheading-1-tracking);
@@ -464,7 +559,7 @@
 }
 
 .philo-subheading-2 {
-  font-family: var(--font-philosophy);
+  font-family: var(--font-mono);
   font-size: var(--philo-subheading-2-size);
   font-weight: var(--philo-subheading-2-weight);
   letter-spacing: var(--philo-subheading-2-tracking);
@@ -473,7 +568,7 @@
 }
 
 .philo-tagline-1 {
-  font-family: var(--font-philosophy);
+  font-family: var(--font-mono);
   font-size: var(--philo-tagline-1-size);
   font-weight: var(--philo-tagline-1-weight);
   letter-spacing: var(--philo-tagline-1-tracking);
@@ -492,7 +587,7 @@
 }
 
 .philo-tagline-3 {
-  font-family: var(--font-philosophy);
+  font-family: var(--font-mono);
   font-size: var(--philo-tagline-3-size);
   font-weight: var(--philo-tagline-3-weight);
   letter-spacing: var(--philo-tagline-3-tracking);
@@ -719,78 +814,46 @@
 @keyframes caption-blur-glitch-dark {
   0% {
     opacity: 0;
-    transform: translate3d(-2px, 0, 0);
-    filter: blur(4px);
-    text-shadow:
-      -2.2px 0 rgba(199, 162, 242, 0.5),
-      2.2px 0 rgba(125, 211, 252, 0.42);
+    transform: translate3d(-1.5px, 0, 0);
+    filter: blur(3.5px);
   }
-  22% {
-    opacity: 0.78;
-    transform: translate3d(1.6px, 0, 0);
-    filter: blur(1.8px);
-    text-shadow:
-      1.6px 0 rgba(199, 162, 242, 0.36),
-      -1.6px 0 rgba(125, 211, 252, 0.3);
-  }
-  44% {
-    opacity: 0.9;
-    transform: translate3d(-0.9px, 0, 0);
+  42% {
+    opacity: 0.86;
+    transform: translate3d(0.8px, 0, 0);
     filter: blur(0.9px);
-    text-shadow:
-      -1px 0 rgba(199, 162, 242, 0.22),
-      1px 0 rgba(125, 211, 252, 0.18);
   }
-  68% {
+  72% {
     opacity: 0.98;
-    transform: translate3d(0.3px, 0, 0);
-    filter: blur(0.25px);
-    text-shadow: 0 0 rgba(0, 0, 0, 0);
+    transform: translate3d(0.2px, 0, 0);
+    filter: blur(0.2px);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
     filter: blur(0px);
-    text-shadow: none;
   }
 }
 
 @keyframes caption-blur-glitch-light {
   0% {
     opacity: 0;
-    transform: translate3d(-2px, 0, 0);
-    filter: blur(4px);
-    text-shadow:
-      -2px 0 rgba(82, 35, 181, 0.24),
-      2px 0 rgba(14, 116, 144, 0.2);
+    transform: translate3d(-1.5px, 0, 0);
+    filter: blur(3.5px);
   }
-  22% {
-    opacity: 0.8;
-    transform: translate3d(1.6px, 0, 0);
-    filter: blur(1.8px);
-    text-shadow:
-      1.4px 0 rgba(82, 35, 181, 0.18),
-      -1.4px 0 rgba(14, 116, 144, 0.14);
-  }
-  44% {
-    opacity: 0.91;
-    transform: translate3d(-0.9px, 0, 0);
+  42% {
+    opacity: 0.88;
+    transform: translate3d(0.8px, 0, 0);
     filter: blur(0.9px);
-    text-shadow:
-      -0.8px 0 rgba(82, 35, 181, 0.11),
-      0.8px 0 rgba(14, 116, 144, 0.09);
   }
-  68% {
+  72% {
     opacity: 0.98;
-    transform: translate3d(0.3px, 0, 0);
-    filter: blur(0.25px);
-    text-shadow: 0 0 rgba(0, 0, 0, 0);
+    transform: translate3d(0.2px, 0, 0);
+    filter: blur(0.2px);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
     filter: blur(0px);
-    text-shadow: none;
   }
 }
 
@@ -966,39 +1029,40 @@ html.dark[data-specialist-route="true"] body {
 }
 
 .specialist-hero-title {
-  font-family: var(--font-philosophy);
-  font-weight: 300;
-  font-size: clamp(2.85rem, 6.8vw, 5.25rem);
-  line-height: 0.98;
-  letter-spacing: -0.04em;
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: clamp(2.15rem, 5vw, 4.15rem);
+  line-height: 1.08;
+  letter-spacing: -0.024em;
   color: var(--spec-text-primary);
   text-wrap: balance;
 }
 
 .specialist-hero-subtitle {
-  font-family: var(--font-serif);
-  font-style: italic;
+  font-family: var(--font-mono);
+  font-style: normal;
   font-weight: 400;
-  font-size: clamp(1.35rem, 2.8vw, 2.15rem);
-  line-height: 1.2;
+  font-size: clamp(0.95rem, 1.2vw, 1.15rem);
+  line-height: 1.56;
   letter-spacing: -0.005em;
   color: var(--spec-text-secondary);
 }
 
 .specialist-section-title {
-  font-family: var(--font-philosophy);
-  font-weight: 300;
-  font-size: clamp(1.35rem, 2vw, 1.75rem);
-  line-height: 1.2;
-  letter-spacing: -0.025em;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: clamp(1.2rem, 1.5vw, 1.5rem);
+  line-height: 1.24;
+  letter-spacing: -0.015em;
   color: var(--spec-text-primary);
   text-wrap: balance;
 }
 
 .specialist-meta-numeral {
-  font-family: var(--font-display);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.08em;
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: 0.06em;
 }
 
 /* ============================================================================
@@ -1015,17 +1079,17 @@ html.dark[data-specialist-route="true"] body {
 }
 
 /* Standard and tall mobile portrait (e.g. 390x844, 412x915, 430x932):
-   raise the entire certificate + caption composition ~44-50px higher */
+   keep certificate + enlarged editorial caption balanced cleanly above Editorial Index */
 @media (max-width: 639px) and (min-height: 740px) {
   .home-showcase-group {
-    padding-bottom: clamp(9.5rem, 21svh, 13.5rem);
+    padding-bottom: clamp(8.25rem, 19.5svh, 12.25rem);
   }
 }
 
 /* Compact mobile portrait (e.g. 360x640, 375x667) */
 @media (max-width: 639px) and (max-height: 739px) {
   .home-showcase-group {
-    padding-bottom: clamp(2.5rem, 9svh, 4.25rem);
+    padding-bottom: clamp(2rem, 7.5svh, 3.5rem);
   }
 }
 
@@ -1043,7 +1107,7 @@ html.dark[data-specialist-route="true"] body {
 /* Tablet portrait (640px-1023px, e.g. 768x1024) */
 @media (min-width: 640px) and (max-width: 1023px) and (min-height: 600px) {
   .home-showcase-group {
-    padding-bottom: clamp(5.5rem, 15svh, 9rem);
+    padding-bottom: clamp(5rem, 14svh, 8.25rem);
   }
 
   .home-caption-gap {
@@ -1054,7 +1118,7 @@ html.dark[data-specialist-route="true"] body {
 /* Desktop (>= 1024px) */
 @media (min-width: 1024px) and (min-height: 600px) {
   .home-showcase-group {
-    padding-bottom: clamp(3.5rem, 9svh, 5.5rem);
+    padding-bottom: clamp(3.25rem, 8.5svh, 5rem);
   }
 
   .home-caption-gap {

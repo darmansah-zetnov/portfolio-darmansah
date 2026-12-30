@@ -78,7 +78,7 @@ export function PrincipleSection({
           aria-label={number}
           data-editorial-reveal=""
           style={{ '--reveal-delay': '0ms' } as React.CSSProperties}
-          className={`philosophy-display-numeral whitespace-nowrap text-[clamp(3.25rem,10.5vw,5rem)] font-light leading-[0.92] tracking-[0.02em] transition-colors duration-300 min-[1025px]:text-[clamp(4.85rem,6.2vw,5.75rem)] min-[1025px]:leading-[0.84] ${
+          className={`philosophy-display-numeral whitespace-nowrap text-[clamp(3.25rem,10.5vw,5rem)] font-normal leading-[0.92] tracking-[0.02em] transition-colors duration-300 min-[1025px]:text-[clamp(4.85rem,6.2vw,5.75rem)] min-[1025px]:leading-[0.84] ${
             isActive ? 'text-[#F4F1F8]' : 'text-[#F4F1F8]/84'
           }`}
         >
@@ -114,7 +114,7 @@ export function PrincipleSection({
               <h3
                 data-editorial-reveal=""
                 style={{ '--reveal-delay': '80ms' } as React.CSSProperties}
-                className="philosophy-heading mt-[0.35rem] text-[clamp(1.8rem,5.8vw,2.65rem)] font-normal leading-[1.08] tracking-[-0.025em] text-[#F4F1F8] min-[1025px]:mt-0 min-[1025px]:text-[clamp(2.25rem,3.4vw,3rem)] min-[1025px]:font-light"
+                className="philosophy-heading mt-[0.35rem] text-[clamp(1.8rem,5.8vw,2.65rem)] font-medium leading-[1.08] tracking-[-0.028em] text-[#F4F1F8] min-[1025px]:mt-0 min-[1025px]:text-[clamp(2.25rem,3.4vw,3rem)] min-[1025px]:font-medium"
               >
                 {headingTitle}
               </h3>
@@ -137,7 +137,7 @@ export function PrincipleSection({
             >
               <div className="overflow-visible">
                 {!isSemesta && (
-                  <p className="mb-2 text-[0.75rem] font-medium uppercase tracking-[0.18em] text-[#A79EC2] min-[1025px]:mb-2.5 min-[1025px]:text-[11px] min-[1025px]:tracking-[0.2em]">
+                  <p className="type-meta mb-2 text-[10.5px] font-normal tracking-[0.1em] text-[#A5A0AD] min-[1025px]:mb-2.5 min-[1025px]:text-[11px]">
                     {pendingCopy.reflectionLabel}
                   </p>
                 )}
@@ -153,7 +153,7 @@ export function PrincipleSection({
                     <p
                       key={`${principle.id}-${language}`}
                       lang={language}
-                      className="philosophy-body-justify reflection-gradient-text max-w-none overflow-visible text-[clamp(0.84rem,0.8rem+0.2vw,0.98rem)] font-light leading-[1.54] text-[#D4D4D8] min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]"
+                      className="philosophy-body-justify reflection-gradient-text max-w-none overflow-visible text-[clamp(0.875rem,0.16vw+0.84rem,0.96rem)] font-normal leading-[1.6] text-[#D4D4D8] min-[1025px]:max-w-[52ch] min-[1025px]:text-[15px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#D4D4D8]"
                     >
                       {paragraphs.join(' ')}
                     </p>
@@ -161,7 +161,7 @@ export function PrincipleSection({
                 ) : (
                   <p
                     lang={language}
-                    className="philosophy-body-justify reflection-gradient-text max-w-none overflow-visible text-[clamp(0.84rem,0.8rem+0.2vw,0.98rem)] font-light leading-[1.54] text-[#D4D4D8]/80 min-[1025px]:max-w-[52ch] min-[1025px]:text-[14.5px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#C8C5CE]/80"
+                    className="philosophy-body-justify reflection-gradient-text max-w-none overflow-visible text-[clamp(0.875rem,0.16vw+0.84rem,0.96rem)] font-normal leading-[1.6] text-[#D4D4D8]/80 min-[1025px]:max-w-[52ch] min-[1025px]:text-[15px] min-[1025px]:leading-[1.68] min-[1025px]:text-[#D4D4D8]/80"
                   >
                     {pendingCopy.reflectionPending}
                   </p>

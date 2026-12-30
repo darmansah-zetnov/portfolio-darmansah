@@ -478,7 +478,7 @@ export function SiteHeader() {
             <span
               aria-hidden={!labelVisible}
               data-label-visible={labelVisible ? 'true' : 'false'}
-              className={`philosophy-type col-start-1 row-start-1 inline-flex min-h-[44px] items-center text-[14px] font-light leading-none tracking-[-0.04em] text-[#F0EEF2] transition-[transform,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
+              className={`type-subtitle col-start-1 row-start-1 inline-flex min-h-[44px] items-center text-[13.5px] font-normal leading-none tracking-[-0.01em] text-[#F0EEF2] transition-[transform,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
                 !isAtTop
                   ? '-translate-y-full opacity-0'
                   : menuOpen
@@ -500,7 +500,7 @@ export function SiteHeader() {
                   source: 'menu',
                 });
               }}
-              className={`philosophy-type col-start-1 row-start-1 inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] text-[#FFFFFF] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#D4D4D8] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
+              className={`type-nav col-start-1 row-start-1 inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-medium leading-none tracking-[0.06em] text-[#FFFFFF] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#D4D4D8] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
                 menuOpen
                   ? 'pointer-events-auto translate-y-0 opacity-100'
                   : 'pointer-events-none translate-y-1 opacity-0'
@@ -531,7 +531,7 @@ export function SiteHeader() {
                 });
               }
             }}
-            className={`philosophy-type inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
+            className={`type-nav inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-medium leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
               themeWave ? 'delay-[140ms]' : ''
             } ${
               useLightHeaderInk
@@ -560,7 +560,7 @@ export function SiteHeader() {
             aria-pressed={soundEnabled}
             aria-label={soundEnabled ? 'Mute ambient sound' : 'Enable ambient sound'}
             data-sound-enabled={soundEnabled ? 'true' : 'false'}
-            className={`philosophy-type inline-flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap bg-transparent px-0 py-0 text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
+            className={`type-nav inline-flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap bg-transparent px-0 py-0 text-[10.5px] font-medium leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
               themeWave ? 'delay-[140ms]' : ''
             } ${
               useLightHeaderInk
@@ -600,7 +600,7 @@ export function SiteHeader() {
             aria-controls="site-navigation-overlay"
             aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             data-nav-visible={navVisible ? 'true' : 'false'}
-            className={`site-nav-trigger philosophy-type inline-grid min-h-[44px] min-w-[44px] cursor-pointer items-center justify-items-end bg-transparent pl-1 pr-0 py-0 text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
+            className={`site-nav-trigger type-nav inline-grid min-h-[44px] min-w-[44px] cursor-pointer items-center justify-items-end bg-transparent pl-1 pr-0 py-0 text-[10.5px] font-medium leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
               themeWave ? 'delay-[140ms]' : ''
             } ${
               useLightHeaderInk
@@ -791,7 +791,7 @@ export function SiteHeader() {
                           target="_blank"
                           rel="noopener noreferrer"
                           tabIndex={menuOpen ? 0 : -1}
-                          className={`inline-flex touch-manipulation items-center font-light text-[14px] leading-[1.25] tracking-[-0.01em] opacity-[0.82] transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 md:text-[14.5px] ${
+                          className={`inline-flex touch-manipulation items-center font-normal text-[14px] leading-[1.3] tracking-[-0.005em] opacity-[0.82] transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 md:text-[14.5px] ${
                             useLightOverlay ? 'text-[#0D0F14]' : 'text-[#F0EEF2]'
                           }`}
                         >
@@ -800,7 +800,7 @@ export function SiteHeader() {
                       ) : (
                         <span
                           aria-disabled="true"
-                          className={`inline-flex select-none items-center font-light text-[14px] leading-[1.25] tracking-[-0.01em] opacity-[0.82] transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] md:text-[14.5px] ${
+                          className={`inline-flex select-none items-center font-normal text-[14px] leading-[1.3] tracking-[-0.005em] opacity-[0.82] transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] md:text-[14.5px] ${
                             useLightOverlay ? 'text-[#0D0F14]' : 'text-[#F0EEF2]'
                           }`}
                         >
@@ -840,7 +840,7 @@ export function SiteHeader() {
                       ? 'Lights on (light theme). Turn lights off for dark theme.'
                       : 'Lights off (dark theme). Turn lights on for light theme.'
                   }
-                  className="philosophy-type group inline-flex cursor-pointer items-center gap-1.5 bg-transparent px-0 py-1 text-[11.5px] font-light leading-[1.25] tracking-[0.04em] transition-colors duration-300 sm:text-[12px]"
+                  className="type-control group inline-flex cursor-pointer items-center gap-1.5 bg-transparent px-0 py-1 text-[11px] font-medium leading-[1.25] tracking-[0.06em] transition-colors duration-300 sm:text-[11.5px]"
                 >
                   <span
                     className={`transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -871,7 +871,7 @@ export function SiteHeader() {
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
                   tabIndex={menuOpen ? 0 : -1}
-                  className={`inline-flex min-h-[44px] touch-manipulation items-center font-light text-[14px] tracking-[0.01em] opacity-[0.82] transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 sm:text-[15px] ${
+                  className={`inline-flex min-h-[44px] touch-manipulation items-center font-normal text-[14px] tracking-[0em] opacity-[0.82] transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 sm:text-[15px] ${
                     useLightOverlay ? 'text-[#0D0F14]' : 'text-[#F0EEF2]'
                   }`}
                 >
@@ -881,7 +881,7 @@ export function SiteHeader() {
                 </a>
               ) : (
                 <span
-                  className={`inline-flex min-h-[44px] items-center font-light text-[14px] tracking-[0.01em] opacity-[0.82] transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:text-[15px] ${
+                  className={`inline-flex min-h-[44px] items-center font-normal text-[14px] tracking-[0em] opacity-[0.82] transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:text-[15px] ${
                     useLightOverlay ? 'text-[#0D0F14]' : 'text-[#F0EEF2]'
                   }`}
                 >

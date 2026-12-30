@@ -46,6 +46,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useSound } from '../../context/SoundContext';
 import { useTheme } from '../../context/ThemeContext';
 import { CertificatePlate, StationaryCornerFrame } from './CertificatePlate';
+import { HomeFooterSignature } from './HomeFooterSignature';
 import {
   WebGLFlagStage,
   type WebGLFlagStageHandle,
@@ -1454,13 +1455,13 @@ export function CertificateGallery({
                       return true;
                     },
                   })}
-                  className={`relative z-10 flex h-[21px] w-full cursor-pointer items-center justify-between gap-2 no-underline transition-colors duration-300 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[#C7A2F2] sm:h-[23px] ${rowColor}`}
+                  className={`relative z-10 flex h-[21px] w-full cursor-pointer items-center justify-between gap-2 no-underline transition-colors duration-300 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-2 ${isLight ? 'focus-visible:outline-[#0D0F14]' : 'focus-visible:outline-[#F4F1F8]'} sm:h-[23px] ${rowColor}`}
                 >
                   <span
                     ref={(el) => {
                       leftLabelRefs.current[rowIdx] = el;
                     }}
-                    className="flex h-full items-center whitespace-nowrap px-1.5 text-left text-[11px] font-normal uppercase leading-none tracking-[0.06em] will-change-transform sm:px-2 sm:text-[12px]"
+                    className="type-meta flex h-full items-center whitespace-nowrap px-1.5 text-left text-[10.5px] font-normal leading-none tracking-[0.06em] will-change-transform sm:px-2 sm:text-[11px]"
                   >
                     {category.indexLabel}
                   </span>
@@ -1469,7 +1470,7 @@ export function CertificateGallery({
                     ref={(el) => {
                       rightLabelRefs.current[rowIdx] = el;
                     }}
-                    className="flex h-full items-center whitespace-nowrap px-1.5 text-right text-[11px] font-normal uppercase leading-none tracking-[0.06em] will-change-transform sm:px-2 sm:text-[12px]"
+                    className="type-meta flex h-full items-center whitespace-nowrap px-1.5 text-right text-[10.5px] font-normal leading-none tracking-[0.06em] will-change-transform sm:px-2 sm:text-[11px]"
                   >
                     {category.indexMeta}
                   </span>
@@ -1486,13 +1487,13 @@ export function CertificateGallery({
                   className="pointer-events-none absolute inset-0 z-20 flex h-full w-full items-center justify-between gap-2 will-change-transform"
                 >
                   <span
-                    className={`flex h-full items-center whitespace-nowrap px-1.5 text-left text-[11px] font-normal uppercase leading-none tracking-[0.06em] sm:px-2 sm:text-[12px] ${invertedCapClass}`}
+                    className={`type-meta flex h-full items-center whitespace-nowrap px-1.5 text-left text-[10.5px] font-normal leading-none tracking-[0.06em] sm:px-2 sm:text-[11px] ${invertedCapClass}`}
                   >
                     {category.indexLabel}
                   </span>
 
                   <span
-                    className={`flex h-full items-center whitespace-nowrap px-1.5 text-right text-[11px] font-normal uppercase leading-none tracking-[0.06em] sm:px-2 sm:text-[12px] ${invertedCapClass}`}
+                    className={`type-meta flex h-full items-center whitespace-nowrap px-1.5 text-right text-[10.5px] font-normal leading-none tracking-[0.06em] sm:px-2 sm:text-[11px] ${invertedCapClass}`}
                   >
                     {category.indexMeta}
                   </span>
@@ -1515,7 +1516,7 @@ export function CertificateGallery({
         data-active-index={activeIndex}
         data-sync-state={isSyncingReturnFocus ? 'syncing' : 'settled'}
         onKeyDown={handleKeyDown}
-        className={`relative isolate z-0 flex h-full w-full flex-col justify-between overflow-hidden overscroll-none pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] sm:pb-7 sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
+        className={`relative isolate z-0 flex h-full w-full flex-col justify-between overflow-hidden overscroll-none pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] sm:pb-5 sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
           isStageVisible ? 'opacity-100' : 'opacity-0'
         }`}
       >
@@ -1530,7 +1531,7 @@ export function CertificateGallery({
                 to={activeItem.route}
                 onClick={createLinkClickHandler(activeItem.route)}
                 aria-label={`${activeEntry.indexLabel} ${getAchievementText(activeItem.title, language)}`}
-                className={`block focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 focus-visible:outline-[#C7A2F2] ${
+                className={`block focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#0D0F14]' : 'focus-visible:outline-[#F4F1F8]'} ${
                   certIntroPhase === 'hidden' ? 'invisible' : ''
                 }`}
               >
@@ -1557,14 +1558,17 @@ export function CertificateGallery({
               style={{ width: `${panelWidthPx}px` }}
             >
               {renderCaption(
-                `philosophy-heading text-[clamp(1.0625rem,0.45vw+0.96rem,1.3125rem)] font-medium leading-[1.28] tracking-[-0.02em] text-balance ${primaryText}`,
-                `mt-2 max-w-[56ch] text-[clamp(0.8125rem,0.18vw+0.78rem,0.9375rem)] font-light leading-[1.6] tracking-[0em] ${mutedText}`
+                `type-cert-title ${primaryText}`,
+                `type-cert-desc mt-2.5 max-w-[54ch] ${mutedText}`
               )}
             </div>
           </div>
         </div>
 
-        <div className="relative z-20 w-full shrink-0 px-4 sm:px-7">{renderEditorialIndex()}</div>
+        <div className="relative z-20 w-full shrink-0 px-4 sm:px-7">
+          {renderEditorialIndex()}
+          <HomeFooterSignature theme={theme} />
+        </div>
       </section>
     );
   }
@@ -1580,7 +1584,7 @@ export function CertificateGallery({
       data-sync-state={isSyncingReturnFocus ? 'syncing' : 'settled'}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className={`relative isolate z-0 flex h-full w-full flex-col justify-between overflow-hidden overscroll-none pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] focus:outline-none sm:pb-7 sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
+      className={`relative isolate z-0 flex h-full w-full flex-col justify-between overflow-hidden overscroll-none pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] focus:outline-none sm:pb-5 sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
         frameOverlayActive ? '' : 'transition-opacity duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
       } ${isStageVisible ? 'opacity-100' : 'opacity-0'}`}
     >
@@ -1650,7 +1654,7 @@ export function CertificateGallery({
                           },
                         })}
                         aria-label={`${ariaTitle} ${getAchievementText(item.ctaLabel, language)}`}
-                        className="absolute inset-0 z-10 block cursor-pointer focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 focus-visible:outline-[#C7A2F2]"
+                        className={`absolute inset-0 z-10 block cursor-pointer focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#0D0F14]' : 'focus-visible:outline-[#F4F1F8]'}`}
                       />
                     ) : (
                       <button
@@ -1663,7 +1667,7 @@ export function CertificateGallery({
                           });
                         }}
                         aria-label={ariaTitle}
-                        className="absolute inset-0 z-10 block w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 focus-visible:outline-[#C7A2F2]"
+                        className={`absolute inset-0 z-10 block w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#0D0F14]' : 'focus-visible:outline-[#F4F1F8]'}`}
                       />
                     )}
                   </div>
@@ -1712,15 +1716,18 @@ export function CertificateGallery({
             style={{ width: `${panelWidthPx}px` }}
           >
             {renderCaption(
-              `philosophy-heading text-[clamp(1.0625rem,0.45vw+0.96rem,1.3125rem)] font-medium leading-[1.28] tracking-[-0.02em] text-balance transition-colors duration-500 ${primaryText}`,
-              `mt-2 max-w-[56ch] text-[clamp(0.8125rem,0.18vw+0.78rem,0.9375rem)] font-light leading-[1.6] tracking-[0em] transition-colors duration-500 ${mutedText}`
+              `type-cert-title transition-colors duration-500 ${primaryText}`,
+              `type-cert-desc mt-2.5 max-w-[54ch] transition-colors duration-500 ${mutedText}`
             )}
           </div>
         </div>
       </div>
 
-      {/* Bottom Editorial Index & barcode loading indicator lowered cleanly near bottom margin */}
-      <div className="relative z-20 w-full shrink-0 px-4 sm:px-7">{renderEditorialIndex()}</div>
+      {/* Bottom Editorial Index & minimal 2027 edition signature aligned to global navbar */}
+      <div className="relative z-20 w-full shrink-0 px-4 sm:px-7">
+        {renderEditorialIndex()}
+        <HomeFooterSignature theme={theme} />
+      </div>
     </section>
   );
 }

@@ -62,10 +62,10 @@ export function LeadershipContentSection({ section, language }: LeadershipConten
                 <dl className="mt-1 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-[var(--spec-border-subtle)] pt-3 sm:grid-cols-3">
                   {metadata.map((field) => (
                     <div key={`${entry.id}-meta-${field.label}`} className="flex flex-col gap-0.5">
-                      <dt className="text-[10px] font-normal uppercase tracking-[0.14em] text-[var(--spec-text-muted)]">
+                      <dt className="type-meta text-[10px] font-normal tracking-[0.08em] text-[var(--spec-text-muted)]">
                         {field.label}
                       </dt>
-                      <dd className="text-[12px] font-normal text-[var(--spec-text-primary)] tabular-nums">
+                      <dd className="type-meta text-[11.5px] font-normal normal-case tracking-[0.02em] text-[var(--spec-text-primary)]">
                         {field.value}
                       </dd>
                     </div>

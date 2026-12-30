@@ -428,11 +428,11 @@ export function LeadershipMediaViewer({
       <div className="relative z-10 flex items-center justify-between gap-6">
         <div className="flex min-w-0 items-baseline gap-4">
           {hasMultiple ? (
-            <span className="shrink-0 text-[11px] font-normal uppercase tracking-[0.14em] text-[var(--spec-text-muted)] tabular-nums">
+            <span className="type-meta shrink-0 text-[10.5px] font-normal tracking-[0.08em] text-[var(--spec-text-muted)]">
               {String(safeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
             </span>
           ) : null}
-          <span className="truncate text-[12px] font-normal tracking-[0.005em] text-[var(--spec-text-primary)]">
+          <span className="type-heading truncate text-[13.5px] font-medium tracking-[-0.015em] text-[var(--spec-text-primary)]">
             {artifact.title[language]}
           </span>
         </div>
@@ -443,7 +443,7 @@ export function LeadershipMediaViewer({
               type="button"
               data-sound-custom="true"
               onClick={handleResetZoom}
-              className="cursor-pointer text-[11px] font-normal uppercase tracking-[0.14em] text-[var(--spec-text-muted)] transition-colors duration-200 hover:text-[var(--spec-text-primary)] focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
+              className="type-control cursor-pointer text-[10.5px] font-medium tracking-[0.06em] text-[var(--spec-text-muted)] transition-colors duration-200 hover:text-[var(--spec-text-primary)] focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
             >
               {resetLabel}
             </button>
@@ -458,7 +458,7 @@ export function LeadershipMediaViewer({
                 ? `Ubah pembesaran (${zoomPercent})`
                 : `Change zoom (${zoomPercent})`
             }
-            className="cursor-pointer text-[11px] font-normal uppercase tracking-[0.14em] text-[var(--spec-text-secondary)] tabular-nums transition-colors duration-200 hover:text-[var(--spec-text-primary)] focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
+            className="type-meta cursor-pointer text-[10.5px] font-normal tracking-[0.08em] text-[var(--spec-text-secondary)] transition-colors duration-200 hover:text-[var(--spec-text-primary)] focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
           >
             {zoomPercent}
           </button>
@@ -468,7 +468,7 @@ export function LeadershipMediaViewer({
             type="button"
             data-sound-custom="true"
             onClick={handleClose}
-            className="cursor-pointer text-[11px] font-normal uppercase tracking-[0.16em] text-[var(--spec-text-primary)] transition-opacity duration-200 hover:opacity-65 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
+            className="type-control cursor-pointer text-[10.5px] font-medium tracking-[0.06em] text-[var(--spec-text-primary)] transition-opacity duration-200 hover:opacity-65 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
           >
             {closeLabel}
           </button>
@@ -524,11 +524,11 @@ export function LeadershipMediaViewer({
 
       {/* Minimal footer caption & optional multi-item navigation */}
       <div className="relative z-10 flex flex-wrap items-baseline justify-between gap-4">
-        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[11px] font-normal tracking-[0.04em] text-[var(--spec-text-secondary)]">
+        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[12px] font-normal text-[var(--spec-text-secondary)]">
           {issuerText ? <span>{issuerText}</span> : null}
-          {yearText ? <span className="tabular-nums text-[var(--spec-text-muted)]">{yearText}</span> : null}
+          {yearText ? <span className="type-meta text-[10.5px] tracking-[0.06em] text-[var(--spec-text-muted)]">{yearText}</span> : null}
           {artifact.naturalWidth && artifact.naturalHeight ? (
-            <span className="tabular-nums text-[var(--spec-text-muted)]">
+            <span className="type-meta text-[10.5px] normal-case tracking-[0.04em] text-[var(--spec-text-muted)]">
               {artifact.naturalWidth} × {artifact.naturalHeight}
             </span>
           ) : null}
@@ -540,7 +540,7 @@ export function LeadershipMediaViewer({
               type="button"
               data-sound-custom="true"
               onClick={() => handleStep(-1)}
-              className="cursor-pointer text-[11px] font-normal uppercase tracking-[0.14em] text-[var(--spec-text-secondary)] transition-colors duration-200 hover:text-[var(--spec-text-primary)] focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
+              className="type-control cursor-pointer text-[10.5px] font-medium tracking-[0.06em] text-[var(--spec-text-secondary)] transition-colors duration-200 hover:text-[var(--spec-text-primary)] focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
             >
               {prevLabel}
             </button>
@@ -548,7 +548,7 @@ export function LeadershipMediaViewer({
               type="button"
               data-sound-custom="true"
               onClick={() => handleStep(1)}
-              className="cursor-pointer text-[11px] font-normal uppercase tracking-[0.14em] text-[var(--spec-text-secondary)] transition-colors duration-200 hover:text-[var(--spec-text-primary)] focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
+              className="type-control cursor-pointer text-[10.5px] font-medium tracking-[0.06em] text-[var(--spec-text-secondary)] transition-colors duration-200 hover:text-[var(--spec-text-primary)] focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
             >
               {nextLabel}
             </button>

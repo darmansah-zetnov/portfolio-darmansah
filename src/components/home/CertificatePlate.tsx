@@ -170,24 +170,24 @@ function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
 
   return (
     <div
-      className={`relative flex h-full w-full flex-col justify-between overflow-hidden px-[5.5cqw] py-[5.2cqw] transition-colors duration-500 [container-type:inline-size] [font-family:var(--font-philosophy)] ${surfaceClass}`}
+      className={`relative flex h-full w-full flex-col justify-between overflow-hidden px-[5.5cqw] py-[5.2cqw] transition-colors duration-500 [container-type:inline-size] [font-family:var(--font-body)] ${surfaceClass}`}
       role="group"
       aria-label="ENGINEERING Technical Editorial Document In Progress"
     >
       {/* Main Editorial Hero */}
       <div className="flex flex-col items-start">
         <span
-          className={`whitespace-nowrap text-[3.25cqw] font-semibold uppercase leading-none tracking-[0.05em] transition-colors duration-500 ${statusColorClass}`}
+          className={`whitespace-nowrap text-[2.5cqw] font-medium uppercase leading-none tracking-[0.06em] transition-colors duration-500 [font-family:var(--font-mono)] ${statusColorClass}`}
         >
           CYBERSECURITY LEARNING IN PROGRESS
         </span>
 
-        <h2 className="mt-[1.1cqw] whitespace-nowrap text-[8.6cqw] font-light leading-[0.92] tracking-[-0.042em]">
+        <h2 className="mt-[1.3cqw] whitespace-nowrap text-[7.8cqw] font-normal leading-[0.98] tracking-[-0.02em] [font-family:var(--font-mono)]">
           ENGINEERING
         </h2>
 
         <p
-          className={`mt-[2.1cqw] max-w-[54cqw] text-[2.55cqw] font-normal leading-[1.38] tracking-[-0.006em] transition-colors duration-500 [text-wrap:balance] ${taglineColorClass}`}
+          className={`mt-[2.1cqw] max-w-[54cqw] text-[2.4cqw] font-normal leading-[1.46] tracking-[-0.004em] transition-colors duration-500 [text-wrap:balance] ${taglineColorClass}`}
         >
           Building technical foundations through systems thinking and problem solving.
         </p>
@@ -198,7 +198,7 @@ function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
         {/* Certification Goals: 4 official target organization/certification logos */}
         <div className="min-w-0">
           <span
-            className={`block whitespace-nowrap text-[2.45cqw] font-semibold uppercase leading-none tracking-[0.07em] transition-colors duration-500 ${sectionLabelColorClass}`}
+            className={`block whitespace-nowrap text-[2.15cqw] font-medium uppercase leading-none tracking-[0.065em] transition-colors duration-500 [font-family:var(--font-mono)] ${sectionLabelColorClass}`}
           >
             CERTIFICATION GOALS
           </span>
@@ -225,7 +225,7 @@ function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
         {/* Learning Ecosystem: 5 official platform & OS logos */}
         <div className="min-w-0">
           <span
-            className={`block whitespace-nowrap text-[2.45cqw] font-semibold uppercase leading-none tracking-[0.07em] transition-colors duration-500 ${sectionLabelColorClass}`}
+            className={`block whitespace-nowrap text-[2.15cqw] font-medium uppercase leading-none tracking-[0.065em] transition-colors duration-500 [font-family:var(--font-mono)] ${sectionLabelColorClass}`}
           >
             LEARNING ECOSYSTEM
           </span>

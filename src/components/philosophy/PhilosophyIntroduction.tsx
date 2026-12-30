@@ -31,7 +31,7 @@ export function PhilosophyIntroduction({ language }: PhilosophyIntroductionProps
             <p
               data-editorial-reveal=""
               style={{ '--reveal-delay': '90ms' } as React.CSSProperties}
-              className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#C7A2F2]"
+              className="type-meta text-[10.5px] font-normal tracking-[0.1em] text-[#A5A0AD]"
             >
               {PHILOSOPHY_PREFACE.eyebrow}
             </p>
@@ -46,7 +46,7 @@ export function PhilosophyIntroduction({ language }: PhilosophyIntroductionProps
                 className={
                   index === 0
                     ? 'philosophy-italic text-[clamp(1.25rem,2.2vw,1.6rem)] font-normal leading-[1.42] text-[#F4F1F8]'
-                    : 'break-normal text-justify text-[13.5px] font-light leading-[1.65] text-[#C8C5CE] sm:text-[14px] lg:text-[14.5px]'
+                    : 'break-normal text-justify text-[13.5px] font-normal leading-[1.65] text-[#D4D4D8] sm:text-[14px] lg:text-[14.5px]'
                 }
               >
                 {text}

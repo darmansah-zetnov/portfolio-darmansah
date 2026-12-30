@@ -989,20 +989,20 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
             <h1 className="flex w-full flex-col items-start drop-shadow-[0_8px_32px_rgba(0,0,0,0.92)]">
               <span
                 ref={headlineLeadRef}
-                className="philosophy-hero-lead block self-start whitespace-nowrap text-left text-[clamp(2.65rem,11.7vw,8.75rem)]"
+                className="philosophy-hero-lead block self-start whitespace-nowrap text-left text-[clamp(2rem,8.5vw,6.8rem)]"
               >
                 {PHILOSOPHY_HERO.headlineLead}
               </span>
               <span
                 ref={headlineEmphasisRef}
-                className="philosophy-hero-emphasis mt-[0.02em] block self-start whitespace-nowrap pl-[0.15em] text-left text-[clamp(2.2rem,9.5vw,6.9rem)]"
+                className="philosophy-hero-emphasis mt-[0.04em] block self-start whitespace-nowrap pl-[0.15em] text-left text-[clamp(1.75rem,7.2vw,5.6rem)]"
               >
                 {PHILOSOPHY_HERO.headlineEmphasis}
               </span>
             </h1>
             <p
               ref={taglineRef}
-              className="philosophy-type mt-[clamp(1.1rem,2.2svh,1.75rem)] max-md:mt-[calc(clamp(1.1rem,2.2svh,1.75rem)+10px)] text-left text-[clamp(0.9375rem,0.35vw+0.84rem,1.0625rem)] font-light not-italic leading-[1.5] text-[#F4F1F8]/[0.72] drop-shadow-[0_4px_18px_rgba(0,0,0,0.92)]"
+              className="philosophy-type mt-[clamp(1.1rem,2.2svh,1.75rem)] max-md:mt-[calc(clamp(1.1rem,2.2svh,1.75rem)+10px)] text-left text-[clamp(0.9375rem,0.3vw+0.86rem,1.0625rem)] font-normal not-italic leading-[1.58] text-[#F4F1F8]/[0.76] drop-shadow-[0_4px_18px_rgba(0,0,0,0.92)]"
             >
               <span
                 style={{
@@ -1036,7 +1036,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
               {/* Invisible layout & accessible paragraph matching exact native wrapping */}
               <p
                 ref={stage2TextRef}
-                className="w-full text-left text-[clamp(1.22rem,5.2vw,1.62rem)] font-light leading-[1.24] tracking-[-0.02em] text-transparent select-none sm:text-[clamp(1.55rem,3.3vw,2.05rem)] sm:leading-[1.2] lg:text-[clamp(1.6rem,min(2.45vw,3.9vh),2.45rem)] lg:leading-[1.18]"
+                className="w-full text-left text-[clamp(1.05rem,4.1vw,1.38rem)] font-normal leading-[1.34] tracking-[-0.014em] text-transparent select-none [font-family:var(--font-mono)] sm:text-[clamp(1.3rem,2.6vw,1.72rem)] sm:leading-[1.3] lg:text-[clamp(1.35rem,min(2vw,3.3vh),2rem)] lg:leading-[1.28]"
               >
                 {paragraphs[0]}
               </p>
@@ -1044,7 +1044,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
               {/* Dynamic real-line layers: strictly hidden ahead, soft 4.2px blur at edge, razor sharp behind */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 w-full text-left text-[clamp(1.22rem,5.2vw,1.62rem)] font-light leading-[1.24] tracking-[-0.02em] text-[#EDEAF4] sm:text-[clamp(1.55rem,3.3vw,2.05rem)] sm:leading-[1.2] lg:text-[clamp(1.6rem,min(2.45vw,3.9vh),2.45rem)] lg:leading-[1.18]"
+                className="pointer-events-none absolute inset-0 w-full text-left text-[clamp(1.05rem,4.1vw,1.38rem)] font-normal leading-[1.34] tracking-[-0.014em] text-[#EDEAF4] [font-family:var(--font-mono)] sm:text-[clamp(1.3rem,2.6vw,1.72rem)] sm:leading-[1.3] lg:text-[clamp(1.35rem,min(2vw,3.3vh),2rem)] lg:leading-[1.28]"
               >
                 {stage2Lines.map((line, idx) => {
                   const gradientSliceStyle = {
@@ -1101,7 +1101,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
       >
         <p
           ref={stage3TextRef}
-          className="relative w-full max-w-full origin-left text-left text-[clamp(1.18rem,4.9vw,1.56rem)] font-light leading-[1.23] tracking-[-0.02em] text-[#EDEAF4] sm:max-w-[600px] sm:text-[clamp(1.5rem,3.1vw,1.95rem)] sm:leading-[1.2] md:max-w-[660px] lg:max-w-[780px] lg:text-[clamp(1.55rem,min(2.35vw,3.8vh),2.35rem)] lg:leading-[1.18] xl:max-w-[840px]"
+          className="relative w-full max-w-full origin-left text-left text-[clamp(1.02rem,3.9vw,1.34rem)] font-normal leading-[1.34] tracking-[-0.014em] text-[#EDEAF4] [font-family:var(--font-mono)] sm:max-w-[600px] sm:text-[clamp(1.28rem,2.5vw,1.68rem)] sm:leading-[1.3] md:max-w-[660px] lg:max-w-[780px] lg:text-[clamp(1.32rem,min(1.95vw,3.2vh),1.92rem)] lg:leading-[1.28] xl:max-w-[840px]"
         >
           {stage3Words.map((word, idx) => (
             <span key={`${language}-s3w-${idx}`}>
@@ -1131,7 +1131,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
       >
         <p
           ref={stage4TextRef}
-          className="relative w-full max-w-full origin-left text-left text-[clamp(1.22rem,5.2vw,1.62rem)] font-light leading-[1.24] tracking-[-0.02em] text-[#EDEAF4] sm:max-w-[560px] sm:text-[clamp(1.55rem,3.3vw,2.05rem)] sm:leading-[1.2] md:max-w-[640px] lg:max-w-[740px] lg:text-[clamp(1.6rem,min(2.45vw,3.9vh),2.45rem)] lg:leading-[1.18] xl:max-w-[820px]"
+          className="relative w-full max-w-full origin-left text-left text-[clamp(1.05rem,4.1vw,1.38rem)] font-normal leading-[1.34] tracking-[-0.014em] text-[#EDEAF4] [font-family:var(--font-mono)] sm:max-w-[560px] sm:text-[clamp(1.3rem,2.6vw,1.72rem)] sm:leading-[1.3] md:max-w-[640px] lg:max-w-[740px] lg:text-[clamp(1.35rem,min(2vw,3.3vh),2rem)] lg:leading-[1.28] xl:max-w-[820px]"
         >
           {stage4Words.map((word, idx) => (
             <span key={`${language}-s4w-${idx}`}>

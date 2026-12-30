@@ -358,7 +358,7 @@ export function LeadershipDepthOfFieldGallery({
               <div className="flex flex-col gap-2">
                 {title ? (
                   <div ref={titleRef} className={reducedMotion ? '' : 'will-change-[transform,opacity]'}>
-                    <h2 className="text-[clamp(1.375rem,2.1vw,1.9rem)] font-light leading-[1.18] tracking-[-0.022em] text-[var(--spec-text-primary)]">
+                    <h2 className="type-heading text-[clamp(1.45rem,2.1vw,1.95rem)] font-medium leading-[1.16] tracking-[-0.025em] text-[var(--spec-text-primary)]">
                       {title}
                     </h2>
                   </div>
@@ -367,7 +367,7 @@ export function LeadershipDepthOfFieldGallery({
                 {issuer ? (
                   <p
                     ref={issuerRef}
-                    className={`text-[14px] font-light leading-[1.5] text-[var(--spec-text-secondary)] ${
+                    className={`text-[14.5px] font-normal leading-[1.5] text-[var(--spec-text-secondary)] ${
                       reducedMotion ? '' : 'will-change-[transform,opacity]'
                     }`}
                   >
@@ -376,7 +376,7 @@ export function LeadershipDepthOfFieldGallery({
                 ) : null}
 
                 {description ? (
-                  <p className="mt-1.5 max-w-[42ch] text-[14px] font-light leading-[1.65] text-[var(--spec-text-secondary)]">
+                  <p className="type-body mt-1.5 max-w-[44ch] text-[var(--spec-text-secondary)]">
                     {description}
                   </p>
                 ) : null}
@@ -391,10 +391,10 @@ export function LeadershipDepthOfFieldGallery({
                 >
                   {metadata.map((field) => (
                     <div key={`${activeArtifact.id}-${field.label}`} className="flex min-w-0 flex-col gap-1">
-                      <dt className="text-[10px] font-normal uppercase tracking-[0.14em] text-[var(--spec-text-muted)]">
+                      <dt className="type-meta text-[10px] font-normal tracking-[0.08em] text-[var(--spec-text-muted)]">
                         {field.label}
                       </dt>
-                      <dd className="break-words text-[12px] font-normal leading-[1.4] text-[var(--spec-text-primary)] tabular-nums">
+                      <dd className="type-meta break-words text-[11.5px] font-normal normal-case leading-[1.4] tracking-[0.02em] text-[var(--spec-text-primary)]">
                         {field.value}
                       </dd>
                     </div>
@@ -411,7 +411,7 @@ export function LeadershipDepthOfFieldGallery({
                     onInspect(0, event.currentTarget);
                   }}
                   aria-label={inspectAriaLabel}
-                  className="leadership-inspect-btn inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center px-7 text-[11px] font-medium uppercase tracking-[0.16em] sm:w-auto focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
+                  className="leadership-inspect-btn type-control inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center px-7 text-[11px] font-medium tracking-[0.06em] sm:w-auto focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
                 >
                   {inspectLabel}
                 </button>
@@ -484,17 +484,17 @@ export function LeadershipDepthOfFieldGallery({
             <div className="flex flex-wrap items-end justify-between gap-6 border-t border-[var(--spec-border-subtle)] pt-5">
               <div className="flex flex-col gap-1.5">
                 {indexLabel ? (
-                  <span className="text-[10.5px] font-normal uppercase tracking-[0.14em] text-[var(--spec-text-muted)] tabular-nums">
+                  <span className="type-meta text-[10.5px] font-normal tracking-[0.08em] text-[var(--spec-text-muted)]">
                     {indexLabel}
                   </span>
                 ) : null}
                 {title ? (
-                  <h2 className="text-[clamp(1.25rem,1.9vw,1.65rem)] font-light leading-[1.2] tracking-[-0.02em] text-[var(--spec-text-primary)]">
+                  <h2 className="type-heading text-[clamp(1.3rem,1.9vw,1.7rem)] font-medium leading-[1.18] tracking-[-0.022em] text-[var(--spec-text-primary)]">
                     {title}
                   </h2>
                 ) : null}
                 {issuer ? (
-                  <p className="text-[13px] font-light text-[var(--spec-text-secondary)]">
+                  <p className="text-[14px] font-normal text-[var(--spec-text-secondary)]">
                     {issuer}
                   </p>
                 ) : null}
@@ -505,10 +505,10 @@ export function LeadershipDepthOfFieldGallery({
                   <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
                     {metadata.map((field) => (
                       <div key={`${activeArtifact.id}-${field.label}`} className="flex flex-col gap-0.5">
-                        <dt className="text-[9.5px] font-normal uppercase tracking-[0.14em] text-[var(--spec-text-muted)]">
+                        <dt className="type-meta text-[9.5px] font-normal tracking-[0.08em] text-[var(--spec-text-muted)]">
                           {field.label}
                         </dt>
-                        <dd className="text-[11.5px] font-normal text-[var(--spec-text-primary)] tabular-nums">
+                        <dd className="type-meta text-[11px] font-normal normal-case tracking-[0.02em] text-[var(--spec-text-primary)]">
                           {field.value}
                         </dd>
                       </div>
@@ -524,7 +524,7 @@ export function LeadershipDepthOfFieldGallery({
                     onInspect(activeIndex, event.currentTarget);
                   }}
                   aria-label={inspectAriaLabel}
-                  className="leadership-inspect-btn inline-flex min-h-[44px] cursor-pointer items-center justify-center px-6 text-[11px] font-medium uppercase tracking-[0.16em] focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
+                  className="leadership-inspect-btn type-control inline-flex min-h-[44px] cursor-pointer items-center justify-center px-6 text-[11px] font-medium tracking-[0.06em] focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 focus-visible:outline-[var(--spec-focus)]"
                 >
                   {inspectLabel}
                 </button>

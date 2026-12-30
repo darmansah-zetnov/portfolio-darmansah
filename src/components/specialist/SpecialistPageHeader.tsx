@@ -16,10 +16,10 @@ export function SpecialistPageHeader({
 }: SpecialistPageHeaderProps) {
   return (
     <div className="flex flex-col items-start gap-1.5">
-      <span className="specialist-meta-numeral text-[14px] font-normal leading-none text-[var(--spec-text-secondary)]">
+      <span className="specialist-meta-numeral text-[12px] font-normal leading-none text-[var(--spec-text-secondary)]">
         {chapterIndex}
       </span>
-      <span className="text-[11px] font-medium uppercase leading-none tracking-[0.14em] text-[var(--spec-text-secondary)] sm:text-[11.5px]">
+      <span className="type-meta text-[11px] font-normal leading-none tracking-[0.08em] text-[var(--spec-text-secondary)] sm:text-[11.5px]">
         {categoryLabel}
       </span>
     </div>

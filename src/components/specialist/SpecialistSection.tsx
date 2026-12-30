@@ -114,17 +114,17 @@ export function SpecialistEntry({ index, title, meta, children }: SpecialistEntr
               {index}
             </span>
           ) : null}
-          <h3 className="text-[16px] font-normal leading-snug tracking-[-0.01em] text-[var(--spec-text-primary)]">
+          <h3 className="type-heading text-[17px] font-medium leading-snug tracking-[-0.016em] text-[var(--spec-text-primary)]">
             {title}
           </h3>
         </div>
         {meta ? (
-          <span className="text-[12px] font-normal tracking-[0.01em] text-[var(--spec-text-secondary)] tabular-nums">
+          <span className="type-meta text-[11px] font-normal tracking-[0.06em] text-[var(--spec-text-secondary)]">
             {meta}
           </span>
         ) : null}
       </div>
-      <div className="mt-3 max-w-[65ch] text-[15px] font-light leading-[1.65] text-[var(--spec-text-secondary)]">
+      <div className="type-body mt-3 max-w-[65ch] text-[var(--spec-text-secondary)]">
         {children}
       </div>
     </div>

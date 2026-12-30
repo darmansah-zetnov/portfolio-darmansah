@@ -138,7 +138,7 @@ export function SiteFooter() {
         className={`philosophy-type relative z-20 transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${minimalSurface}`}
       >
         <div className="philosophy-container mx-auto max-w-[1440px] pb-[max(2.25rem,calc(1.5rem+env(safe-area-inset-bottom,0px)))] pt-10">
-          <p className="text-[12px] font-light leading-none tracking-[0.01em]">
+          <p className="font-mono text-[11px] font-normal leading-none tracking-[0.04em]">
             {copy.copyright}
           </p>
         </div>
@@ -153,7 +153,7 @@ export function SiteFooter() {
       <div className="philosophy-container mx-auto max-w-[1440px] pb-[max(clamp(2.5rem,5svh,3.5rem),calc(2rem+env(safe-area-inset-bottom,0px)))] pt-[clamp(3.5rem,7svh,5.5rem)]">
         {/* Top editorial metadata line */}
         <p
-          className={`whitespace-nowrap text-[11px] font-medium leading-none tracking-[0.14em] tabular-nums transition-colors duration-[620ms] ${mutedText}`}
+          className={`type-meta whitespace-nowrap text-[11px] font-normal leading-none tracking-[0.08em] transition-colors duration-[620ms] ${mutedText}`}
         >
           {copy.editionLabel}
         </p>
@@ -161,13 +161,13 @@ export function SiteFooter() {
         {/* Preserved personal identity area */}
         <div className="mt-6 sm:mt-7 md:mt-8">
           <p
-            className={`philosophy-heading text-[clamp(2.5rem,5.2vw,4.5rem)] font-light leading-[0.98] tracking-[-0.035em] transition-colors duration-[620ms] ${primaryText}`}
+            className={`type-display text-[clamp(2rem,4.3vw,3.75rem)] font-normal leading-[1.06] tracking-[-0.022em] transition-colors duration-[620ms] ${primaryText}`}
           >
             <span className="block">Jamaludin</span>
             <span className="block">Darmansah</span>
           </p>
           <p
-            className={`mt-5 max-w-[42ch] text-[clamp(0.875rem,0.16vw+0.84rem,0.9375rem)] font-light leading-[1.65] tracking-[-0.006em] transition-colors duration-[620ms] sm:mt-6 ${mutedText}`}
+            className={`type-body mt-5 max-w-[44ch] transition-colors duration-[620ms] sm:mt-6 ${mutedText}`}
           >
             {copy.description}
           </p>
@@ -178,7 +178,7 @@ export function SiteFooter() {
           {/* Left column: vertical publication Index */}
           <div className="md:col-span-6 lg:col-span-5">
             <p
-              className={`philosophy-heading text-[clamp(1.25rem,1.2vw,1.5rem)] font-light leading-[1.15] tracking-[-0.02em] transition-colors duration-[620ms] ${primaryText}`}
+              className={`type-heading text-[clamp(1.25rem,1.2vw,1.5rem)] font-medium leading-[1.15] tracking-[-0.02em] transition-colors duration-[620ms] ${primaryText}`}
             >
               {copy.indexHeading}
             </p>
@@ -209,10 +209,10 @@ export function SiteFooter() {
                                       ? 'text-[#0D0F14] font-normal'
                                       : 'text-[#4A5260] hover:text-[#0D0F14]'
                                   }`
-                                : `focus-visible:outline-[#C7A2F2] ${
+                                : `focus-visible:outline-[#F4F1F8] ${
                                     isActive
-                                      ? 'text-[#C7A2F2]'
-                                      : 'text-[#F4F1F8] hover:text-[#C7A2F2] active:text-[#7027E8]'
+                                      ? 'text-[#F4F1F8] font-medium'
+                                      : 'text-[#A5A0AD] hover:text-[#F4F1F8]'
                                   }`
                           }`
                         }
@@ -220,7 +220,7 @@ export function SiteFooter() {
                         {({ isActive }) => (
                           <>
                             <span
-                              className={`font-numeral text-[12px] leading-none tracking-[0.06em] transition-colors duration-200 ${
+                              className={`type-meta text-[11px] leading-none tracking-[0.06em] transition-colors duration-200 ${
                                 isSpecialistRoute
                                   ? isActive
                                     ? 'text-[var(--spec-text-primary)]'
@@ -230,13 +230,13 @@ export function SiteFooter() {
                                       ? 'text-[#0D0F14]/80'
                                       : 'text-[#5C6472] group-hover:text-[#0D0F14]/80'
                                     : isActive
-                                      ? 'text-[#C7A2F2]/90'
-                                      : 'text-[#A5A0AD]/75 group-hover:text-[#C7A2F2]/90 group-active:text-[#7027E8]'
+                                      ? 'text-[#F4F1F8]'
+                                      : 'text-[#A5A0AD]/75 group-hover:text-[#F4F1F8]'
                               }`}
                             >
                               {route.chapterIndex}
                             </span>
-                            <span className="whitespace-nowrap text-[clamp(0.9375rem,0.18vw+0.88rem,1.0625rem)] font-light leading-[1.3] tracking-[-0.012em]">
+                            <span className="whitespace-nowrap text-[clamp(0.9375rem,0.16vw+0.89rem,1rem)] font-normal leading-[1.4] tracking-[-0.005em]">
                               {label}
                             </span>
                           </>
@@ -252,7 +252,7 @@ export function SiteFooter() {
           {/* Right column: editorial Contact list */}
           <div className="md:col-span-6 lg:col-span-5">
             <p
-              className={`philosophy-heading text-[clamp(1.25rem,1.2vw,1.5rem)] font-light leading-[1.15] tracking-[-0.02em] transition-colors duration-[620ms] ${primaryText}`}
+              className={`type-heading text-[clamp(1.25rem,1.2vw,1.5rem)] font-medium leading-[1.15] tracking-[-0.02em] transition-colors duration-[620ms] ${primaryText}`}
             >
               {copy.contactHeading}
             </p>
@@ -271,12 +271,12 @@ export function SiteFooter() {
                           aria-label={
                             item.external ? `${item.label} (${copy.externalLinkHint})` : item.label
                           }
-                          className={`group inline-flex min-h-[36px] touch-manipulation items-center gap-1.5 py-1 text-[clamp(0.9375rem,0.18vw+0.88rem,1.0625rem)] font-light leading-[1.3] tracking-[-0.012em] opacity-100 transition-colors duration-200 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 ${
+                          className={`group inline-flex min-h-[36px] touch-manipulation items-center gap-1.5 py-1 text-[clamp(0.9375rem,0.16vw+0.89rem,1rem)] font-normal leading-[1.4] tracking-[-0.005em] opacity-100 transition-colors duration-200 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-4 ${
                             isSpecialistRoute
                               ? 'text-[var(--spec-text-secondary)] hover:text-[var(--spec-text-primary)] focus-visible:outline-[var(--spec-focus)]'
                               : isLight
                                 ? 'text-[#4A5260] hover:text-[#0D0F14] focus-visible:outline-[#0D0F14]'
-                                : 'text-[#B8B8B8] hover:text-[#C7A2F2] focus-visible:outline-[#C7A2F2] active:text-[#7027E8]'
+                                : 'text-[#B8B8B8] hover:text-[#F4F1F8] focus-visible:outline-[#F4F1F8]'
                           }`}
                         >
                           <span className="whitespace-nowrap">{item.label}</span>
@@ -288,14 +288,14 @@ export function SiteFooter() {
                                 ? 'text-[var(--spec-text-secondary)] group-hover:text-[var(--spec-text-primary)]'
                                 : isLight
                                   ? 'text-[#4A5260] group-hover:text-[#0D0F14]'
-                                  : 'text-[#B8B8B8] group-hover:text-[#C7A2F2] group-active:text-[#7027E8]'
+                                  : 'text-[#B8B8B8] group-hover:text-[#F4F1F8]'
                             }`}
                           />
                         </a>
                       ) : (
                         <span
                           aria-disabled="true"
-                          className={`inline-flex min-h-[36px] select-none items-center py-1 text-[clamp(0.9375rem,0.18vw+0.88rem,1.0625rem)] font-light leading-[1.3] tracking-[-0.012em] opacity-100 transition-colors duration-[620ms] ${contactText}`}
+                          className={`inline-flex min-h-[36px] select-none items-center py-1 text-[clamp(0.9375rem,0.16vw+0.89rem,1rem)] font-normal leading-[1.4] tracking-[-0.005em] opacity-100 transition-colors duration-[620ms] ${contactText}`}
                         >
                           {item.label}
                         </span>
@@ -310,7 +310,7 @@ export function SiteFooter() {
 
         {/* Bottom colophon copyright */}
         <p
-          className={`mt-12 text-[12px] font-light leading-none tracking-[0.01em] transition-colors duration-[620ms] sm:mt-14 md:mt-16 lg:mt-20 ${subtleText}`}
+          className={`mt-12 font-mono text-[11px] font-normal leading-none tracking-[0.04em] transition-colors duration-[620ms] sm:mt-14 md:mt-16 lg:mt-20 ${subtleText}`}
         >
           {copy.copyright}
         </p>
