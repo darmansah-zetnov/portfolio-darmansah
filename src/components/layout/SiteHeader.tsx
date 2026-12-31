@@ -480,7 +480,7 @@ export function SiteHeader() {
             } ${
               useLightHeaderInk
                 ? 'text-[#111111] hover:text-[#363636]'
-                : 'text-[#FFFFFF] hover:text-[#D4D4D8]'
+                : 'text-[#F2F2F2] hover:text-[#A3A3A3]'
             } ${
               navVisible
                 ? 'pointer-events-auto translate-y-0 opacity-100'
@@ -515,7 +515,7 @@ export function SiteHeader() {
               } ${
                 useLightHeaderInk
                   ? 'text-[#111111] hover:text-[#363636]'
-                  : 'text-[#FFFFFF] hover:text-[#D4D4D8]'
+                  : 'text-[#F2F2F2] hover:text-[#A3A3A3]'
               } ${
                 navVisible && !menuOpen
                   ? 'pointer-events-auto translate-y-0 opacity-100'
@@ -544,7 +544,7 @@ export function SiteHeader() {
               } ${
                 useLightHeaderInk
                   ? 'text-[#111111] hover:text-[#363636]'
-                  : 'text-[#FFFFFF] hover:text-[#D4D4D8]'
+                  : 'text-[#F2F2F2] hover:text-[#A3A3A3]'
               } ${
                 menuOpen
                   ? 'pointer-events-auto translate-y-0 opacity-100'
@@ -572,7 +572,7 @@ export function SiteHeader() {
             } ${
               useLightHeaderInk
                 ? 'text-[#111111] hover:text-[#363636]'
-                : 'text-[#FFFFFF] hover:text-[#D4D4D8]'
+                : 'text-[#F2F2F2] hover:text-[#A3A3A3]'
             } ${
               navVisible
                 ? 'pointer-events-auto translate-y-0 opacity-100'
@@ -610,7 +610,7 @@ export function SiteHeader() {
             } ${
               useLightHeaderInk
                 ? 'text-[#111111] hover:text-[#363636]'
-                : 'text-[#FFFFFF] hover:text-[#D4D4D8]'
+                : 'text-[#F2F2F2] hover:text-[#A3A3A3]'
             } ${
               navVisible
                 ? 'pointer-events-auto translate-y-0 opacity-100'
@@ -666,7 +666,7 @@ export function SiteHeader() {
         }}
         className={`fixed inset-0 z-40 overflow-x-clip overflow-y-auto motion-reduce:![clip-path:none] motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms] ${
           supportsThemeToggle && settledOverlayTheme === 'light'
-            ? 'bg-[#BFC0C0]'
+            ? 'bg-[#BFBFBF]'
             : 'bg-[#000000]'
         } ${
           hasRadialClipSupport
@@ -691,7 +691,7 @@ export function SiteHeader() {
             }}
             className={`pointer-events-none fixed inset-0 z-0 motion-reduce:hidden ${
               themeWave.targetTheme === 'light'
-                ? 'bg-[#BFC0C0]'
+                ? 'bg-[#BFBFBF]'
                 : 'bg-[#000000]'
             }`}
           />
@@ -725,7 +725,7 @@ export function SiteHeader() {
               }}
               className={`type-nav mb-3 text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:mb-4 sm:text-[11px] ${
                 themeWave ? 'delay-[100ms]' : ''
-              } ${useLightOverlay ? 'text-[#4E4E4E]' : 'text-[#8F8B99]'}`}
+              } ${useLightOverlay ? 'text-[#454545]' : 'text-[#737373]'}`}
             >
               MENU
             </p>
@@ -764,9 +764,13 @@ export function SiteHeader() {
                         `site-nav-link relative inline-flex min-h-[44px] max-w-full touch-manipulation items-center px-0 pb-[0.06em] pt-0 text-left transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           themeWave ? 'delay-[75ms]' : ''
                         } ${
-                          useLightOverlay ? 'text-[#111111]' : 'text-[#F0EEF2]'
-                        } ${
-                          isActive ? 'opacity-100' : 'opacity-[0.62] hover:opacity-100'
+                          useLightOverlay
+                            ? isActive
+                              ? 'text-[#111111] opacity-100'
+                              : 'text-[#111111] opacity-[0.62] hover:opacity-100'
+                            : isActive
+                              ? 'text-[#F2F2F2] opacity-100'
+                              : 'text-[#A3A3A3] opacity-100 hover:text-[#F2F2F2]'
                         }`
                       }
                     >
@@ -798,7 +802,7 @@ export function SiteHeader() {
             <p
               className={`type-nav mb-3 text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:mb-4 sm:text-[11px] ${
                 themeWave ? 'delay-[100ms]' : ''
-              } ${useLightOverlay ? 'text-[#4E4E4E]' : 'text-[#8F8B99]'}`}
+              } ${useLightOverlay ? 'text-[#454545]' : 'text-[#737373]'}`}
             >
               CONTACT
             </p>
@@ -815,7 +819,7 @@ export function SiteHeader() {
                           rel="noopener noreferrer"
                           tabIndex={menuOpen ? 0 : -1}
                           className={`inline-flex touch-manipulation items-center px-0 text-[14.5px] font-normal leading-[1.35] tracking-[-0.006em] opacity-[0.84] transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 md:text-[15px] ${
-                            useLightOverlay ? 'text-[#111111]' : 'text-[#F0EEF2]'
+                            useLightOverlay ? 'text-[#111111]' : 'text-[#F2F2F2]'
                           }`}
                         >
                           {item.label}
@@ -824,7 +828,7 @@ export function SiteHeader() {
                         <span
                           aria-disabled="true"
                           className={`inline-flex select-none items-center px-0 text-[14.5px] font-normal leading-[1.35] tracking-[-0.006em] opacity-[0.84] transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] md:text-[15px] ${
-                            useLightOverlay ? 'text-[#111111]' : 'text-[#F0EEF2]'
+                            useLightOverlay ? 'text-[#111111]' : 'text-[#F2F2F2]'
                           }`}
                         >
                           {item.label}
@@ -885,7 +889,7 @@ export function SiteHeader() {
                     className={`transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
                       useLightOverlay
                         ? 'text-[#111111]/80 group-hover:text-[#111111]'
-                        : 'text-[#F0EEF2]/78 group-hover:text-[#F0EEF2]'
+                        : 'text-[#A3A3A3] group-hover:text-[#F2F2F2]'
                     }`}
                   >
                     LIGHTS
@@ -895,8 +899,8 @@ export function SiteHeader() {
                       useLightOverlay
                         ? 'text-[#111111]'
                         : theme === 'light'
-                          ? 'text-[#F0EEF2]'
-                          : 'text-[#77747C] group-hover:text-[#AAA7AF]'
+                          ? 'text-[#F2F2F2]'
+                          : 'text-[#737373] group-hover:text-[#A3A3A3]'
                     }`}
                   >
                     {theme === 'light' ? 'ON' : 'OFF'}
@@ -911,7 +915,7 @@ export function SiteHeader() {
                   href={`mailto:${CONTACT_EMAIL}`}
                   tabIndex={menuOpen ? 0 : -1}
                   className={`inline-flex min-h-[44px] touch-manipulation items-center px-0 font-sans text-[14.5px] font-normal tracking-[-0.008em] opacity-[0.86] transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 sm:text-[15.5px] ${
-                    useLightOverlay ? 'text-[#111111]' : 'text-[#F0EEF2]'
+                    useLightOverlay ? 'text-[#111111]' : 'text-[#F2F2F2]'
                   }`}
                 >
                   <span className="underline decoration-current decoration-[0.6px] underline-offset-[3px]">
@@ -921,7 +925,7 @@ export function SiteHeader() {
               ) : (
                 <span
                   className={`inline-flex min-h-[44px] items-center px-0 font-sans text-[14.5px] font-normal tracking-[-0.008em] opacity-[0.86] transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:text-[15.5px] ${
-                    useLightOverlay ? 'text-[#111111]' : 'text-[#F0EEF2]'
+                    useLightOverlay ? 'text-[#111111]' : 'text-[#F2F2F2]'
                   }`}
                 >
                   {CONTACT_EMAIL}

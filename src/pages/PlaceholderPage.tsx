@@ -34,22 +34,22 @@ export function PlaceholderPage({ routePath }: PlaceholderPageProps) {
       data-page-status="phase-01-placeholder"
     >
       <div className="max-w-3xl">
-        <div className="mb-8 flex items-center gap-3 text-[12px] text-[#A5A0AD]">
-          <span className="type-meta text-[12px] tracking-[0.06em] text-[#F4F1F8]">
+        <div className="mb-8 flex items-center gap-3 text-[12px] text-[#A3A3A3]">
+          <span className="type-meta text-[12px] tracking-[0.06em] text-[#F2F2F2]">
             {content.index}
           </span>
           <span aria-hidden="true">·</span>
           <span className="type-meta text-[11px] tracking-[0.08em]">{content.eyebrow}</span>
         </div>
 
-        <h1 className="type-display text-[clamp(2.25rem,5.5vw,4.35rem)] font-normal leading-[1.04] tracking-[-0.024em] text-[#F4F1F8]">
+        <h1 className="type-display text-[clamp(2.25rem,5.5vw,4.35rem)] font-normal leading-[1.04] tracking-[-0.024em] text-[#F2F2F2]">
           {content.heading}{' '}
-          <span className="font-sans italic font-normal text-[#F4F1F8]">
+          <span className="font-sans italic font-normal text-[#F2F2F2]">
             {content.headingEmphasis}
           </span>
         </h1>
 
-        <p className="type-body mt-8 max-w-[60ch] text-[#A5A0AD]">
+        <p className="type-body mt-8 max-w-[60ch] text-[#A3A3A3]">
           {content.summary}
         </p>
 
@@ -57,11 +57,11 @@ export function PlaceholderPage({ routePath }: PlaceholderPageProps) {
           <Link
             to={content.primaryCtaTo}
             onClick={createLinkClickHandler(content.primaryCtaTo)}
-            className="type-control group inline-flex min-h-[44px] items-center gap-2.5 border border-white/[0.22] bg-[#0B0B0F] px-6 py-2.5 text-[11.5px] font-medium tracking-[0.06em] text-[#F4F1F8] transition-colors duration-200 hover:border-[#F4F1F8] hover:bg-white/[0.06]"
+            className="type-control group inline-flex min-h-[44px] items-center gap-2.5 border border-[#333333] bg-[#0A0A0A] px-6 py-2.5 text-[11.5px] font-medium tracking-[0.06em] text-[#F2F2F2] transition-colors duration-200 hover:border-[#F2F2F2] hover:bg-white/[0.06]"
           >
             <span>{content.primaryCtaLabel}</span>
             <ArrowUpRight
-              className="h-4 w-4 text-[#F4F1F8] transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+              className="h-4 w-4 text-[#F2F2F2] transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
               strokeWidth={1.6}
             />
           </Link>
@@ -74,7 +74,7 @@ export function PlaceholderPage({ routePath }: PlaceholderPageProps) {
                 state: homeReturnState,
                 preserveExplicitState: true,
               })}
-              className="type-control inline-flex min-h-[44px] items-center text-[11.5px] font-medium tracking-[0.06em] text-[#A5A0AD] transition-colors duration-200 hover:text-[#F4F1F8]"
+              className="type-control inline-flex min-h-[44px] items-center text-[11.5px] font-medium tracking-[0.06em] text-[#A3A3A3] transition-colors duration-200 hover:text-[#F2F2F2]"
             >
               Return Home
             </Link>
@@ -84,7 +84,7 @@ export function PlaceholderPage({ routePath }: PlaceholderPageProps) {
 
       <div className="mt-20 pt-2 lg:mt-28 lg:pt-4">
         <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
-          <p className="type-body max-w-sm text-[13px] leading-[1.65] text-[#A5A0AD]/90 lg:col-span-4">
+          <p className="type-body max-w-sm text-[13px] leading-[1.65] text-[#A3A3A3] lg:col-span-4">
             {content.note}
           </p>
 
@@ -99,18 +99,18 @@ export function PlaceholderPage({ routePath }: PlaceholderPageProps) {
                       key={route.path}
                       to={route.path}
                       onClick={createLinkClickHandler(route.path)}
-                      className="group flex flex-col gap-1.5 border-b border-white/[0.12] pb-5 transition-colors duration-200 hover:border-white/[0.4]"
+                      className="group flex flex-col gap-1.5 border-b border-[#262626] pb-5 transition-colors duration-200 hover:border-[#737373]"
                     >
                       <div className="flex items-center justify-between gap-4">
-                        <span className="text-[15px] font-medium text-[#F4F1F8] transition-colors duration-200 group-hover:text-white">
+                        <span className="text-[15px] font-medium text-[#F2F2F2] transition-colors duration-200 group-hover:text-white">
                           {route.navLabel}
                         </span>
-                        <span className="type-meta text-[11px] text-[#A5A0AD]">
+                        <span className="type-meta text-[11px] text-[#A3A3A3]">
                           {route.chapterIndex}
                           {route.status === 'active' ? ' · Open' : ''}
                         </span>
                       </div>
-                      <p className="text-[13px] leading-relaxed text-[#A5A0AD]">
+                      <p className="text-[13px] leading-relaxed text-[#A3A3A3]">
                         {area?.description ?? route.pageLabel}
                       </p>
                     </Link>
@@ -119,10 +119,10 @@ export function PlaceholderPage({ routePath }: PlaceholderPageProps) {
               : content.focusAreas.map((area) => (
                   <div
                     key={area.label}
-                    className="flex flex-col gap-1.5 border-b border-white/[0.08] pb-5"
+                    className="flex flex-col gap-1.5 border-b border-[#262626] pb-5"
                   >
-                    <h2 className="text-[15px] font-medium text-[#F4F1F8]">{area.label}</h2>
-                    <p className="text-[13px] leading-relaxed text-[#A5A0AD]">
+                    <h2 className="text-[15px] font-medium text-[#F2F2F2]">{area.label}</h2>
+                    <p className="text-[13px] leading-relaxed text-[#A3A3A3]">
                       {area.description}
                     </p>
                   </div>

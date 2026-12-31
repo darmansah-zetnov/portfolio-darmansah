@@ -10,7 +10,7 @@ interface HomeFooterSignatureProps {
  */
 export function HomeFooterSignature({ theme }: HomeFooterSignatureProps) {
   const isLight = theme === 'light';
-  const textClass = isLight ? 'text-[#09090B]' : 'text-[#FFFFFF]';
+  const textClass = isLight ? 'text-[#080808]' : 'text-[#F2F2F2]';
 
   return (
     <footer

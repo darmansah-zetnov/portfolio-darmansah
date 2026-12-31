@@ -161,12 +161,12 @@ function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
   const useDarkDoc = isLightPage;
 
   const surfaceClass = useDarkDoc
-    ? 'bg-[#000000] text-[#F5F6FA]'
-    : 'bg-[linear-gradient(145deg,#F9FAFC_0%,#F2F4F8_54%,#E8ECF2_100%)] text-[#111318]';
+    ? 'bg-[#000000] text-[#F2F2F2]'
+    : 'bg-[linear-gradient(145deg,#F2F2F2_0%,#EDEDED_54%,#E5E5E5_100%)] text-[#080808]';
 
-  const statusColorClass = useDarkDoc ? 'text-[#F5F6FA]' : 'text-[#1A1E26]';
-  const taglineColorClass = useDarkDoc ? 'text-[#C9CDD8]' : 'text-[#3B4250]';
-  const sectionLabelColorClass = useDarkDoc ? 'text-[#E4E7EE]' : 'text-[#262B35]';
+  const statusColorClass = useDarkDoc ? 'text-[#F2F2F2]' : 'text-[#111111]';
+  const taglineColorClass = useDarkDoc ? 'text-[#A3A3A3]' : 'text-[#454545]';
+  const sectionLabelColorClass = useDarkDoc ? 'text-[#E5E5E5]' : 'text-[#262626]';
 
   return (
     <div

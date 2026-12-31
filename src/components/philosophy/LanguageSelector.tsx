@@ -25,18 +25,18 @@ export function LanguageSelector({
   const labelClass = light
     ? 'text-[#111111]/80 group-hover:text-[#111111]'
     : neutral
-      ? 'text-[#F0EEF2]/78 group-hover:text-[#F0EEF2]'
-      : 'text-[#F4F1F8]/78 group-hover:text-[#F4F1F8]';
+      ? 'text-[#A3A3A3] group-hover:text-[#F2F2F2]'
+      : 'text-[#A3A3A3] group-hover:text-[#F2F2F2]';
   const stateActiveClass = light
     ? 'text-[#111111]'
     : neutral
-      ? 'text-[#F0EEF2]'
-      : 'text-[#F4F1F8]';
+      ? 'text-[#F2F2F2]'
+      : 'text-[#F2F2F2]';
   const stateInactiveClass = light
-    ? 'text-[#4E4E4E] group-hover:text-[#111111]'
+    ? 'text-[#454545] group-hover:text-[#080808]'
     : neutral
-      ? 'text-[#77747C] group-hover:text-[#AAA7AF]'
-      : 'text-[#8C8794] group-hover:text-[#F4F1F8]';
+      ? 'text-[#737373] group-hover:text-[#A3A3A3]'
+      : 'text-[#737373] group-hover:text-[#F2F2F2]';
 
   return (
     <button
@@ -60,7 +60,7 @@ export function LanguageSelector({
         {showUnderline && isIndonesian && (
           <span
             aria-hidden="true"
-            className="absolute inset-x-0 -bottom-1.5 h-[1px] bg-[#F4F1F8]/80"
+            className="absolute inset-x-0 -bottom-1.5 h-[1px] bg-[#F2F2F2]/80"
           />
         )}
       </span>

@@ -3,9 +3,9 @@
 
 @theme {
   --color-oled: #000000;
-  --color-elevated: #0b0b0f;
-  --color-soft-white: #f4f1f8;
-  --color-muted-grey: #a5a0ad;
+  --color-elevated: #0a0a0a;
+  --color-soft-white: #f2f2f2;
+  --color-muted-grey: #a3a3a3;
   --color-lavender: #c7a2f2;
   --color-deep-violet: #5223b5;
   --color-electric-violet: #7027e8;
@@ -26,7 +26,7 @@
 @layer base {
   html {
     background-color: #000000;
-    color: #f4f1f8;
+    color: #f2f2f2;
     font-family: var(--font-sans);
     font-optical-sizing: auto;
     scroll-behavior: smooth;
@@ -39,7 +39,7 @@
 
   body {
     background-color: #000000;
-    color: #f4f1f8;
+    color: #f2f2f2;
     min-height: 100vh;
     overflow-x: clip;
     font-family: var(--font-sans);
@@ -81,7 +81,7 @@
 
   html:not(.dark)[data-home-lock="true"],
   html:not(.dark)[data-home-lock="true"] body {
-    background-color: #bfc0c0;
+    background-color: #bfbfbf;
     color: #111111;
     color-scheme: light;
   }
@@ -119,7 +119,7 @@
   }
 
   :focus-visible {
-    outline: 1.5px solid #d4d4d8;
+    outline: 1.5px solid #a3a3a3;
     outline-offset: 3px;
   }
 }
@@ -309,7 +309,7 @@
   font-size: clamp(1rem, 1.8vw, 1.25rem);
   line-height: 1.42;
   letter-spacing: -0.008em;
-  color: rgba(244, 241, 248, 0.68);
+  color: rgba(242, 242, 242, 0.68);
 }
 
 @media (min-width: 1025px) {
@@ -322,11 +322,11 @@
   display: inline-block;
   padding-right: 0.08em;
   padding-bottom: 0.04em;
-  color: rgba(244, 241, 248, 0.72);
+  color: rgba(242, 242, 242, 0.72);
 }
 
 .reflection-gradient-text {
-  color: #d4d4d8;
+  color: #f2f2f2;
 }
 
 /* Scoped strictly to the fullscreen minimal editorial navigation overlay */
@@ -349,17 +349,17 @@
 
 .site-nav-trigger:focus-visible,
 #site-navigation-overlay :focus-visible {
-  outline: 1.5px solid #aaa7af;
+  outline: 1.5px solid #a3a3a3;
   outline-offset: 4px;
 }
 
 .site-nav-link:focus-visible {
-  outline: 1.5px solid #aaa7af;
+  outline: 1.5px solid #a3a3a3;
   outline-offset: 4px;
 }
 
 #site-navigation-overlay[data-overlay-theme="light"] :focus-visible {
-  outline: 1.5px solid #4a5260;
+  outline: 1.5px solid #111111;
   outline-offset: 4px;
 }
 
@@ -489,7 +489,7 @@
   font-optical-sizing: auto;
   font-weight: 400;
   font-style: normal;
-  color: #f5f5f7;
+  color: #f2f2f2;
   letter-spacing: -0.032em;
   line-height: 1.06;
   text-shadow:
@@ -511,7 +511,7 @@
 }
 
 .oled-hairline {
-  border-color: rgba(244, 241, 248, 0.09);
+  border-color: rgba(242, 242, 242, 0.09);
 }
 
 .oled-hairline-accent {
@@ -557,8 +557,8 @@
   --footer-signature-height: var(--global-footer-height);
   --footer-clearance-home: var(--global-footer-clearance);
   --footer-clearance: calc(var(--global-footer-bottom-inset) + var(--global-footer-height) + clamp(2rem, 4svh, 3rem));
-  --page-surface-light: #bfc0c0;
-  --page-surface-home-light: #bfc0c0;
+  --page-surface-light: #bfbfbf;
+  --page-surface-home-light: #bfbfbf;
   --page-surface-dark: #000000;
   --transition-surface: var(--page-surface-light);
   --philosophy-content-gutter: 1.5rem;
@@ -569,60 +569,60 @@
   --philo-main-title-weight: 400;
   --philo-main-title-tracking: -0.03em;
   --philo-main-title-leading: 1.12;
-  --philo-main-title-color: #f5f5f7;
+  --philo-main-title-color: #f2f2f2;
 
   /* 2. Subheading 1 */
   --philo-subheading-1-size: clamp(1.75rem, 3.4vw, 2.75rem);
   --philo-subheading-1-weight: 500;
   --philo-subheading-1-tracking: -0.026em;
   --philo-subheading-1-leading: 1.16;
-  --philo-subheading-1-color: #f4f1f8;
+  --philo-subheading-1-color: #f2f2f2;
 
   /* 3. Subheading 2 */
   --philo-subheading-2-size: clamp(1.15rem, 1.75vw, 1.45rem);
   --philo-subheading-2-weight: 500;
   --philo-subheading-2-tracking: -0.02em;
   --philo-subheading-2-leading: 1.24;
-  --philo-subheading-2-color: #f4f1f8;
+  --philo-subheading-2-color: #f2f2f2;
 
   /* 4. Tagline 1 */
   --philo-tagline-1-size: clamp(0.96875rem, 0.2vw + 0.92rem, 1.0625rem);
   --philo-tagline-1-weight: 400;
   --philo-tagline-1-tracking: -0.008em;
   --philo-tagline-1-leading: 1.6;
-  --philo-tagline-1-color: #a5a0ad;
+  --philo-tagline-1-color: #a3a3a3;
 
   /* 5. Tagline 2 */
   --philo-tagline-2-size: clamp(0.9rem, 0.18vw + 0.85rem, 0.96875rem);
   --philo-tagline-2-weight: 400;
   --philo-tagline-2-tracking: -0.005em;
   --philo-tagline-2-leading: 1.5;
-  --philo-tagline-2-color: rgba(244, 241, 248, 0.64);
+  --philo-tagline-2-color: rgba(242, 242, 242, 0.64);
 
   /* 6. Tagline 3 */
   --philo-tagline-3-size: clamp(0.75rem, 0.1vw + 0.71rem, 0.8125rem);
   --philo-tagline-3-weight: 400;
   --philo-tagline-3-tracking: 0.06em;
   --philo-tagline-3-leading: 1.42;
-  --philo-tagline-3-color: rgba(165, 160, 173, 0.78);
+  --philo-tagline-3-color: rgba(163, 163, 163, 0.78);
 
   /* 7. Body Text 1 */
   --philo-body-1-size: clamp(0.96875rem, 0.12vw + 0.94rem, 1.03125rem);
   --philo-body-1-weight: 400;
   --philo-body-1-tracking: -0.006em;
   --philo-body-1-leading: 1.62;
-  --philo-body-1-color: #d8d4df;
+  --philo-body-1-color: rgba(242, 242, 242, 0.88);
 
   /* 8. Body Text 2 */
   --philo-body-2-size: clamp(0.9rem, 0.12vw + 0.87rem, 0.96875rem);
   --philo-body-2-weight: 400;
   --philo-body-2-tracking: -0.004em;
   --philo-body-2-leading: 1.6;
-  --philo-body-2-color: #b5b0be;
+  --philo-body-2-color: #a3a3a3;
 
   /* Monochromatic editorial accents for index markers & hairlines */
-  --philo-roman-color: rgba(244, 241, 248, 0.56);
-  --philo-divider-color: rgba(244, 241, 248, 0.09);
+  --philo-roman-color: rgba(242, 242, 242, 0.56);
+  --philo-divider-color: rgba(242, 242, 242, 0.09);
 }
 
 .dark {
@@ -633,8 +633,8 @@
    /philosophy remains dark OLED via data-book-scroll="true"). */
 ::selection,
 html:not(.dark) ::selection {
-  background-color: #a2a4a4;
-  color: #111111;
+  background-color: #999999;
+  color: #080808;
 }
 
 html.dark::selection,
@@ -642,7 +642,7 @@ html.dark ::selection,
 html[data-book-scroll="true"]::selection,
 html[data-book-scroll="true"] ::selection {
   background-color: #454545;
-  color: #FFFFFF;
+  color: #f2f2f2;
 }
 
 @media (min-width: 768px) {
@@ -1096,61 +1096,65 @@ html[data-book-scroll="true"] ::selection {
  * Homepage and /philosophy remain untouched.
  * ============================================================================ */
 .specialist-theme {
-  /* Light theme tokens (monochromatic neutral gray editorial) */
-  --spec-bg: #bfc0c0;
-  --spec-bg-secondary: #b4b5b5;
-  --spec-surface: #f2f2f2;
-  --spec-text-primary: #111111;
-  --spec-text-secondary: #363636;
-  --spec-text-muted: #4e4e4e;
-  --spec-border: #888888;
-  --spec-border-subtle: rgba(17, 17, 17, 0.16);
-  --spec-hover-bg: rgba(17, 17, 17, 0.06);
-  --spec-focus: #111111;
+  /* Light theme tokens (pure monochromatic neutral gray editorial) */
+  --spec-bg: #bfbfbf;
+  --spec-bg-secondary: #c9c9c9;
+  --spec-surface: #d5d5d5;
+  --spec-surface-elevated: #e5e5e5;
+  --spec-text-primary: #080808;
+  --spec-text-secondary: #111111;
+  --spec-text-muted: #454545;
+  --spec-text-tertiary: #666666;
+  --spec-border: #777777;
+  --spec-border-subtle: #999999;
+  --spec-hover-bg: rgba(8, 8, 8, 0.06);
+  --spec-focus: #080808;
   --spec-invert-bg: #171717;
-  --spec-invert-text: #f5f5f5;
+  --spec-invert-text: #f2f2f2;
   color-scheme: light;
 }
 
 .dark .specialist-theme {
-  /* Dark theme tokens (pure OLED black matching Homepage) */
+  /* Dark theme tokens (pure OLED black neutral grayscale matching Homepage) */
   --spec-bg: #000000;
   --spec-bg-secondary: #0a0a0a;
   --spec-surface: #111111;
-  --spec-text-primary: #f5f5f5;
-  --spec-text-secondary: #b8b8b8;
-  --spec-text-muted: #8c8c8c;
-  --spec-border: rgba(255, 255, 255, 0.16);
-  --spec-border-subtle: rgba(255, 255, 255, 0.08);
+  --spec-surface-elevated: #1a1a1a;
+  --spec-text-primary: #f2f2f2;
+  --spec-text-secondary: #e5e5e5;
+  --spec-text-muted: #a3a3a3;
+  --spec-text-tertiary: #737373;
+  --spec-border: #333333;
+  --spec-border-subtle: #262626;
   --spec-hover-bg: rgba(255, 255, 255, 0.06);
-  --spec-focus: #f5f5f5;
-  --spec-invert-bg: #f5f5f5;
-  --spec-invert-text: #000000;
+  --spec-focus: #f2f2f2;
+  --spec-invert-bg: #f2f2f2;
+  --spec-invert-text: #080808;
   color-scheme: dark;
 }
 
 html[data-specialist-route="true"],
 html[data-specialist-route="true"] body {
-  background-color: #bfc0c0;
-  color: #111111;
+  background-color: #bfbfbf;
+  color: #080808;
   color-scheme: light;
 }
 
 html.dark[data-specialist-route="true"],
 html.dark[data-specialist-route="true"] body {
   background-color: #000000;
-  color: #f5f5f5;
+  color: #f2f2f2;
   color-scheme: dark;
 }
 
 .specialist-theme ::selection {
-  background-color: #a2a4a4;
-  color: #111111;
+  background-color: #999999;
+  color: #080808;
 }
 
 .dark .specialist-theme ::selection {
   background-color: #454545;
-  color: #FFFFFF;
+  color: #f2f2f2;
 }
 
 .specialist-theme :focus-visible {
@@ -1288,7 +1292,7 @@ html.dark[data-specialist-route="true"] body {
     0 24px 48px -24px rgba(17, 17, 17, 0.30),
     0 6px 16px -6px rgba(17, 17, 17, 0.16),
     0 0 0 1px rgba(17, 17, 17, 0.18);
-  --spec-viewer-backdrop: rgba(191, 192, 192, 0.96);
+  --spec-viewer-backdrop: rgba(191, 191, 191, 0.96);
 }
 
 .dark .specialist-theme {

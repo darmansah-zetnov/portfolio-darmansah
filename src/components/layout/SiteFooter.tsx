@@ -105,28 +105,28 @@ export function SiteFooter() {
   const footerSurface = isSpecialistRoute
     ? 'border-t border-[var(--spec-border)] bg-[var(--spec-bg-secondary)] text-[var(--spec-text-primary)]'
     : isLight
-      ? 'border-t border-[#0D0F14]/12 bg-[#EFF4F8] text-[#0D0F14]'
-      : 'bg-[#000000] text-[#F4F1F8]';
+      ? 'border-t border-[#080808]/12 bg-[#BFBFBF] text-[#080808]'
+      : 'bg-[#000000] text-[#F2F2F2]';
   const primaryText = isSpecialistRoute
     ? 'text-[var(--spec-text-primary)]'
     : isLight
-      ? 'text-[#0D0F14]'
-      : 'text-[#F4F1F8]';
+      ? 'text-[#080808]'
+      : 'text-[#F2F2F2]';
   const mutedText = isSpecialistRoute
     ? 'text-[var(--spec-text-secondary)]'
     : isLight
-      ? 'text-[#4A5260]'
-      : 'text-[#A5A0AD]';
+      ? 'text-[#454545]'
+      : 'text-[#A3A3A3]';
   const subtleText = isSpecialistRoute
     ? 'text-[var(--spec-text-secondary)]'
     : isLight
-      ? 'text-[#5C6472]'
-      : 'text-[#A5A0AD]/75';
+      ? 'text-[#666666]'
+      : 'text-[#737373]';
   const contactText = isSpecialistRoute
     ? 'text-[var(--spec-text-secondary)]'
     : isLight
-      ? 'text-[#4A5260]'
-      : 'text-[#B8B8B8]';
+      ? 'text-[#454545]'
+      : 'text-[#A3A3A3]';
 
   if (useMinimalFooter) {
     const minimalSurface = isSpecialistRoute
@@ -204,15 +204,15 @@ export function SiteFooter() {
                                     : 'text-[var(--spec-text-secondary)] hover:text-[var(--spec-text-primary)]'
                                 }`
                               : isLight
-                                ? `focus-visible:outline-[#0D0F14] ${
+                                ? `focus-visible:outline-[#080808] ${
                                     isActive
-                                      ? 'text-[#0D0F14] font-normal'
-                                      : 'text-[#4A5260] hover:text-[#0D0F14]'
+                                      ? 'text-[#080808] font-normal'
+                                      : 'text-[#454545] hover:text-[#080808]'
                                   }`
-                                : `focus-visible:outline-[#F4F1F8] ${
+                                : `focus-visible:outline-[#F2F2F2] ${
                                     isActive
-                                      ? 'text-[#F4F1F8] font-medium'
-                                      : 'text-[#A5A0AD] hover:text-[#F4F1F8]'
+                                      ? 'text-[#F2F2F2] font-medium'
+                                      : 'text-[#A3A3A3] hover:text-[#F2F2F2]'
                                   }`
                           }`
                         }
@@ -227,11 +227,11 @@ export function SiteFooter() {
                                     : 'text-[var(--spec-text-secondary)] group-hover:text-[var(--spec-text-primary)]'
                                   : isLight
                                     ? isActive
-                                      ? 'text-[#0D0F14]/80'
-                                      : 'text-[#5C6472] group-hover:text-[#0D0F14]/80'
+                                      ? 'text-[#080808]/80'
+                                      : 'text-[#666666] group-hover:text-[#080808]/80'
                                     : isActive
-                                      ? 'text-[#F4F1F8]'
-                                      : 'text-[#A5A0AD]/75 group-hover:text-[#F4F1F8]'
+                                      ? 'text-[#F2F2F2]'
+                                      : 'text-[#737373] group-hover:text-[#F2F2F2]'
                               }`}
                             >
                               {route.chapterIndex}
@@ -275,8 +275,8 @@ export function SiteFooter() {
                             isSpecialistRoute
                               ? 'text-[var(--spec-text-secondary)] hover:text-[var(--spec-text-primary)] focus-visible:outline-[var(--spec-focus)]'
                               : isLight
-                                ? 'text-[#4A5260] hover:text-[#0D0F14] focus-visible:outline-[#0D0F14]'
-                                : 'text-[#B8B8B8] hover:text-[#F4F1F8] focus-visible:outline-[#F4F1F8]'
+                                ? 'text-[#454545] hover:text-[#080808] focus-visible:outline-[#080808]'
+                                : 'text-[#A3A3A3] hover:text-[#F2F2F2] focus-visible:outline-[#F2F2F2]'
                           }`}
                         >
                           <span className="whitespace-nowrap">{item.label}</span>
@@ -287,8 +287,8 @@ export function SiteFooter() {
                               isSpecialistRoute
                                 ? 'text-[var(--spec-text-secondary)] group-hover:text-[var(--spec-text-primary)]'
                                 : isLight
-                                  ? 'text-[#4A5260] group-hover:text-[#0D0F14]'
-                                  : 'text-[#B8B8B8] group-hover:text-[#F4F1F8]'
+                                  ? 'text-[#454545] group-hover:text-[#080808]'
+                                  : 'text-[#A3A3A3] group-hover:text-[#F2F2F2]'
                             }`}
                           />
                         </a>

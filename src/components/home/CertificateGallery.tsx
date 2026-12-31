@@ -393,8 +393,8 @@ export function CertificateGallery({
     const isGlitchActive = Boolean(rowGlitch?.active);
     const rowTransform = `translate3d(0, ${state.yPx.toFixed(2)}px, 0)`;
     const overlayTransform = 'translate3d(0, 0px, 0)';
-    const cyanRgb = themeRef.current === 'light' ? '23,23,23' : '125,211,252';
-    const magentaRgb = themeRef.current === 'light' ? '85,85,85' : '240,171,252';
+    const cyanRgb = themeRef.current === 'light' ? '23,23,23' : '242,242,242';
+    const magentaRgb = themeRef.current === 'light' ? '85,85,85' : '163,163,163';
     const hasChromatic = isGlitchActive && rowGlitch!.chromaticOpacity > 0.01;
     // Glitch visual filter & opacity apply STRICTLY to the loading indicator bar, never typography
     const barGlitchFilter = hasChromatic
@@ -1600,10 +1600,10 @@ export function CertificateGallery({
   const activeItem = activeEntry.item;
   const activeFrameGeo = computeCornerFrameGeometry(panelWidthPx, activeItem.aspectRatio);
 
-  const primaryText = isLight ? 'text-[#111111]' : 'text-[#F4F1F8]';
+  const primaryText = isLight ? 'text-[#111111]' : 'text-[#F2F2F2]';
   const mutedText = isLight ? 'text-[#080808]' : 'text-[#E5E5E5]';
-  const inactiveIndexText = isLight ? 'text-[#4E4E4E]' : 'text-[#928E9C]';
-  const hoverIndexText = isLight ? 'hover:text-[#111111]' : 'hover:text-[#D9D4E2]';
+  const inactiveIndexText = isLight ? 'text-[#454545]' : 'text-[#A3A3A3]';
+  const hoverIndexText = isLight ? 'hover:text-[#080808]' : 'hover:text-[#F2F2F2]';
 
   /**
    * Reserves the height of the tallest showcase caption up front via a stacked grid
@@ -1673,8 +1673,8 @@ export function CertificateGallery({
             const isActive = rowIdx === activeEntry.categoryIndex;
             const rowColor = isActive ? primaryText : `${inactiveIndexText} ${hoverIndexText}`;
             const invertedCapClass = isLight
-              ? 'bg-[#171717] text-[#F5F5F5]'
-              : 'bg-[#F4F1F8] text-[#0D0F14]';
+              ? 'bg-[#171717] text-[#F2F2F2]'
+              : 'bg-[#F2F2F2] text-[#080808]';
             const initialOverlayClip =
               reducedMotion && isActive ? 'inset(3px 0% 3px 0)' : 'inset(0 100% 0 0)';
 
@@ -1707,7 +1707,7 @@ export function CertificateGallery({
                       return true;
                     },
                   })}
-                  className={`relative z-10 flex h-[21px] w-full cursor-pointer items-center justify-between gap-2 no-underline transition-colors duration-300 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-2 ${isLight ? 'focus-visible:outline-[#111111]' : 'focus-visible:outline-[#F4F1F8]'} sm:h-[23px] ${rowColor}`}
+                  className={`relative z-10 flex h-[21px] w-full cursor-pointer items-center justify-between gap-2 no-underline transition-colors duration-300 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-2 ${isLight ? 'focus-visible:outline-[#111111]' : 'focus-visible:outline-[#F2F2F2]'} sm:h-[23px] ${rowColor}`}
                 >
                   <span
                     ref={(el) => {
@@ -1783,7 +1783,7 @@ export function CertificateGallery({
                 to={activeItem.route}
                 onClick={createLinkClickHandler(activeItem.route)}
                 aria-label={`${getAchievementText(activeEntry.indexLabel, language)} ${getAchievementText(activeEntry.title, language)}`}
-                className={`block focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#111111]' : 'focus-visible:outline-[#F4F1F8]'} ${
+                className={`block focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#111111]' : 'focus-visible:outline-[#F2F2F2]'} ${
                   certIntroPhase === 'hidden' ? 'invisible' : ''
                 }`}
               >
@@ -1926,7 +1926,7 @@ export function CertificateGallery({
                             },
                           })}
                           aria-label={`${ariaTitle} ${getAchievementText(item.ctaLabel, language)}`}
-                          className={`absolute inset-0 z-10 block cursor-pointer focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#111111]' : 'focus-visible:outline-[#F4F1F8]'}`}
+                          className={`absolute inset-0 z-10 block cursor-pointer focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#111111]' : 'focus-visible:outline-[#F2F2F2]'}`}
                         />
                       ) : (
                         <button
@@ -1939,7 +1939,7 @@ export function CertificateGallery({
                             });
                           }}
                           aria-label={ariaTitle}
-                          className={`absolute inset-0 z-10 block w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#111111]' : 'focus-visible:outline-[#F4F1F8]'}`}
+                          className={`absolute inset-0 z-10 block w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#111111]' : 'focus-visible:outline-[#F2F2F2]'}`}
                         />
                       )}
                     </div>

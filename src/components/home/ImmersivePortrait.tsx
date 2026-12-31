@@ -251,7 +251,7 @@ export function ImmersivePortrait({
                         draggable={false}
                         className={`h-full w-full object-cover object-top ${
                           theme === 'dark'
-                            ? 'brightness-[1.06] contrast-[1.08] drop-shadow-[3px_0_0_rgba(120,165,240,0.28)]'
+                            ? 'brightness-[1.06] contrast-[1.08] drop-shadow-[3px_0_0_rgba(242,242,242,0.22)]'
                             : 'brightness-[0.98] contrast-[1.04]'
                         }`}
                       />
@@ -282,10 +282,10 @@ export function ImmersivePortrait({
           theme === 'light' ? 'opacity-100' : 'opacity-0'
         }`}
       >
-        <div className="absolute inset-x-0 top-0 h-[14%] bg-gradient-to-b from-[#EFF4F8] to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-[20%] bg-gradient-to-t from-[#EFF4F8] to-transparent" />
-        <div className="absolute inset-y-0 left-0 w-[12%] bg-gradient-to-r from-[#EFF4F8] to-transparent" />
-        <div className="absolute inset-y-0 right-0 w-[12%] bg-gradient-to-l from-[#EFF4F8] to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-[14%] bg-gradient-to-b from-[#BFBFBF] to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-[20%] bg-gradient-to-t from-[#BFBFBF] to-transparent" />
+        <div className="absolute inset-y-0 left-0 w-[12%] bg-gradient-to-r from-[#BFBFBF] to-transparent" />
+        <div className="absolute inset-y-0 right-0 w-[12%] bg-gradient-to-l from-[#BFBFBF] to-transparent" />
       </div>
     </div>
   );

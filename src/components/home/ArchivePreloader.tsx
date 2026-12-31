@@ -140,8 +140,8 @@ export function ArchivePreloader({
     const rowGlitch = allowGlitch ? computeFullRowGlitch(clamped) : null;
     const isGlitchActive = Boolean(rowGlitch?.active);
     const hasChromatic = isGlitchActive && rowGlitch!.chromaticOpacity > 0.01;
-    const cyanRgb = themeRef.current === 'light' ? '2,132,199' : '125,211,252';
-    const magentaRgb = themeRef.current === 'light' ? '192,38,211' : '240,171,252';
+    const cyanRgb = themeRef.current === 'light' ? '23,23,23' : '242,242,242';
+    const magentaRgb = themeRef.current === 'light' ? '102,102,102' : '163,163,163';
 
     if (dom.rootEl) {
       dom.rootEl.style.transform = 'translate3d(0, 0px, 0)';
@@ -386,10 +386,10 @@ export function ArchivePreloader({
   }, [assetUrls, paintProgress, reducedMotion]);
 
   const isLight = theme === 'light';
-  const surfaceClass = isLight ? 'bg-[#BFC0C0] text-[#111111]' : 'bg-[#000000] text-[#F4F1F8]';
-  const primaryInkClass = isLight ? 'text-[#111111]' : 'text-[#F4F1F8]';
-  const mutedInkClass = isLight ? 'text-[#4E4E4E]' : 'text-[#8F8B99]';
-  const trackBgClass = isLight ? 'bg-[#111111]/[0.10]' : 'bg-[#F4F1F8]/[0.06]';
+  const surfaceClass = isLight ? 'bg-[#BFBFBF] text-[#080808]' : 'bg-[#000000] text-[#F2F2F2]';
+  const primaryInkClass = isLight ? 'text-[#080808]' : 'text-[#F2F2F2]';
+  const mutedInkClass = isLight ? 'text-[#454545]' : 'text-[#A3A3A3]';
+  const trackBgClass = isLight ? 'bg-[#080808]/[0.10]' : 'bg-[#F2F2F2]/[0.06]';
 
   const preloaderNode = (
     <div

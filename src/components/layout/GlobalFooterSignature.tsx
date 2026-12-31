@@ -23,7 +23,7 @@ export function GlobalFooterSignature() {
 
   const textClass = useLightInk
     ? 'text-[#111111]'
-    : 'text-[#FFFFFF]';
+    : 'text-[#F2F2F2]';
 
   useEffect(() => {
     const el = contentRef.current;

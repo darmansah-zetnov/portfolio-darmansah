@@ -170,9 +170,9 @@ export async function renderEngineeringEditorialCanvas(
     ctx.fillRect(0, 0, width, height);
   } else {
     const grad = ctx.createLinearGradient(0, 0, width, height);
-    grad.addColorStop(0, '#F9FAFC');
-    grad.addColorStop(0.54, '#F2F4F8');
-    grad.addColorStop(1, '#E8ECF2');
+    grad.addColorStop(0, '#F2F2F2');
+    grad.addColorStop(0.54, '#EDEDED');
+    grad.addColorStop(1, '#E5E5E5');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
   }
@@ -188,7 +188,7 @@ export async function renderEngineeringEditorialCanvas(
   ctx.textAlign = 'left';
 
   // Eyebrow status
-  ctx.fillStyle = useDarkDoc ? '#F5F6FA' : '#1A1E26';
+  ctx.fillStyle = useDarkDoc ? '#F2F2F2' : '#111111';
   ctx.font = `500 ${width * 0.025}px ${monoFont}`;
   if ('letterSpacing' in ctx) {
     (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${width * 0.0014}px`;
@@ -196,7 +196,7 @@ export async function renderEngineeringEditorialCanvas(
   ctx.fillText('CYBERSECURITY LEARNING IN PROGRESS', padX, padY);
 
   // Main display title
-  ctx.fillStyle = useDarkDoc ? '#F5F6FA' : '#111318';
+  ctx.fillStyle = useDarkDoc ? '#F2F2F2' : '#080808';
   ctx.font = `500 ${width * 0.078}px ${displayFont}`;
   if ('letterSpacing' in ctx) {
     (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${-width * 0.0023}px`;
@@ -205,7 +205,7 @@ export async function renderEngineeringEditorialCanvas(
   ctx.fillText('ENGINEERING', padX, titleY);
 
   // Tagline
-  ctx.fillStyle = useDarkDoc ? '#C9CDD8' : '#3B4250';
+  ctx.fillStyle = useDarkDoc ? '#A3A3A3' : '#454545';
   ctx.font = `400 ${width * 0.0255}px ${bodyFont}`;
   if ('letterSpacing' in ctx) {
     (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${-width * 0.0001}px`;
@@ -237,7 +237,7 @@ export async function renderEngineeringEditorialCanvas(
     imgs: (HTMLImageElement | null)[],
     gap: number
   ) => {
-    ctx.fillStyle = useDarkDoc ? '#E4E7EE' : '#262B35';
+    ctx.fillStyle = useDarkDoc ? '#E5E5E5' : '#262626';
     ctx.font = `500 ${width * 0.0215}px ${monoFont}`;
     if ('letterSpacing' in ctx) {
       (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${width * 0.0014}px`;
