@@ -220,8 +220,8 @@ export const HOMEPAGE_SHOWCASE_COPY: Record<AchievementCategory, HomepageCategor
       id: 'Inovasi AI dan PropTech',
     },
     description: {
-      en: 'Selected as a national Top 20 finalist among 200 participants in the AI Talent Hub program by Universitas Indonesia and PT Pertamina through the development of a Property Technology prototype powered by AI, blockchain, and VR.',
-      id: 'Finalis nasional 20 besar dari 200 peserta AI Talent Hub Universitas Indonesia dan PT Pertamina melalui pengembangan prototipe Property Technology berbasis AI, blockchain, dan VR.',
+      en: 'Selected as one of the 20 top innovators among 200 national participants in AI Talent Hub 2025. Independently developed a PropTech prototype based on AI, blockchain, and VR.',
+      id: 'Finalis 20 inovator terbaik dari 200 peserta nasional AI Talent Hub 2025. Mengembangkan prototipe PropTech berbasis AI, blockchain, dan VR secara mandiri.',
     },
   },
   engineering: {
@@ -235,8 +235,8 @@ export const HOMEPAGE_SHOWCASE_COPY: Record<AchievementCategory, HomepageCategor
       id: 'Fondasi Keamanan Siber',
     },
     description: {
-      en: 'Learning Linux, networking, and system security through structured laboratory practice, with the goal of obtaining globally recognized certifications.',
-      id: 'Belajar Linux, jaringan, dan keamanan sistem melalui lab terstruktur dengan target sertifikasi global.',
+      en: 'Learning and practicing Linux, networking, and system security through structured labs, with the goal of obtaining global certifications.',
+      id: 'Belajar dan mempraktikkan Linux, jaringan, dan keamanan sistem melalui lab terstruktur dengan target sertifikasi global.',
     },
   },
 };
