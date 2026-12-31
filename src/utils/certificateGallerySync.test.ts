@@ -138,7 +138,7 @@ test('HOMEPAGE_SHOWCASE_COPY matches exact approved Indonesian and English text 
   assert.equal(HOMEPAGE_SHOWCASE_COPY.leadership.title.id, 'Kepemimpinan Operasional');
   assert.equal(
     HOMEPAGE_SHOWCASE_COPY.leadership.description.id,
-    'Promosi ke Store Manager dalam 4 bulan dengan pencapaian target omzet Rp50 juta per bulan, 200-250% KPI perbaikan, dan rating kepuasan pelanggan +14,6%.'
+    'Dipromosikan menjadi Store Manager hanya dalam 4 bulan dan berhasil mencapai target omzet Rp50 juta per bulan, 200-250% dari target KPI perbaikan, serta meningkatkan KPI kepuasan pelanggan sebesar 14,6%.'
   );
   assert.equal(
     `${HOMEPAGE_SHOWCASE_COPY.innovation.indexLabel.id} ${HOMEPAGE_SHOWCASE_COPY.innovation.indexMeta}`,
@@ -163,7 +163,7 @@ test('HOMEPAGE_SHOWCASE_COPY matches exact approved Indonesian and English text 
   assert.equal(HOMEPAGE_SHOWCASE_COPY.leadership.title.en, 'Operational Leadership');
   assert.equal(
     HOMEPAGE_SHOWCASE_COPY.leadership.description.en,
-    'Promoted to Store Manager within 4 months, achieving a monthly revenue target of Rp50 million, 200-250% of the improvement KPI target, and a 14.6% increase in customer satisfaction rating.'
+    'Promoted to Store Manager in just four months and successfully achieved the monthly revenue target of IDR 50 million, 200-250% of the improvement KPI target, and a 14.6% increase in the customer satisfaction KPI.'
   );
   assert.equal(
     `${HOMEPAGE_SHOWCASE_COPY.innovation.indexLabel.en} ${HOMEPAGE_SHOWCASE_COPY.innovation.indexMeta}`,
@@ -189,7 +189,7 @@ test('HOMEPAGE_TELKOM_CERTIFICATE_COPY matches exact approved Indonesian and Eng
   assert.equal(HOMEPAGE_TELKOM_CERTIFICATE_COPY.title.id, 'Program AI Talent Hub');
   assert.equal(
     HOMEPAGE_TELKOM_CERTIFICATE_COPY.description.id,
-    'Menyelesaikan program pembelajaran pengembangan Artificial Intelligence melalui platform myDigiLearn dari Telkom Corporate University.'
+    'Menyelesaikan program pembelajaran pengembangan Kecerdasan Buatan melalui platform myDigiLearn dari Telkom Corporate University.'
   );
   assert.equal(HOMEPAGE_TELKOM_CERTIFICATE_COPY.title.en, 'AI Talent Hub Program');
   assert.equal(

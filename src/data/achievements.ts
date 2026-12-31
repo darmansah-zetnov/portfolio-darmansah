@@ -205,8 +205,8 @@ export const HOMEPAGE_SHOWCASE_COPY: Record<AchievementCategory, HomepageCategor
       id: 'Kepemimpinan Operasional',
     },
     description: {
-      en: 'Promoted to Store Manager within 4 months, achieving a monthly revenue target of Rp50 million, 200-250% of the improvement KPI target, and a 14.6% increase in customer satisfaction rating.',
-      id: 'Promosi ke Store Manager dalam 4 bulan dengan pencapaian target omzet Rp50 juta per bulan, 200-250% KPI perbaikan, dan rating kepuasan pelanggan +14,6%.',
+      en: 'Promoted to Store Manager in just four months and successfully achieved the monthly revenue target of IDR 50 million, 200-250% of the improvement KPI target, and a 14.6% increase in the customer satisfaction KPI.',
+      id: 'Dipromosikan menjadi Store Manager hanya dalam 4 bulan dan berhasil mencapai target omzet Rp50 juta per bulan, 200-250% dari target KPI perbaikan, serta meningkatkan KPI kepuasan pelanggan sebesar 14,6%.',
     },
   },
   innovation: {
@@ -255,7 +255,7 @@ export const HOMEPAGE_TELKOM_CERTIFICATE_COPY: {
   },
   description: {
     en: 'Completed a learning program focused on Artificial Intelligence development through the myDigiLearn platform by Telkom Corporate University.',
-    id: 'Menyelesaikan program pembelajaran pengembangan Artificial Intelligence melalui platform myDigiLearn dari Telkom Corporate University.',
+    id: 'Menyelesaikan program pembelajaran pengembangan Kecerdasan Buatan melalui platform myDigiLearn dari Telkom Corporate University.',
   },
 };
 

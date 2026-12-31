@@ -596,6 +596,22 @@
   --transition-surface: var(--page-surface-dark);
 }
 
+/* Theme-aware text selection (Light Mode default, Dark Mode via .dark on <html>;
+   /philosophy remains dark OLED via data-book-scroll="true"). */
+::selection,
+html:not(.dark) ::selection {
+  background-color: #D9DDE3;
+  color: #111111;
+}
+
+html.dark::selection,
+html.dark ::selection,
+html[data-book-scroll="true"]::selection,
+html[data-book-scroll="true"] ::selection {
+  background-color: #454545;
+  color: #FFFFFF;
+}
+
 @media (min-width: 768px) {
   :root {
     --philosophy-content-gutter: 3rem;
@@ -1095,13 +1111,13 @@ html.dark[data-specialist-route="true"] body {
 }
 
 .specialist-theme ::selection {
-  background-color: rgba(23, 23, 23, 0.14);
-  color: #171717;
+  background-color: #D9DDE3;
+  color: #111111;
 }
 
 .dark .specialist-theme ::selection {
-  background-color: rgba(245, 245, 245, 0.2);
-  color: #f5f5f5;
+  background-color: #454545;
+  color: #FFFFFF;
 }
 
 .specialist-theme :focus-visible {
