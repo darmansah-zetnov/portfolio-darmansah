@@ -20,6 +20,7 @@ import {
   type RadialRevealGeometry,
 } from '../utils/navigation';
 import { acquireScrollLock, releaseScrollLock } from '../utils/scrollLock';
+import { subscribePageLifecycle } from '../utils/pageLifecycle';
 import {
   buildHomeReturnState,
   canStartTransition,
@@ -458,6 +459,21 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
       commitPhase(transitionPhaseNext(phaseRef.current, 'ROUTE_COMMITTED'));
     }
   }, [commitPhase, location.pathname, navigationType, resetTransition, setScrollLock]);
+
+  // Recover from stalled route transition overlay or scroll lock after background/bfcache restore
+  useEffect(() => {
+    return subscribePageLifecycle({
+      onResume: ({ persisted }) => {
+        if (persisted || phaseRef.current !== 'idle') {
+          if (phaseRef.current !== 'idle') {
+            resetTransition();
+          } else {
+            setScrollLock(false);
+          }
+        }
+      },
+    });
+  }, [resetTransition, setScrollLock]);
 
   // Safety fallback cleanup on unmount
   useEffect(() => {

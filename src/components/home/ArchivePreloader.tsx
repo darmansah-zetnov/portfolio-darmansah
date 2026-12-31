@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom';
 import gsap from 'gsap';
 import type { ThemeMode } from '../../context/ThemeContext';
+import { subscribePageLifecycle } from '../../utils/pageLifecycle';
 import {
   CENTER_GLITCH_SLITS,
   clampProgress01,
@@ -315,7 +316,18 @@ export function ArchivePreloader({
     paintProgress(0, false);
 
     const proxy = { p: 0 };
+    const startedAtMs = performance.now();
+    let revealStarted = false;
+    let resolveInitialSweep: (() => void) | null = null;
+
     const initialSweepDone = new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      resolveInitialSweep = done;
       const tween = gsap.to(proxy, {
         p: 0.92,
         duration: INITIAL_SWEEP_SEC,
@@ -323,13 +335,16 @@ export function ArchivePreloader({
         onUpdate: () => {
           paintProgress(proxy.p, true);
         },
-        onComplete: resolve,
+        onComplete: done,
       });
       activeTweens.push(tween);
+      // Fallback in case background throttling delays rAF completion
+      trackTimeout(done, Math.round(INITIAL_SWEEP_SEC * 1000) + 1200);
     });
 
-    void Promise.all([initialSweepDone, preloadAll]).then(() => {
-      if (cancelled) return;
+    const beginFinishSequence = () => {
+      if (cancelled || revealStarted) return;
+      revealStarted = true;
       const finishTween = gsap.to(proxy, {
         p: 1,
         duration: FINISH_SWEEP_SEC,
@@ -343,10 +358,28 @@ export function ArchivePreloader({
         },
       });
       activeTweens.push(finishTween);
+      // Guarantee preloader never hangs on READY/LOADING if tab is backgrounded during finish sweep
+      trackTimeout(() => {
+        paintProgress(1, false);
+        revealActualHomepage();
+      }, Math.round(FINISH_SWEEP_SEC * 1000) + COMPLETE_HOLD_MS + 900);
+    };
+
+    void Promise.all([initialSweepDone, preloadAll]).then(beginFinishSequence);
+
+    const unsubscribeLifecycle = subscribePageLifecycle({
+      listenFocus: true,
+      onResume: () => {
+        gsap.ticker.wake?.();
+        if (performance.now() - startedAtMs >= INITIAL_SWEEP_SEC * 1000) {
+          resolveInitialSweep?.();
+        }
+      },
     });
 
     return () => {
       cancelled = true;
+      unsubscribeLifecycle();
       activeTweens.forEach((t) => t.kill());
       timeouts.forEach((id) => window.clearTimeout(id));
     };

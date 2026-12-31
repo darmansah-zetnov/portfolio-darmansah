@@ -13,6 +13,7 @@ import { AudioEngine } from '../audio/AudioEngine';
 import { prefetchDrumlessCanonBytes } from '../audio/BackgroundSoundscape';
 import { SoundInteractionManager } from '../audio/SoundInteractionManager';
 import { resolvePortfolioRoute, type AmbientSceneState } from '../audio/types';
+import { isDocumentVisible, subscribePageLifecycle } from '../utils/pageLifecycle';
 import { useTheme } from './ThemeContext';
 
 interface SoundContextValue {
@@ -190,17 +191,20 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Suspend audio cleanly when tab is hidden and smoothly resume when visible again
+  // Suspend audio & interaction loop cleanly on hide/pagehide and resume safely on foreground/bfcache
+  // (AudioEngine never enables or autoplays if the user has SOUND OFF).
   useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const handleVisibility = () => {
-      runtimeRef.current?.engine.setTabHidden(document.visibilityState === 'hidden');
-    };
-    handleVisibility();
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
+    return subscribePageLifecycle({
+      onHide: () => {
+        runtimeRef.current?.engine.setTabHidden(true);
+        runtimeRef.current?.interactions.setTabHidden(true);
+      },
+      onResume: () => {
+        if (!isDocumentVisible()) return;
+        runtimeRef.current?.engine.setTabHidden(false);
+        runtimeRef.current?.interactions.setTabHidden(false);
+      },
+    });
   }, []);
 
   // Dispose singleton AudioContext, oscillators, timers, and listeners on unmount

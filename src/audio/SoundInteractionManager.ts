@@ -137,6 +137,23 @@ export class SoundInteractionManager {
     this.snapshot.scrollVelocity = 0;
   }
 
+  setTabHidden(hidden: boolean) {
+    if (this.disposed) return;
+    if (hidden) {
+      if (this.rafId !== null && typeof window !== 'undefined') {
+        window.cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      this.lastHoveredEl = null;
+      return;
+    }
+    if (this.attached) {
+      this.lastFrameMs = performance.now();
+      this.resetScrollState();
+      this.startLoop();
+    }
+  }
+
   private computeScrollProgress(): number {
     if (typeof window === 'undefined' || typeof document === 'undefined') return 0;
     const maxScroll = Math.max(

@@ -50,6 +50,13 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { useSound } from '../../context/SoundContext';
 import { useTheme } from '../../context/ThemeContext';
+import {
+  clampRecoveredDwellMs,
+  isDocumentVisible,
+  shouldCancelCarouselMotion,
+  shouldPauseCarouselDwell,
+  subscribePageLifecycle,
+} from '../../utils/pageLifecycle';
 import { CertificatePlate, StationaryCornerFrame } from './CertificatePlate';
 import {
   WebGLFlagStage,
@@ -573,7 +580,7 @@ export function CertificateGallery({
       const shouldResetProgress = options?.resetProgress ?? true;
 
       if (
-        indicatorTweenRef.current &&
+        indicatorTweenRef.current?.isActive?.() &&
         indicatorTargetIndexRef.current === normalized &&
         shouldResetProgress
       ) {
@@ -869,9 +876,12 @@ export function CertificateGallery({
   );
 
   const cancelActiveDrag = useCallback(
-    (options?: { settleCarousel?: boolean }) => {
+    (options?: { settleCarousel?: boolean; forceSettleMotion?: boolean }) => {
       const wasDragging = isDraggingRef.current;
-      transitionTokenRef.current += 1;
+      const forceSettle = Boolean(options?.forceSettleMotion);
+      const hasActiveTransition = Boolean(transitionTweenRef.current || isTransitioningRef.current);
+      const hasActiveIndicatorTween = Boolean(indicatorTweenRef.current || isIndicatorGlidingRef.current);
+
       pointerDownRef.current = false;
       isDraggingRef.current = false;
       dragLockedAxisRef.current = 'none';
@@ -882,34 +892,95 @@ export function CertificateGallery({
         dragResetTimerRef.current = null;
       }
       setInteractionVelocity(0);
-      if (wasDragging && options?.settleCarousel && !reducedMotion) {
-        const settled = modIndex(progressRef.current, TOTAL_SLIDES);
+
+      // Only bump transitionTokenRef & clear motion flags when actually cancelling an active drag
+      // or force-settling on hide/pagehide; plain window.blur must NEVER orphan a running GSAP tween.
+      if (
+        !shouldCancelCarouselMotion({
+          wasDragging,
+          forceSettleMotion: forceSettle,
+          hasActiveTransition,
+          hasActiveIndicatorTween,
+        })
+      ) {
+        return;
+      }
+
+      transitionTokenRef.current += 1;
+      transitionTweenRef.current?.kill();
+      transitionTweenRef.current = null;
+      isTransitioningRef.current = false;
+
+      indicatorTweenRef.current?.kill();
+      indicatorTweenRef.current = null;
+      isIndicatorGlidingRef.current = false;
+
+      if (options?.settleCarousel) {
+        const targetRaw =
+          forceSettle && hasActiveTransition ? intendedTargetIndexRef.current : progressRef.current;
+        const settled = modIndex(targetRaw, TOTAL_SLIDES);
         intendedTargetIndexRef.current = settled;
         progressRef.current = settled;
         activeIndexRef.current = settled;
         activeItemIdRef.current = SHOWCASE_ENTRIES[settled]?.item.id ?? '';
+        dwellElapsedRef.current = clampRecoveredDwellMs(dwellElapsedRef.current, DWELL_DURATION_MS);
         setActiveIndex(settled);
-        renderCarousel(settled, 0);
+        if (!reducedMotion) {
+          renderCarousel(settled, 0);
+        }
+        moveIndicatorToIndex(settled, { duration: 0, resetProgress: false });
+        syncIndicatorToCurrentLayout();
       }
     },
-    [reducedMotion, renderCarousel, setInteractionVelocity]
+    [moveIndicatorToIndex, reducedMotion, renderCarousel, setInteractionVelocity, syncIndicatorToCurrentLayout]
   );
 
-  // Recover cleanly from interrupted gestures (window blur / tab hidden) or reducedMotion switches
+  // Recover cleanly from interrupted gestures, backgrounding, screen lock, and bfcache restores
   useEffect(() => {
-    const onBlur = () => cancelActiveDrag({ settleCarousel: true });
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        cancelActiveDrag({ settleCarousel: true });
-      }
-    };
-    window.addEventListener('blur', onBlur);
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      window.removeEventListener('blur', onBlur);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, [cancelActiveDrag]);
+    return subscribePageLifecycle({
+      listenFocus: true,
+      onBlur: () => {
+        // Cancel transient touch/drag gestures only; never orphan an in-flight auto/click transition.
+        cancelActiveDrag({ settleCarousel: true, forceSettleMotion: false });
+      },
+      onHide: () => {
+        isTabVisibleRef.current = false;
+        cancelActiveDrag({ settleCarousel: true, forceSettleMotion: true });
+      },
+      onResume: ({ persisted }) => {
+        isTabVisibleRef.current = isDocumentVisible();
+        gsap.ticker.wake?.();
+
+        // Clear any orphaned tween references or stuck motion flags after mobile suspend/bfcache
+        const transitionActive = Boolean(transitionTweenRef.current?.isActive?.());
+        if (!transitionActive) {
+          transitionTweenRef.current = null;
+          isTransitioningRef.current = false;
+        }
+        const indicatorActive = Boolean(indicatorTweenRef.current?.isActive?.());
+        if (!indicatorActive) {
+          indicatorTweenRef.current = null;
+          isIndicatorGlidingRef.current = false;
+        }
+
+        pointerDownRef.current = false;
+        isDraggingRef.current = false;
+        dragLockedAxisRef.current = 'none';
+        didDragRef.current = false;
+        dwellElapsedRef.current = clampRecoveredDwellMs(dwellElapsedRef.current, DWELL_DURATION_MS);
+
+        if (persisted || (!transitionActive && !isSyncingReturnFocusRef.current)) {
+          const settled = modIndex(activeIndexRef.current, TOTAL_SLIDES);
+          intendedTargetIndexRef.current = settled;
+          progressRef.current = settled;
+          if (!reducedMotion) {
+            renderCarousel(settled, 0);
+          }
+          syncIndicatorToCurrentLayout();
+        }
+      },
+    });
+  }, [cancelActiveDrag, reducedMotion, renderCarousel, syncIndicatorToCurrentLayout]);
 
   useEffect(() => {
     isTransitioningRef.current = false;
@@ -1037,8 +1108,33 @@ export function CertificateGallery({
 
     // certIntroPhase === 'entering': spin rapidly right-to-left (progress 1 -> 3 ≡ 0 mod 3)
     let cancelled = false;
+    let completed = false;
     let startTimerId: number | null = null;
+    let safetyTimerId: number | null = null;
     let activeTween: gsap.core.Tween | null = null;
+
+    const finishIntroSpin = () => {
+      if (cancelled || completed) return;
+      completed = true;
+      if (startTimerId !== null) {
+        window.clearTimeout(startTimerId);
+        startTimerId = null;
+      }
+      if (safetyTimerId !== null) {
+        window.clearTimeout(safetyTimerId);
+        safetyTimerId = null;
+      }
+      activeTween?.kill();
+      activeTween = null;
+      intendedTargetIndexRef.current = 0;
+      progressRef.current = 0;
+      activeIndexRef.current = 0;
+      activeItemIdRef.current = SHOWCASE_ENTRIES[0]?.item.id ?? '';
+      setActiveIndex(0);
+      renderCarousel(0, 0);
+      renderIndicatorDom(0);
+      onCertEntranceCompleteRef.current?.();
+    };
 
     progressRef.current = innovationIndex;
     activeIndexRef.current = innovationIndex;
@@ -1046,7 +1142,7 @@ export function CertificateGallery({
     renderCarousel(innovationIndex);
 
     const startSpin = () => {
-      if (cancelled) return;
+      if (cancelled || completed) return;
       const proxy = { value: innovationIndex };
       // Advancing progress forward (+delta) scrolls every panel cleanly from RIGHT to LEFT
       // 1 (Finalist AI Talent Hub) -> 2 (Telkom AI Talent Hub) -> 3 (Engineering) -> 4 ≡ 0 (Best Outlet Head)
@@ -1061,26 +1157,30 @@ export function CertificateGallery({
           progressRef.current = proxy.value;
           renderCarousel(proxy.value);
         },
-        onComplete: () => {
-          if (cancelled) return;
-          intendedTargetIndexRef.current = 0;
-          progressRef.current = 0;
-          activeIndexRef.current = 0;
-          activeItemIdRef.current = SHOWCASE_ENTRIES[0]?.item.id ?? '';
-          setActiveIndex(0);
-          renderCarousel(0, 0);
-          renderIndicatorDom(0);
-          onCertEntranceCompleteRef.current?.();
-        },
+        onComplete: finishIntroSpin,
       });
     };
 
     // Crisp beat so AI Talent Hub Finalist registers before spinning swiftly to Best Outlet Head
     startTimerId = window.setTimeout(startSpin, 180);
+    // Guarantee intro spin can never stall permanently if mobile tab is backgrounded mid-entrance
+    safetyTimerId = window.setTimeout(finishIntroSpin, 2200);
+
+    const unsubscribeLifecycle = subscribePageLifecycle({
+      listenFocus: true,
+      onResume: () => {
+        gsap.ticker.wake?.();
+        if (!activeTween?.isActive?.()) {
+          finishIntroSpin();
+        }
+      },
+    });
 
     return () => {
       cancelled = true;
+      unsubscribeLifecycle();
       if (startTimerId !== null) window.clearTimeout(startTimerId);
+      if (safetyTimerId !== null) window.clearTimeout(safetyTimerId);
       activeTween?.kill();
     };
   }, [certIntroPhase, reducedMotion, renderCarousel, renderIndicatorDom]);
@@ -1281,32 +1381,49 @@ export function CertificateGallery({
     syncIndicatorToCurrentLayout,
   ]);
 
-  // Single unified 4-second auto-rotation loop synced directly to active category & indicator
+  // Single unified 4-second auto-rotation loop synced directly to active category & indicator.
+  // Pauses rAF cleanly in background and restarts a single guarded loop on foreground/bfcache resume.
   useEffect(() => {
     if (reducedMotion || !ready || TOTAL_SLIDES <= 1) return;
 
-    const handleVisibility = () => {
-      isTabVisibleRef.current = document.visibilityState === 'visible';
-    };
-    handleVisibility();
-    document.addEventListener('visibilitychange', handleVisibility);
-
     let rafId = 0;
     let lastTimestamp = performance.now();
+    let disposed = false;
+
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (disposed || !isTabVisibleRef.current) return;
+
       const dt = Math.min(100, Math.max(0, now - lastTimestamp));
       lastTimestamp = now;
 
-      const paused =
-        !isTabVisibleRef.current ||
-        isSyncingReturnFocusRef.current ||
-        isDraggingRef.current ||
-        isTransitioningRef.current ||
-        isIndicatorGlidingRef.current;
+      // Self-heal stale transition/indicator flags if a backgrounded tween dropped its completion
+      if (isTransitioningRef.current && !transitionTweenRef.current?.isActive?.()) {
+        transitionTweenRef.current = null;
+        isTransitioningRef.current = false;
+      }
+      if (isIndicatorGlidingRef.current && !indicatorTweenRef.current?.isActive?.()) {
+        indicatorTweenRef.current = null;
+        isIndicatorGlidingRef.current = false;
+      }
+
+      const paused = shouldPauseCarouselDwell({
+        tabVisible: isTabVisibleRef.current,
+        syncingReturnFocus: isSyncingReturnFocusRef.current,
+        dragging: isDraggingRef.current,
+        transitioning: isTransitioningRef.current,
+        indicatorGliding: isIndicatorGlidingRef.current,
+      });
 
       if (!paused) {
-        dwellElapsedRef.current += dt;
+        dwellElapsedRef.current = Math.max(0, dwellElapsedRef.current + dt);
         const ratio = Math.min(1, dwellElapsedRef.current / DWELL_DURATION_MS);
         renderIndicatorDom(ratio);
 
@@ -1320,14 +1437,41 @@ export function CertificateGallery({
         }
       }
 
+      if (!disposed && isTabVisibleRef.current && rafId === 0) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const startLoop = () => {
+      if (disposed || !isTabVisibleRef.current || rafId !== 0) return;
+      lastTimestamp = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    isTabVisibleRef.current = isDocumentVisible();
+    if (isTabVisibleRef.current) {
+      startLoop();
+    }
+
+    const unsubscribeLifecycle = subscribePageLifecycle({
+      listenFocus: true,
+      onHide: () => {
+        isTabVisibleRef.current = false;
+        stopLoop();
+      },
+      onResume: () => {
+        isTabVisibleRef.current = isDocumentVisible();
+        gsap.ticker.wake?.();
+        dwellElapsedRef.current = clampRecoveredDwellMs(dwellElapsedRef.current, DWELL_DURATION_MS);
+        renderIndicatorDom(dwellElapsedRef.current / DWELL_DURATION_MS);
+        startLoop();
+      },
+    });
 
     return () => {
-      window.cancelAnimationFrame(rafId);
-      document.removeEventListener('visibilitychange', handleVisibility);
+      disposed = true;
+      stopLoop();
+      unsubscribeLifecycle();
     };
   }, [navigateToIndex, ready, reducedMotion, renderIndicatorDom]);
 

@@ -17,6 +17,7 @@ import {
   roundToEvenPx,
   snapToDevicePixel,
 } from '../../utils/certificateRendering';
+import { subscribePageLifecycle } from '../../utils/pageLifecycle';
 
 export interface WebGLPanelPose {
   /** Exact horizontal pixel offset from carousel center. */
@@ -311,6 +312,11 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
       const handleContextRestored = () => {
         contextLost = false;
         availableRef.current = true;
+        motionRef.current.overlayAlpha = 0;
+        motionRef.current.amplitude = REST_AMPLITUDE;
+        motionRef.current.velocity = 0;
+        motionRef.current.targetVelocity = 0;
+        syncSizeFnRef.current?.();
         emitStatus(true);
       };
 
@@ -496,12 +502,30 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
           m.overlayAlpha = 0;
           m.amplitude = 0;
           if (!contextLost) {
-            renderer.clear();
+            try {
+              renderer.clear();
+            } catch {
+              contextLost = true;
+              availableRef.current = false;
+              emitStatus(false);
+            }
           }
           canvas.style.opacity = '0';
           canvas.style.visibility = 'hidden';
           updateContainerDiagnostics(false);
         }
+      };
+
+      const stopScheduledLoop = () => {
+        if (frameId !== 0) {
+          window.cancelAnimationFrame(frameId);
+          frameId = 0;
+        }
+        if (timeoutId !== 0) {
+          window.clearTimeout(timeoutId);
+          timeoutId = 0;
+        }
+        loopScheduled = false;
       };
 
       wakeLoopFnRef.current = () => {
@@ -510,12 +534,35 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
         scheduleNext();
       };
 
+      const unsubscribeLifecycle = subscribePageLifecycle({
+        listenFocus: true,
+        onHide: () => {
+          stopScheduledLoop();
+          const m = motionRef.current;
+          m.overlayAlpha = 0;
+          m.amplitude = REST_AMPLITUDE;
+          m.velocity = 0;
+          m.targetVelocity = 0;
+          canvas.style.opacity = '0';
+          canvas.style.visibility = 'hidden';
+          updateContainerDiagnostics(false);
+        },
+        onResume: () => {
+          if (disposed) return;
+          lastTime = performance.now();
+          syncSize();
+          if (!contextLost && motionRef.current.active) {
+            wakeLoopFnRef.current?.();
+          }
+        },
+      });
+
       updateContainerDiagnostics(false);
 
       return () => {
         disposed = true;
-        window.cancelAnimationFrame(frameId);
-        window.clearTimeout(timeoutId);
+        unsubscribeLifecycle();
+        stopScheduledLoop();
         resizeObserver?.disconnect();
         dprMediaQuery?.removeEventListener('change', onDprChange);
         window.removeEventListener('orientationchange', syncSize);
