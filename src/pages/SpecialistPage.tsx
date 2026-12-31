@@ -5,6 +5,7 @@ import {
   SpecialistPageLayout,
   SpecialistSection,
 } from '../components/specialist';
+import { useLanguage } from '../context/LanguageContext';
 import { SPECIALIST_PAGES, type SpecialistRoutePath } from '../data/routes';
 
 interface SpecialistPageProps {
@@ -17,6 +18,7 @@ interface SpecialistPageProps {
  * Future sections stay hidden until actual content is supplied.
  */
 export function SpecialistPage({ routePath }: SpecialistPageProps) {
+  const { language } = useLanguage();
   const config = SPECIALIST_PAGES[routePath];
 
   return (
@@ -26,7 +28,11 @@ export function SpecialistPage({ routePath }: SpecialistPageProps) {
         categoryLabel={config.categoryLabel}
       />
 
-      <SpecialistHero title={config.title} subtitle={config.subtitle} />
+      <SpecialistHero
+        title={config.title}
+        subtitle={config.subtitle}
+        description={config.description?.[language]}
+      />
 
       <SpecialistContentArea>
         {config.sections.map((section) => (

@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACHIEVEMENT_ITEMS, findAchievementIdByRoute } from '../data/achievements';
+import {
+  ACHIEVEMENT_ITEMS,
+  HOMEPAGE_SHOWCASE_COPY,
+  HOMEPAGE_TELKOM_CERTIFICATE_COPY,
+  findAchievementIdByRoute,
+} from '../data/achievements';
 import {
   computeGalleryPanelPose,
   getGalleryWaveConfig,
@@ -126,4 +131,69 @@ test('resolveAchievementSlideIndex resolves exact index by stable ID and never g
     assert.equal(pose.opacity, 1);
     assert.equal(pose.blurPx, 0);
   }
+});
+
+test('HOMEPAGE_SHOWCASE_COPY matches exact approved Indonesian and English text verbatim', () => {
+  // Bahasa Indonesia (locked verbatim, including "NNOVATION 2025")
+  assert.equal(HOMEPAGE_SHOWCASE_COPY.leadership.title.id, 'Kepemimpinan Operasional');
+  assert.equal(
+    HOMEPAGE_SHOWCASE_COPY.leadership.description.id,
+    'Promosi ke Store Manager dalam 4 bulan dengan pencapaian target omzet Rp50 juta per bulan, 200-250% KPI perbaikan, dan rating kepuasan pelanggan +14,6%.'
+  );
+  assert.equal(
+    `${HOMEPAGE_SHOWCASE_COPY.innovation.indexLabel.id} ${HOMEPAGE_SHOWCASE_COPY.innovation.indexMeta}`,
+    'NNOVATION 2025'
+  );
+  assert.equal(HOMEPAGE_SHOWCASE_COPY.innovation.title.id, 'Inovasi AI dan PropTech');
+  assert.equal(
+    HOMEPAGE_SHOWCASE_COPY.innovation.description.id,
+    'Finalis nasional 20 besar dari 200 peserta AI Talent Hub Universitas Indonesia dan PT Pertamina melalui pengembangan prototipe Property Technology berbasis AI, blockchain, dan VR.'
+  );
+  assert.equal(
+    `${HOMEPAGE_SHOWCASE_COPY.engineering.indexLabel.id} ${HOMEPAGE_SHOWCASE_COPY.engineering.indexMeta}`,
+    'ENGINEERING IN PROGRESS'
+  );
+  assert.equal(HOMEPAGE_SHOWCASE_COPY.engineering.title.id, 'Fondasi Keamanan Siber');
+  assert.equal(
+    HOMEPAGE_SHOWCASE_COPY.engineering.description.id,
+    'Belajar Linux, jaringan, dan keamanan sistem melalui lab terstruktur dengan target sertifikasi global.'
+  );
+
+  // English
+  assert.equal(HOMEPAGE_SHOWCASE_COPY.leadership.title.en, 'Operational Leadership');
+  assert.equal(
+    HOMEPAGE_SHOWCASE_COPY.leadership.description.en,
+    'Promoted to Store Manager within 4 months, achieving a monthly revenue target of Rp50 million, 200–250% of the improvement KPI target, and a 14.6% increase in customer satisfaction rating.'
+  );
+  assert.equal(
+    `${HOMEPAGE_SHOWCASE_COPY.innovation.indexLabel.en} ${HOMEPAGE_SHOWCASE_COPY.innovation.indexMeta}`,
+    'INNOVATION 2025'
+  );
+  assert.equal(HOMEPAGE_SHOWCASE_COPY.innovation.title.en, 'AI and PropTech Innovation');
+  assert.equal(
+    HOMEPAGE_SHOWCASE_COPY.innovation.description.en,
+    'Selected as a national Top 20 finalist among 200 participants in the AI Talent Hub program by Universitas Indonesia and PT Pertamina through the development of a Property Technology prototype powered by AI, blockchain, and VR.'
+  );
+  assert.equal(
+    `${HOMEPAGE_SHOWCASE_COPY.engineering.indexLabel.en} ${HOMEPAGE_SHOWCASE_COPY.engineering.indexMeta}`,
+    'ENGINEERING IN PROGRESS'
+  );
+  assert.equal(HOMEPAGE_SHOWCASE_COPY.engineering.title.en, 'Cybersecurity Foundations');
+  assert.equal(
+    HOMEPAGE_SHOWCASE_COPY.engineering.description.en,
+    'Learning Linux, networking, and system security through structured laboratory practice, with the goal of obtaining globally recognized certifications.'
+  );
+});
+
+test('HOMEPAGE_TELKOM_CERTIFICATE_COPY matches exact approved Indonesian and English text verbatim', () => {
+  assert.equal(HOMEPAGE_TELKOM_CERTIFICATE_COPY.title.id, 'Program AI Talent Hub');
+  assert.equal(
+    HOMEPAGE_TELKOM_CERTIFICATE_COPY.description.id,
+    'Menyelesaikan program pembelajaran pengembangan Artificial Intelligence melalui platform myDigiLearn dari Telkom Corporate University.'
+  );
+  assert.equal(HOMEPAGE_TELKOM_CERTIFICATE_COPY.title.en, 'AI Talent Hub Program');
+  assert.equal(
+    HOMEPAGE_TELKOM_CERTIFICATE_COPY.description.en,
+    'Completed a learning program focused on Artificial Intelligence development through the myDigiLearn platform by Telkom Corporate University.'
+  );
 });

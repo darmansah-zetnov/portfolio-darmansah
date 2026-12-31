@@ -127,6 +127,10 @@ export interface SpecialistPageConfig {
   categoryLabel: string;
   title: string;
   subtitle: string;
+  description?: {
+    en: string;
+    id: string;
+  };
   sections: SpecialistSectionConfig[];
 }
 
@@ -147,6 +151,10 @@ export const SPECIALIST_PAGES: Record<SpecialistRoutePath, SpecialistPageConfig>
     categoryLabel: 'Operations and People',
     title: 'Leadership',
     subtitle: 'in practice',
+    description: {
+      en: 'Store operations, team coordination, and day-to-day accountability documented through selected operational records.',
+      id: 'Operasional gerai, koordinasi tim, dan akuntabilitas harian yang terdokumentasi melalui catatan terpilih.',
+    },
     sections: [
       {
         id: 'overview',
@@ -186,6 +194,10 @@ export const SPECIALIST_PAGES: Record<SpecialistRoutePath, SpecialistPageConfig>
     categoryLabel: 'Systems and Technical Thinking',
     title: 'Engineering',
     subtitle: 'and structure',
+    description: {
+      en: 'Systems thinking, technical structure, and ongoing cybersecurity foundations across Linux, networking, and defense.',
+      id: 'Berpikir sistem, struktur teknis, serta fondasi keamanan siber yang terus dikembangkan pada Linux, jaringan, dan pertahanan sistem.',
+    },
     sections: [
       {
         id: 'overview',
@@ -225,6 +237,10 @@ export const SPECIALIST_PAGES: Record<SpecialistRoutePath, SpecialistPageConfig>
     categoryLabel: 'Ideas and Exploration',
     title: 'Innovation',
     subtitle: 'and possibility',
+    description: {
+      en: 'Applied problem-solving, structured experimentation, and AI Talent Hub explorations across practical challenges.',
+      id: 'Pemecahan masalah terapan, eksperimen terstruktur, dan eksplorasi AI Talent Hub dalam berbagai tantangan praktis.',
+    },
     sections: [
       {
         id: 'overview',

@@ -181,6 +181,84 @@ export function getAchievementMetaLine(item: AchievementItem, language: Language
  * Resolves the stable achievement ID associated with a specialist route
  * directly from ACHIEVEMENT_ITEMS (never relies on hardcoded array indexes).
  */
+export interface HomepageCategoryCopy {
+  indexLabel: LocalizedText;
+  indexMeta: string;
+  title: LocalizedText;
+  description: LocalizedText;
+}
+
+/**
+ * Approved bilingual homepage summary copy for Leadership, Innovation, and Engineering.
+ * Indonesian strings are locked verbatim (including "NNOVATION 2025"); keep ACHIEVEMENT_ITEMS
+ * intact for certificate metadata and route/test invariants.
+ */
+export const HOMEPAGE_SHOWCASE_COPY: Record<AchievementCategory, HomepageCategoryCopy> = {
+  leadership: {
+    indexLabel: {
+      en: 'LEADERSHIP',
+      id: 'LEADERSHIP',
+    },
+    indexMeta: '2026',
+    title: {
+      en: 'Operational Leadership',
+      id: 'Kepemimpinan Operasional',
+    },
+    description: {
+      en: 'Promoted to Store Manager within 4 months, achieving a monthly revenue target of Rp50 million, 200–250% of the improvement KPI target, and a 14.6% increase in customer satisfaction rating.',
+      id: 'Promosi ke Store Manager dalam 4 bulan dengan pencapaian target omzet Rp50 juta per bulan, 200-250% KPI perbaikan, dan rating kepuasan pelanggan +14,6%.',
+    },
+  },
+  innovation: {
+    indexLabel: {
+      en: 'INNOVATION',
+      id: 'NNOVATION',
+    },
+    indexMeta: '2025',
+    title: {
+      en: 'AI and PropTech Innovation',
+      id: 'Inovasi AI dan PropTech',
+    },
+    description: {
+      en: 'Selected as a national Top 20 finalist among 200 participants in the AI Talent Hub program by Universitas Indonesia and PT Pertamina through the development of a Property Technology prototype powered by AI, blockchain, and VR.',
+      id: 'Finalis nasional 20 besar dari 200 peserta AI Talent Hub Universitas Indonesia dan PT Pertamina melalui pengembangan prototipe Property Technology berbasis AI, blockchain, dan VR.',
+    },
+  },
+  engineering: {
+    indexLabel: {
+      en: 'ENGINEERING',
+      id: 'ENGINEERING',
+    },
+    indexMeta: 'IN PROGRESS',
+    title: {
+      en: 'Cybersecurity Foundations',
+      id: 'Fondasi Keamanan Siber',
+    },
+    description: {
+      en: 'Learning Linux, networking, and system security through structured laboratory practice, with the goal of obtaining globally recognized certifications.',
+      id: 'Belajar Linux, jaringan, dan keamanan sistem melalui lab terstruktur dengan target sertifikasi global.',
+    },
+  },
+};
+
+/**
+ * Approved bilingual homepage title and description specifically for the
+ * Telkom Corporate University myDigiLearn Certificate of Completion slide.
+ */
+export const HOMEPAGE_TELKOM_CERTIFICATE_COPY: {
+  title: LocalizedText;
+  description: LocalizedText;
+} = {
+  title: {
+    en: 'AI Talent Hub Program',
+    id: 'Program AI Talent Hub',
+  },
+  description: {
+    en: 'Completed a learning program focused on Artificial Intelligence development through the myDigiLearn platform by Telkom Corporate University.',
+    id: 'Menyelesaikan program pembelajaran pengembangan Artificial Intelligence melalui platform myDigiLearn dari Telkom Corporate University.',
+  },
+};
+
 export function findAchievementIdByRoute(
   route: RoutePath,
   items: readonly AchievementItem[] = ACHIEVEMENT_ITEMS

@@ -119,13 +119,17 @@ export function LeadershipPage() {
             chapterIndex={config.chapterIndex}
             categoryLabel={config.categoryLabel}
           />
-          <SpecialistHero title={config.title} subtitle={config.subtitle} />
+          <SpecialistHero
+            title={config.title}
+            subtitle={config.subtitle}
+            description={config.description?.[language]}
+          />
         </div>
 
         {hasArtifacts ? (
           <span
             ref={scrollCueRef}
-            className="type-control self-start text-[10.5px] font-medium tracking-[0.08em] text-[var(--spec-text-muted)] transition-opacity duration-300 will-change-[opacity]"
+            className="type-control self-start text-[11px] font-medium tracking-[0.08em] text-[var(--spec-text-secondary)] transition-opacity duration-300 will-change-[opacity]"
           >
             {scrollCueLabel}
           </span>

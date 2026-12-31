@@ -1002,7 +1002,7 @@ export function PhilosophyHero({ language }: PhilosophyHeroProps) {
             </h1>
             <p
               ref={taglineRef}
-              className="philosophy-type mt-[clamp(1.1rem,2.2svh,1.75rem)] max-md:mt-[calc(clamp(1.1rem,2.2svh,1.75rem)+10px)] text-left text-[clamp(0.9375rem,0.3vw+0.86rem,1.0625rem)] font-normal not-italic leading-[1.58] text-[#F4F1F8]/[0.76] drop-shadow-[0_4px_18px_rgba(0,0,0,0.92)]"
+              className="philosophy-type mt-[clamp(1.1rem,2.2svh,1.75rem)] max-md:mt-[calc(clamp(1.1rem,2.2svh,1.75rem)+10px)] max-w-[54ch] text-left text-[clamp(0.9375rem,0.3vw+0.86rem,1.0625rem)] font-normal not-italic leading-[1.58] text-[#F4F1F8]/[0.84] drop-shadow-[0_4px_18px_rgba(0,0,0,0.92)]"
             >
               <span
                 style={{

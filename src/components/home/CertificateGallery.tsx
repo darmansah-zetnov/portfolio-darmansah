@@ -13,6 +13,8 @@ import gsap from 'gsap';
 import { useGlobalTransition } from '../../context/GlobalTransitionContext';
 import {
   ACHIEVEMENT_ITEMS,
+  HOMEPAGE_SHOWCASE_COPY,
+  HOMEPAGE_TELKOM_CERTIFICATE_COPY,
   getAchievementText,
   type AchievementItem,
   type LocalizedText,
@@ -62,7 +64,7 @@ import {
 
 interface IndexCategory {
   id: string;
-  indexLabel: string;
+  indexLabel: LocalizedText;
   indexMeta: string;
   route: Exclude<AchievementItem['route'], never>;
   ctaLabel: LocalizedText;
@@ -72,68 +74,53 @@ interface IndexCategory {
 interface ShowcaseEntry {
   id: string;
   categoryIndex: number;
-  indexLabel: string;
+  indexLabel: LocalizedText;
   indexMeta: string;
   item: AchievementItem;
+  title: LocalizedText;
   description: LocalizedText;
 }
 
 /**
  * Curated 4-slide showcase grouped into the 3 Editorial Index rows.
- * Derived strictly by stable achievement ID from ACHIEVEMENT_ITEMS (single source of truth).
+ * Derived strictly by stable achievement ID from ACHIEVEMENT_ITEMS and localized
+ * homepage summary copy from HOMEPAGE_SHOWCASE_COPY (single source of truth).
  */
 function buildShowcaseEntries(): ShowcaseEntry[] {
   const specs: Array<{
     id: string;
     achievementId: string;
     categoryIndex: number;
-    indexLabel: string;
-    indexMeta: string;
-    description: LocalizedText;
+    copyKey: keyof typeof HOMEPAGE_SHOWCASE_COPY;
+    captionOverride?: {
+      title: LocalizedText;
+      description: LocalizedText;
+    };
   }> = [
     {
       id: 'leadership',
       achievementId: 'jcl-best-outlet-head',
       categoryIndex: 0,
-      indexLabel: 'LEADERSHIP',
-      indexMeta: '2026',
-      description: {
-        en: 'Awarded for achieving Best Store Manager KPI at PT Jakarta Coin Laundry.',
-        id: 'Penghargaan pencapaian KPI Kepala Outlet terbaik di PT Jakarta Coin Laundry.',
-      },
+      copyKey: 'leadership',
     },
     {
       id: 'innovation-finalist',
       achievementId: 'ai-talent-hub-finalist',
       categoryIndex: 1,
-      indexLabel: 'INNOVATION',
-      indexMeta: '2025',
-      description: {
-        en: 'Finalist in the AI Talent Hub Final Project pitching competition by Universitas Indonesia and PT Pertamina.',
-        id: 'Finalis kompetisi pitching Final Project AI Talent Hub oleh Universitas Indonesia dan PT Pertamina.',
-      },
+      copyKey: 'innovation',
     },
     {
       id: 'innovation-telkom',
       achievementId: 'telkom-ai-talent-hub',
       categoryIndex: 1,
-      indexLabel: 'INNOVATION',
-      indexMeta: '2025',
-      description: {
-        en: 'Certificate of Completion for the AI Talent Hub Program by Telkom Corporate University myDigiLearn.',
-        id: 'Sertifikat penyelesaian AI Talent Hub Program oleh Telkom Corporate University myDigiLearn.',
-      },
+      copyKey: 'innovation',
+      captionOverride: HOMEPAGE_TELKOM_CERTIFICATE_COPY,
     },
     {
       id: 'engineering',
       achievementId: 'engineering-systems-structure',
       categoryIndex: 2,
-      indexLabel: 'ENGINEERING',
-      indexMeta: 'IN PROGRESS',
-      description: {
-        en: 'Hands on learning in Linux, networking, and system defense through structured labs toward global certifications.',
-        id: 'Pembelajaran aktif Linux, jaringan, dan pertahanan sistem melalui lab terstruktur menuju sertifikasi global.',
-      },
+      copyKey: 'engineering',
     },
   ];
 
@@ -141,13 +128,15 @@ function buildShowcaseEntries(): ShowcaseEntry[] {
   for (const spec of specs) {
     const item = ACHIEVEMENT_ITEMS.find((candidate) => candidate.id === spec.achievementId);
     if (!item) continue;
+    const copy = HOMEPAGE_SHOWCASE_COPY[spec.copyKey];
     resolved.push({
       id: spec.id,
       categoryIndex: spec.categoryIndex,
-      indexLabel: spec.indexLabel,
-      indexMeta: spec.indexMeta,
+      indexLabel: copy.indexLabel,
+      indexMeta: copy.indexMeta,
       item,
-      description: spec.description,
+      title: spec.captionOverride?.title ?? copy.title,
+      description: spec.captionOverride?.description ?? copy.description,
     });
   }
   return resolved;
@@ -163,30 +152,30 @@ function findFirstSlideIndexForCategory(categoryIndex: number): number {
 /**
  * Strictly three bottom Editorial Index rows:
  * LEADERSHIP (2026) -> 1× 4s bar
- * INNOVATION (2025) -> 2× 4s bars (Finalist AI Talent Hub 2025 + Telkom AI Talent Hub Program)
+ * INNOVATION (2025) / NNOVATION (2025) -> 2× 4s bars
  * ENGINEERING (IN PROGRESS) -> 1× 4s bar
  */
 const INDEX_CATEGORIES: IndexCategory[] = [
   {
     id: 'leadership',
-    indexLabel: 'LEADERSHIP',
-    indexMeta: '2026',
+    indexLabel: HOMEPAGE_SHOWCASE_COPY.leadership.indexLabel,
+    indexMeta: HOMEPAGE_SHOWCASE_COPY.leadership.indexMeta,
     route: '/leadership',
     ctaLabel: { en: 'Explore Leadership', id: 'Jelajahi Leadership' },
     firstSlideIndex: findFirstSlideIndexForCategory(0),
   },
   {
     id: 'innovation',
-    indexLabel: 'INNOVATION',
-    indexMeta: '2025',
+    indexLabel: HOMEPAGE_SHOWCASE_COPY.innovation.indexLabel,
+    indexMeta: HOMEPAGE_SHOWCASE_COPY.innovation.indexMeta,
     route: '/innovation',
     ctaLabel: { en: 'Explore Innovation', id: 'Jelajahi Innovation' },
     firstSlideIndex: findFirstSlideIndexForCategory(1),
   },
   {
     id: 'engineering',
-    indexLabel: 'ENGINEERING',
-    indexMeta: 'IN PROGRESS',
+    indexLabel: HOMEPAGE_SHOWCASE_COPY.engineering.indexLabel,
+    indexMeta: HOMEPAGE_SHOWCASE_COPY.engineering.indexMeta,
     route: '/engineering',
     ctaLabel: { en: 'Explore Engineering', id: 'Jelajahi Engineering' },
     firstSlideIndex: findFirstSlideIndexForCategory(2),
@@ -1468,8 +1457,8 @@ export function CertificateGallery({
   const activeFrameGeo = computeCornerFrameGeometry(panelWidthPx, activeItem.aspectRatio);
 
   const primaryText = isLight ? 'text-[#0D0F14]' : 'text-[#F4F1F8]';
-  const mutedText = isLight ? 'text-[#525252]' : 'text-[#A3A3A3]';
-  const inactiveIndexText = isLight ? 'text-[#6A717E]' : 'text-[#777380]';
+  const mutedText = isLight ? 'text-[#404040]' : 'text-[#BAB6C4]';
+  const inactiveIndexText = isLight ? 'text-[#565C68]' : 'text-[#928E9C]';
   const hoverIndexText = isLight ? 'hover:text-[#0D0F14]' : 'hover:text-[#D9D4E2]';
 
   /**
@@ -1497,7 +1486,7 @@ export function CertificateGallery({
             return (
               <div key={`${entry.id}-${language}`} className="col-start-1 row-start-1">
                 <h1 className={`${titleClassName} ${titleAnimClass}`}>
-                  {getAchievementText(entry.item.title, language)}
+                  {getAchievementText(entry.title, language)}
                 </h1>
                 <p className={`${descriptionClassName} ${descAnimClass}`}>
                   {getAchievementText(entry.description, language)}
@@ -1507,12 +1496,12 @@ export function CertificateGallery({
           }
           return (
             <div
-              key={entry.id}
+              key={`${entry.id}-${language}`}
               aria-hidden="true"
               className="pointer-events-none invisible col-start-1 row-start-1 select-none"
             >
               <div className={titleClassName}>
-                {getAchievementText(entry.item.title, language)}
+                {getAchievementText(entry.title, language)}
               </div>
               <div className={descriptionClassName}>
                 {getAchievementText(entry.description, language)}
@@ -1536,8 +1525,8 @@ export function CertificateGallery({
           staticSolid={reducedMotion}
           ariaLabel={
             language === 'id'
-              ? `Kemajuan kategori ${activeEntry.indexLabel}`
-              : `${activeEntry.indexLabel} category progress`
+              ? `Kemajuan kategori ${getAchievementText(activeEntry.indexLabel, language)}`
+              : `${getAchievementText(activeEntry.indexLabel, language)} category progress`
           }
           onRegisterDom={handleRegisterBarcodeDom}
         />
@@ -1569,8 +1558,8 @@ export function CertificateGallery({
                   aria-current={isActive ? 'true' : undefined}
                   aria-label={
                     isActive
-                      ? `${category.indexLabel} ${category.indexMeta} — ${getAchievementText(category.ctaLabel, language)}`
-                      : `${category.indexLabel} ${category.indexMeta}`
+                      ? `${getAchievementText(category.indexLabel, language)} ${category.indexMeta} — ${getAchievementText(category.ctaLabel, language)}`
+                      : `${getAchievementText(category.indexLabel, language)} ${category.indexMeta}`
                   }
                   onClick={createLinkClickHandler(category.route, {
                     onBeforeNavigate: (event) => {
@@ -1593,7 +1582,7 @@ export function CertificateGallery({
                     }}
                     className="type-meta flex h-full items-center whitespace-nowrap px-1.5 text-left text-[10.5px] font-normal leading-none tracking-[0.06em] will-change-transform sm:px-2 sm:text-[11px]"
                   >
-                    {category.indexLabel}
+                    {getAchievementText(category.indexLabel, language)}
                   </span>
 
                   <span
@@ -1619,7 +1608,7 @@ export function CertificateGallery({
                   <span
                     className={`type-meta flex h-full items-center whitespace-nowrap px-1.5 text-left text-[10.5px] font-normal leading-none tracking-[0.06em] sm:px-2 sm:text-[11px] ${invertedCapClass}`}
                   >
-                    {category.indexLabel}
+                    {getAchievementText(category.indexLabel, language)}
                   </span>
 
                   <span
@@ -1660,7 +1649,7 @@ export function CertificateGallery({
               <Link
                 to={activeItem.route}
                 onClick={createLinkClickHandler(activeItem.route)}
-                aria-label={`${activeEntry.indexLabel} ${getAchievementText(activeItem.title, language)}`}
+                aria-label={`${getAchievementText(activeEntry.indexLabel, language)} ${getAchievementText(activeEntry.title, language)}`}
                 className={`block focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#0D0F14]' : 'focus-visible:outline-[#F4F1F8]'} ${
                   certIntroPhase === 'hidden' ? 'invisible' : ''
                 }`}
@@ -1686,7 +1675,7 @@ export function CertificateGallery({
             <div className="w-full text-left">
               {renderCaption(
                 `type-cert-title ${primaryText}`,
-                `type-cert-desc mt-2.5 max-w-[56ch] ${mutedText}`
+                `type-cert-desc mt-2 max-w-[56ch] ${mutedText}`
               )}
             </div>
           </div>
@@ -1736,7 +1725,7 @@ export function CertificateGallery({
             {SHOWCASE_ENTRIES.map((entry, idx) => {
               const { item } = entry;
               const isActive = idx === activeIndex;
-              const ariaTitle = `${entry.indexLabel} ${entry.indexMeta} ${getAchievementText(item.title, language)}`;
+              const ariaTitle = `${getAchievementText(entry.indexLabel, language)} ${entry.indexMeta} ${getAchievementText(entry.title, language)}`;
               const itemAspect =
                 item.naturalWidth && item.naturalHeight
                   ? `${item.naturalWidth} / ${item.naturalHeight}`
@@ -1868,7 +1857,7 @@ export function CertificateGallery({
           <div className="w-full text-left">
             {renderCaption(
               `type-cert-title transition-colors duration-500 ${primaryText}`,
-              `type-cert-desc mt-2.5 max-w-[56ch] transition-colors duration-500 ${mutedText}`
+              `type-cert-desc mt-2 max-w-[56ch] transition-colors duration-500 ${mutedText}`
             )}
           </div>
         </div>
