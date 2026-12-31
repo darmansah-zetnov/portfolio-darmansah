@@ -38,7 +38,7 @@ export const FLAG_VERTEX_SHADER = /* glsl */ `
 /**
  * GLSL ES 3.00 fragment shader using real-time 3D surface normals (dFdx/dFdy)
  * for a subtle matte-satin surface sheen during active cloth transitions.
- * Matches native CSS grayscale brightness(0.86) in sRGB space for seamless handoff.
+ * Preserves natural luminance to match pure CSS grayscale(1) handoff.
  */
 export const FLAG_FRAGMENT_SHADER = /* glsl */ `
   precision highp float;

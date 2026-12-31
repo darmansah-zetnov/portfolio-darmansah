@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -17,10 +18,12 @@ import {
   type LocalizedText,
 } from '../../data/achievements';
 import {
+  computeCertificateVisualState,
   computeGalleryPanelPose,
   computeShortestCircularDelta,
   getGalleryWaveConfig,
   resolveAchievementSlideIndex,
+  resolveStableActiveIndex,
   wrapCircularOffset,
 } from '../../utils/certificateGallery';
 import {
@@ -46,7 +49,6 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useSound } from '../../context/SoundContext';
 import { useTheme } from '../../context/ThemeContext';
 import { CertificatePlate, StationaryCornerFrame } from './CertificatePlate';
-import { HomeFooterSignature } from './HomeFooterSignature';
 import {
   WebGLFlagStage,
   type WebGLFlagStageHandle,
@@ -195,7 +197,6 @@ const TOTAL_SLIDES = SHOWCASE_ENTRIES.length;
 const TOTAL_CATEGORIES = INDEX_CATEGORIES.length;
 const SHOWCASE_ITEMS: AchievementItem[] = SHOWCASE_ENTRIES.map((entry) => entry.item);
 const SIDE_PREVIEW_SCALE = 0.88;
-const SIDE_PREVIEW_OPACITY = 0.45;
 
 function getCategoryRowIndex(slideIndex: number): number {
   const normalized = ((Math.round(slideIndex) % TOTAL_SLIDES) + TOTAL_SLIDES) % TOTAL_SLIDES;
@@ -252,12 +253,16 @@ export function CertificateGallery({
   const { language } = useLanguage();
   const { setInteractionVelocity, triggerCardClick } = useSound();
   const { theme } = useTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
   const { createLinkClickHandler } = useGlobalTransition();
   const isLight = theme === 'light';
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const panelRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const scaleRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const visualRefs = useRef<(HTMLDivElement | null)[]>([]);
   const frameAnchorRef = useRef<HTMLDivElement | null>(null);
   const setFrameAnchorNode = useCallback(
     (el: HTMLDivElement | null) => {
@@ -278,7 +283,13 @@ export function CertificateGallery({
 
   // Single unified progress & auto-rotation state (zero duplicate timers)
   const progressRef = useRef(startSlideIndex);
+  const prevAbsOffsetsRef = useRef<number[]>(
+    SHOWCASE_ENTRIES.map((_, idx) => Math.abs(wrapCircularOffset(idx - startSlideIndex, TOTAL_SLIDES)))
+  );
   const activeIndexRef = useRef(startSlideIndex);
+  const activeItemIdRef = useRef<string>(SHOWCASE_ENTRIES[startSlideIndex]?.item.id ?? '');
+  const intendedTargetIndexRef = useRef(startSlideIndex);
+  const transitionTokenRef = useRef(0);
   const transitionTweenRef = useRef<gsap.core.Tween | null>(null);
   const indicatorTweenRef = useRef<gsap.core.Tween | null>(null);
   const indicatorTargetIndexRef = useRef(getCategoryRowIndex(startSlideIndex));
@@ -323,7 +334,10 @@ export function CertificateGallery({
   const handleWebGLStatusChange = useCallback(
     (readyByIndex: boolean[], available: boolean) => {
       webglAvailableRef.current = available;
-      webglAllReadyRef.current = readyByIndex.length > 0 && readyByIndex.every(Boolean);
+      webglAllReadyRef.current = available && readyByIndex.length > 0 && readyByIndex.every(Boolean);
+      if (!available) {
+        webglStageRef.current?.setMotionActive(false);
+      }
     },
     []
   );
@@ -383,8 +397,8 @@ export function CertificateGallery({
     const isGlitchActive = Boolean(rowGlitch?.active);
     const rowTransform = `translate3d(0, ${state.yPx.toFixed(2)}px, 0)`;
     const overlayTransform = 'translate3d(0, 0px, 0)';
-    const cyanRgb = theme === 'light' ? '2,132,199' : '125,211,252';
-    const magentaRgb = theme === 'light' ? '192,38,211' : '240,171,252';
+    const cyanRgb = themeRef.current === 'light' ? '2,132,199' : '125,211,252';
+    const magentaRgb = themeRef.current === 'light' ? '192,38,211' : '240,171,252';
     const hasChromatic = isGlitchActive && rowGlitch!.chromaticOpacity > 0.01;
     // Glitch visual filter & opacity apply STRICTLY to the loading indicator bar, never typography
     const barGlitchFilter = hasChromatic
@@ -539,7 +553,12 @@ export function CertificateGallery({
         overlayEl.style.opacity = '1';
       }
     }
-  }, [theme]);
+  }, []);
+
+  // Repaint barcode glitch tint strictly on theme switch without tearing down carousel or indicator state
+  useEffect(() => {
+    paintIndicatorState(false);
+  }, [theme, paintIndicatorState]);
 
   /**
    * Drives the single barcode strip strictly left -> right during active category dwell.
@@ -698,13 +717,17 @@ export function CertificateGallery({
     });
 
     for (let i = 0; i < TOTAL_SLIDES; i += 1) {
-      const el = panelRefs.current[i];
+      const posEl = panelRefs.current[i];
+      const scaleEl = scaleRefs.current[i];
+      const visualEl = visualRefs.current[i];
       const pose = computeGalleryPanelPose(i, continuousProgress, config, TOTAL_SLIDES);
       const d = wrapCircularOffset(i - continuousProgress, TOTAL_SLIDES);
       const absD = Math.abs(d);
       const nearT = Math.min(1, absD);
       const farT = Math.max(0, Math.min(1, (absD - 1) / Math.max(0.4, TOTAL_SLIDES * 0.5 - 1)));
-      const smoothFade = 1 - farT * farT * (3 - 2 * farT);
+      const prevAbsD = prevAbsOffsetsRef.current[i];
+      const visual = computeCertificateVisualState(d, TOTAL_SLIDES, prevAbsD);
+      prevAbsOffsetsRef.current[i] = absD;
 
       const displayScale =
         absD < 0.001
@@ -712,35 +735,36 @@ export function CertificateGallery({
           : absD <= 1
             ? 1 - (1 - SIDE_PREVIEW_SCALE) * Math.pow(nearT, 0.9)
             : SIDE_PREVIEW_SCALE * (1 - 0.1 * farT);
-      const displayOpacity =
-        absD <= 1
-          ? 1 - (1 - SIDE_PREVIEW_OPACITY) * Math.pow(nearT, 0.88)
-          : SIDE_PREVIEW_OPACITY * smoothFade;
 
       const snappedX = snapToDevicePixel(pose.xPx, dpr);
 
-      if (el) {
-        if (motionActive) {
-          el.style.transform = `translate3d(-50%, -50%, 0) translate3d(${pose.xPx.toFixed(2)}px, 0px, 0px) scale(${displayScale.toFixed(4)})`;
-          el.style.willChange = 'transform, opacity';
-        } else {
-          // Physical-pixel snapped coordinates with zero scale transform on centered active certificate
-          el.style.transform =
-            displayScale === 1
-              ? `translate(-50%, -50%) translate(${snappedX}px, 0px)`
-              : `translate(-50%, -50%) translate(${snappedX}px, 0px) scale(${displayScale.toFixed(4)})`;
-          el.style.willChange = 'auto';
-        }
-        el.style.opacity = displayOpacity.toFixed(3);
-        el.style.zIndex = String(pose.zIndex);
-        el.style.pointerEvents = displayOpacity > 0.2 ? 'auto' : 'none';
+      // Layer 1: Movement wrapper owns ONLY horizontal translation, z-index, and pointer-events.
+      if (posEl) {
+        const tx = motionActive ? pose.xPx.toFixed(2) : String(snappedX);
+        posEl.style.transform = `translate3d(-50%, -50%, 0) translate3d(${tx}px, 0px, 0px)`;
+        posEl.style.willChange = 'transform';
+        posEl.style.zIndex = String(pose.zIndex);
+        posEl.style.pointerEvents = visual.opacity > 0.2 ? 'auto' : 'none';
+      }
+
+      // Layer 2: Scale wrapper owns ONLY controlled scale (exact 'none' when centered at rest).
+      if (scaleEl) {
+        scaleEl.style.transform = displayScale === 1 ? 'none' : `scale(${displayScale.toFixed(4)})`;
+      }
+
+      // Layer 3: Image appearance wrapper owns ONLY continuous opacity & pure grayscale filter.
+      // Active centered state is strictly opacity: 1 and filter: 'none' in both Light and Dark themes.
+      if (visualEl) {
+        visualEl.style.opacity = visual.lifecycle === 'active' ? '1' : visual.opacity.toFixed(4);
+        visualEl.style.filter = visual.filter;
+        visualEl.setAttribute('data-visual-state', visual.lifecycle);
       }
 
       webglPoses.push({
         xPx: pose.xPx,
         circularOffset: d,
         scale: displayScale,
-        opacity: displayOpacity,
+        opacity: visual.opacity,
         zIndex: pose.zIndex,
       });
     }
@@ -748,15 +772,20 @@ export function CertificateGallery({
     webglStageRef.current?.setMotionActive(motionActive);
     webglStageRef.current?.syncPanelPoses(webglPoses, dragVelocityNorm);
 
-    const nearest = modIndex(continuousProgress, TOTAL_SLIDES);
-    if (nearest !== activeIndexRef.current) {
+    // Use circular hysteresis during motion/drag so fractional wobble near |d| = 0.5 never flickers activeIndex.
+    const nextActiveIndex = isDraggingRef.current || isTransitioningRef.current
+      ? resolveStableActiveIndex(continuousProgress, activeIndexRef.current, TOTAL_SLIDES)
+      : modIndex(continuousProgress, TOTAL_SLIDES);
+    const nextItemId = SHOWCASE_ENTRIES[nextActiveIndex]?.item.id ?? '';
+    if (nextActiveIndex !== activeIndexRef.current || nextItemId !== activeItemIdRef.current) {
       const prevIndex = activeIndexRef.current;
-      const stepDelta = computeShortestCircularDelta(prevIndex, nearest, TOTAL_SLIDES);
+      const stepDelta = computeShortestCircularDelta(prevIndex, nextActiveIndex, TOTAL_SLIDES);
       const direction = stepDelta < 0 ? -1 : 1;
-      activeIndexRef.current = nearest;
-      setActiveIndex(nearest);
+      activeIndexRef.current = nextActiveIndex;
+      activeItemIdRef.current = nextItemId;
+      setActiveIndex(nextActiveIndex);
       if (certIntroPhaseRef.current === 'done') {
-        triggerCardClick(nearest, direction);
+        triggerCardClick(nextActiveIndex, direction);
       }
     }
   }, [measureContainerSize, reducedMotion, triggerCardClick]);
@@ -766,6 +795,8 @@ export function CertificateGallery({
       targetContinuousProgress: number,
       options?: { duration?: number; ease?: string }
     ) => {
+      const token = ++transitionTokenRef.current;
+
       if (transitionTweenRef.current) {
         transitionTweenRef.current.kill();
         transitionTweenRef.current = null;
@@ -774,6 +805,7 @@ export function CertificateGallery({
       // Smoothly glide the single barcode indicator to the target category (never unmount or blank)
       dwellElapsedRef.current = 0;
       const nextIndex = modIndex(targetContinuousProgress, TOTAL_SLIDES);
+      intendedTargetIndexRef.current = nextIndex;
       const transitionDuration = options?.duration ?? AUTO_TRANSITION_SEC;
       const transitionEase = options?.ease ?? 'power3.inOut';
       moveIndicatorToIndex(nextIndex, {
@@ -785,6 +817,7 @@ export function CertificateGallery({
       if (reducedMotion) {
         progressRef.current = nextIndex;
         activeIndexRef.current = nextIndex;
+        activeItemIdRef.current = SHOWCASE_ENTRIES[nextIndex]?.item.id ?? '';
         setActiveIndex(nextIndex);
         isTransitioningRef.current = false;
         return;
@@ -806,16 +839,21 @@ export function CertificateGallery({
         duration: transitionDuration,
         ease: transitionEase,
         onUpdate: () => {
+          if (transitionTokenRef.current !== token) return;
           progressRef.current = proxy.value;
           renderCarousel(proxy.value);
         },
         onComplete: () => {
-          const normalized = modIndex(targetContinuousProgress, TOTAL_SLIDES);
+          if (transitionTokenRef.current !== token) return;
+          const normalized = modIndex(intendedTargetIndexRef.current, TOTAL_SLIDES);
           progressRef.current = normalized;
+          activeIndexRef.current = normalized;
+          activeItemIdRef.current = SHOWCASE_ENTRIES[normalized]?.item.id ?? '';
           dwellElapsedRef.current = 0;
           transitionTweenRef.current = null;
           isTransitioningRef.current = false;
-          renderCarousel(normalized);
+          setActiveIndex(normalized);
+          renderCarousel(normalized, 0);
           if (!isIndicatorGlidingRef.current) {
             renderIndicatorDom(0);
           }
@@ -839,6 +877,63 @@ export function CertificateGallery({
     [animateToProgress, renderIndicatorDom]
   );
 
+  const cancelActiveDrag = useCallback(
+    (options?: { settleCarousel?: boolean }) => {
+      const wasDragging = isDraggingRef.current;
+      transitionTokenRef.current += 1;
+      pointerDownRef.current = false;
+      isDraggingRef.current = false;
+      dragLockedAxisRef.current = 'none';
+      didDragRef.current = false;
+      velocityXRef.current = 0;
+      if (dragResetTimerRef.current !== null) {
+        window.clearTimeout(dragResetTimerRef.current);
+        dragResetTimerRef.current = null;
+      }
+      setInteractionVelocity(0);
+      if (wasDragging && options?.settleCarousel && !reducedMotion) {
+        const settled = modIndex(progressRef.current, TOTAL_SLIDES);
+        intendedTargetIndexRef.current = settled;
+        progressRef.current = settled;
+        activeIndexRef.current = settled;
+        activeItemIdRef.current = SHOWCASE_ENTRIES[settled]?.item.id ?? '';
+        setActiveIndex(settled);
+        renderCarousel(settled, 0);
+      }
+    },
+    [reducedMotion, renderCarousel, setInteractionVelocity]
+  );
+
+  // Recover cleanly from interrupted gestures (window blur / tab hidden) or reducedMotion switches
+  useEffect(() => {
+    const onBlur = () => cancelActiveDrag({ settleCarousel: true });
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        cancelActiveDrag({ settleCarousel: true });
+      }
+    };
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [cancelActiveDrag]);
+
+  useEffect(() => {
+    isTransitioningRef.current = false;
+    isIndicatorGlidingRef.current = false;
+    cancelActiveDrag({ settleCarousel: false });
+  }, [reducedMotion, cancelActiveDrag]);
+
+  // Keep panel transforms aligned to the committed width in the same frame React updates layout
+  useLayoutEffect(() => {
+    if (!reducedMotion) {
+      renderCarousel(progressRef.current);
+    }
+    syncIndicatorToCurrentLayout();
+  }, [panelWidthPx, reducedMotion, renderCarousel, syncIndicatorToCurrentLayout]);
+
   // Responsive layout & exact certificate width sync + cleanup on unmount
   useEffect(() => {
     const syncLayout = () => {
@@ -854,6 +949,13 @@ export function CertificateGallery({
     };
     syncLayout();
     window.addEventListener('resize', syncLayout, { passive: true });
+    window.addEventListener('orientationchange', syncLayout, { passive: true });
+    const trackEl = trackRef.current;
+    const trackObserver =
+      trackEl && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncLayout) : null;
+    if (trackEl && trackObserver) {
+      trackObserver.observe(trackEl);
+    }
     let fontsCancelled = false;
     if (typeof document !== 'undefined' && document.fonts?.ready) {
       void document.fonts.ready.then(() => {
@@ -865,22 +967,21 @@ export function CertificateGallery({
     return () => {
       fontsCancelled = true;
       window.removeEventListener('resize', syncLayout);
+      window.removeEventListener('orientationchange', syncLayout);
+      trackObserver?.disconnect();
       transitionTweenRef.current?.kill();
       transitionTweenRef.current = null;
+      isTransitioningRef.current = false;
       indicatorTweenRef.current?.kill();
       indicatorTweenRef.current = null;
       isIndicatorGlidingRef.current = false;
-      if (dragResetTimerRef.current !== null) {
-        window.clearTimeout(dragResetTimerRef.current);
-        dragResetTimerRef.current = null;
-      }
-      setInteractionVelocity(0);
+      cancelActiveDrag({ settleCarousel: false });
     };
   }, [
+    cancelActiveDrag,
     measureContainerSize,
     reducedMotion,
     renderCarousel,
-    setInteractionVelocity,
     syncIndicatorToCurrentLayout,
   ]);
 
@@ -895,8 +996,15 @@ export function CertificateGallery({
     return () => observer.disconnect();
   }, [reducedMotion, syncIndicatorToCurrentLayout]);
 
-  // Reposition the single barcode indicator whenever activeIndex changes (e.g. manual drag or reducedMotion)
+  // Reposition the single barcode indicator whenever activeIndex changes outside an active transition
+  // (avoids overwriting animateToProgress's synchronized indicator glide mid-flight at |d| = 0.5)
   useEffect(() => {
+    if (
+      isTransitioningRef.current &&
+      indicatorTargetIndexRef.current === getCategoryRowIndex(activeIndex)
+    ) {
+      return;
+    }
     moveIndicatorToIndex(activeIndex, {
       duration: MANUAL_TRANSITION_SEC,
       ease: 'power3.out',
@@ -964,10 +1072,12 @@ export function CertificateGallery({
         },
         onComplete: () => {
           if (cancelled) return;
+          intendedTargetIndexRef.current = 0;
           progressRef.current = 0;
           activeIndexRef.current = 0;
+          activeItemIdRef.current = SHOWCASE_ENTRIES[0]?.item.id ?? '';
           setActiveIndex(0);
-          renderCarousel(0);
+          renderCarousel(0, 0);
           renderIndicatorDom(0);
           onCertEntranceCompleteRef.current?.();
         },
@@ -1090,8 +1200,10 @@ export function CertificateGallery({
 
       const commitFinalState = () => {
         if (cancelled) return;
+        intendedTargetIndexRef.current = targetIndex;
         progressRef.current = targetIndex;
         activeIndexRef.current = targetIndex;
+        activeItemIdRef.current = targetEntry.item.id;
         setActiveIndex(targetIndex);
         dwellElapsedRef.current = 0;
 
@@ -1260,6 +1372,7 @@ export function CertificateGallery({
       isDraggingRef.current = true;
       didDragRef.current = true;
       dwellElapsedRef.current = 0;
+      transitionTokenRef.current += 1;
       if (transitionTweenRef.current) {
         transitionTweenRef.current.kill();
         transitionTweenRef.current = null;
@@ -1531,12 +1644,12 @@ export function CertificateGallery({
         data-active-index={activeIndex}
         data-sync-state={isSyncingReturnFocus ? 'syncing' : 'settled'}
         onKeyDown={handleKeyDown}
-        className={`relative isolate z-0 flex h-full w-full flex-col justify-between overflow-hidden overscroll-none pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] sm:pb-5 sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
+        className={`relative isolate z-0 flex min-h-[100svh] w-full flex-1 flex-col justify-between overflow-x-clip overscroll-y-none pb-[var(--footer-clearance-home)] pt-[calc(var(--nav-top-pad)+var(--nav-touch-height)+0.25rem)] ${
           isStageVisible ? 'opacity-100' : 'opacity-0'
         }`}
       >
         <div className="home-showcase-group flex w-full flex-1 flex-col justify-center">
-          <div className="flex w-full flex-col items-center px-[var(--page-gutter)]">
+          <div className="flex w-full flex-col items-center pl-[var(--page-gutter-left)] pr-[var(--page-gutter-right)]">
             <div
               ref={setFrameAnchorNode}
               className="relative max-w-full"
@@ -1567,7 +1680,7 @@ export function CertificateGallery({
             </div>
           </div>
 
-          <div className="home-caption-gap w-full shrink-0 px-[var(--page-gutter)]">
+          <div className="home-caption-gap w-full shrink-0 pl-[var(--page-gutter-left)] pr-[var(--page-gutter-right)]">
             <div className="w-full text-left">
               {renderCaption(
                 `type-cert-title ${primaryText}`,
@@ -1577,9 +1690,8 @@ export function CertificateGallery({
           </div>
         </div>
 
-        <div className="relative z-20 w-full shrink-0 px-[var(--page-gutter)]">
+        <div className="relative z-20 w-full shrink-0 pl-[var(--page-gutter-left)] pr-[var(--page-gutter-right)]">
           {renderEditorialIndex()}
-          <HomeFooterSignature theme={theme} />
         </div>
       </section>
     );
@@ -1596,7 +1708,7 @@ export function CertificateGallery({
       data-sync-state={isSyncingReturnFocus ? 'syncing' : 'settled'}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className={`relative isolate z-0 flex h-full w-full flex-col justify-between overflow-hidden overscroll-none pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] pt-[calc(3.25rem+env(safe-area-inset-top,0px))] focus:outline-none sm:pb-5 sm:pt-[calc(3.75rem+env(safe-area-inset-top,0px))] ${
+      className={`relative isolate z-0 flex min-h-[100svh] w-full flex-1 flex-col justify-between overflow-x-clip overscroll-y-none pb-[var(--footer-clearance-home)] pt-[calc(var(--nav-top-pad)+var(--nav-touch-height)+0.25rem)] focus:outline-none ${
         frameOverlayActive ? '' : 'transition-opacity duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
       } ${isStageVisible ? 'opacity-100' : 'opacity-0'}`}
     >
@@ -1633,55 +1745,83 @@ export function CertificateGallery({
                   data-achievement-id={item.id}
                   ref={(el) => {
                     panelRefs.current[idx] = el;
+                    if (el && !el.style.transform) {
+                      el.style.transform = 'translate3d(-50%, -50%, 0)';
+                    }
                   }}
                   className="absolute left-1/2 top-1/2"
                   style={{
                     width: `${panelWidthPx}px`,
                     maxWidth: '100%',
-                    transform: 'translate(-50%, -50%)',
                   }}
                 >
-                  {/* Always render razor-sharp native HTML <img> / vector SVG CertificatePlate; WebGL overlay activates strictly during drag/transitions */}
+                  {/* Layer 2: Scale wrapper (owns ONLY controlled scale, never translation or filters) */}
                   <div
-                    className="relative w-full border-0 bg-transparent shadow-none outline-none"
-                    style={{ aspectRatio: itemAspect }}
+                    ref={(el) => {
+                      scaleRefs.current[idx] = el;
+                    }}
+                    className="relative w-full"
+                    style={{ transformOrigin: 'center center' }}
                   >
-                    <CertificatePlate
-                      item={item}
-                      language={language}
-                      theme={theme}
-                      isActive={isActive}
-                    />
-                    {isActive ? (
-                      <Link
-                        to={item.route}
-                        draggable={false}
-                        onClick={createLinkClickHandler(item.route, {
-                          onBeforeNavigate: (event) => {
-                            if (didDragRef.current) {
-                              event.preventDefault();
-                              return false;
-                            }
-                            return true;
-                          },
-                        })}
-                        aria-label={`${ariaTitle} ${getAchievementText(item.ctaLabel, language)}`}
-                        className={`absolute inset-0 z-10 block cursor-pointer focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#0D0F14]' : 'focus-visible:outline-[#F4F1F8]'}`}
+                    {/* Layer 3: Image appearance wrapper (owns ONLY continuous opacity & pure grayscale filter) */}
+                    <div
+                      ref={(el) => {
+                        visualRefs.current[idx] = el;
+                        if (el && !el.style.filter) {
+                          const initialVisual = computeCertificateVisualState(
+                            wrapCircularOffset(idx - progressRef.current, TOTAL_SLIDES),
+                            TOTAL_SLIDES
+                          );
+                          el.style.opacity =
+                            initialVisual.lifecycle === 'active'
+                              ? '1'
+                              : initialVisual.opacity.toFixed(4);
+                          el.style.filter = initialVisual.filter;
+                          el.setAttribute('data-visual-state', initialVisual.lifecycle);
+                        }
+                      }}
+                      className="relative w-full border-0 bg-transparent shadow-none outline-none"
+                      style={{
+                        aspectRatio: itemAspect,
+                      }}
+                    >
+                      <CertificatePlate
+                        item={item}
+                        language={language}
+                        theme={theme}
+                        isActive={isActive}
                       />
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (didDragRef.current) return;
-                          navigateToIndex(idx, {
-                            duration: MANUAL_TRANSITION_SEC,
-                            ease: 'power3.out',
-                          });
-                        }}
-                        aria-label={ariaTitle}
-                        className={`absolute inset-0 z-10 block w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#0D0F14]' : 'focus-visible:outline-[#F4F1F8]'}`}
-                      />
-                    )}
+                      {isActive ? (
+                        <Link
+                          to={item.route}
+                          draggable={false}
+                          onClick={createLinkClickHandler(item.route, {
+                            onBeforeNavigate: (event) => {
+                              if (didDragRef.current) {
+                                event.preventDefault();
+                                return false;
+                              }
+                              return true;
+                            },
+                          })}
+                          aria-label={`${ariaTitle} ${getAchievementText(item.ctaLabel, language)}`}
+                          className={`absolute inset-0 z-10 block cursor-pointer focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#0D0F14]' : 'focus-visible:outline-[#F4F1F8]'}`}
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (didDragRef.current) return;
+                            navigateToIndex(idx, {
+                              duration: MANUAL_TRANSITION_SEC,
+                              ease: 'power3.out',
+                            });
+                          }}
+                          aria-label={ariaTitle}
+                          className={`absolute inset-0 z-10 block w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#0D0F14]' : 'focus-visible:outline-[#F4F1F8]'}`}
+                        />
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -1722,7 +1862,7 @@ export function CertificateGallery({
         </div>
 
         {/* Structured caption aligned with the shared global left gutter */}
-        <div className="home-caption-gap relative z-20 w-full shrink-0 px-[var(--page-gutter)]">
+        <div className="home-caption-gap relative z-20 w-full shrink-0 pl-[var(--page-gutter-left)] pr-[var(--page-gutter-right)]">
           <div className="w-full text-left">
             {renderCaption(
               `type-cert-title transition-colors duration-500 ${primaryText}`,
@@ -1732,10 +1872,9 @@ export function CertificateGallery({
         </div>
       </div>
 
-      {/* Bottom Editorial Index & minimal 2027 edition signature aligned to global navbar */}
-      <div className="relative z-20 w-full shrink-0 px-[var(--page-gutter)]">
+      {/* Bottom Editorial Index aligned to global navbar above the fixed GlobalFooterSignature */}
+      <div className="relative z-20 w-full shrink-0 pl-[var(--page-gutter-left)] pr-[var(--page-gutter-right)]">
         {renderEditorialIndex()}
-        <HomeFooterSignature theme={theme} />
       </div>
     </section>
   );

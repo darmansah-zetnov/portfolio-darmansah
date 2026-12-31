@@ -255,16 +255,12 @@ function EngineeringEditorialSurface({ theme }: { theme: ThemeMode }) {
 
 /**
  * Pure, sharp, completely stable certificate & editorial surface.
- * Applies an editorial monochrome treatment exclusively to inactive image/plate
- * surfaces while preserving full original color on the focused center card.
+ * Visual focus state (opacity & monochrome filter) is owned strictly by the parent
+ * artifact visual wrapper in CertificateGallery so movement, visual state, and native
+ * HTML image decoding never race or apply an unnecessary active filter pass.
  */
 export function CertificatePlate({ item, language, theme, isActive }: CertificatePlateProps) {
   const isEditorial = item.plateKind === 'editorial-engineering';
-  const focusVisualClass = isActive
-    ? 'grayscale-0 brightness-100 contrast-100 opacity-100'
-    : 'grayscale brightness-[0.86] contrast-[1.03] opacity-100';
-  const transitionClass =
-    'transition-[filter] duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none';
 
   const exactAspectRatio =
     !isEditorial && item.naturalWidth && item.naturalHeight
@@ -279,22 +275,40 @@ export function CertificatePlate({ item, language, theme, isActive }: Certificat
       style={{ aspectRatio: exactAspectRatio }}
     >
       {isEditorial ? (
-        <div className={`h-full w-full ${transitionClass} ${focusVisualClass}`}>
+        <div className="h-full w-full">
           <EngineeringEditorialSurface theme={theme} />
         </div>
       ) : (
         <img
+          ref={(el) => {
+            if (el) {
+              el.setAttribute(
+                'data-image-decoded',
+                el.complete && el.naturalWidth > 0 ? 'true' : 'false'
+              );
+            }
+          }}
           src={item.imageSrc}
           alt={getAchievementText(item.imageAlt, language)}
           width={item.naturalWidth ?? 1755}
           height={item.naturalHeight ?? 1241}
           data-natural-width={item.naturalWidth}
           data-natural-height={item.naturalHeight}
+          onLoad={(event) => {
+            const img = event.currentTarget;
+            if (typeof img.decode === 'function') {
+              img.decode()
+                .then(() => img.setAttribute('data-image-decoded', 'true'))
+                .catch(() => img.setAttribute('data-image-decoded', img.naturalWidth > 0 ? 'true' : 'false'));
+            } else {
+              img.setAttribute('data-image-decoded', 'true');
+            }
+          }}
           draggable={false}
           decoding="sync"
           loading="eager"
           fetchPriority="high"
-          className={`block h-full w-full select-none object-contain ${transitionClass} ${focusVisualClass}`}
+          className="block h-full w-full select-none object-contain"
         />
       )}
     </div>

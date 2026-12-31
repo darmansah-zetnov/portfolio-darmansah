@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent,
   type ReactNode,
 } from 'react';
@@ -18,6 +19,7 @@ import {
   RADIAL_REVEAL_DURATION_MS,
   type RadialRevealGeometry,
 } from '../utils/navigation';
+import { acquireScrollLock, releaseScrollLock } from '../utils/scrollLock';
 import {
   buildHomeReturnState,
   canStartTransition,
@@ -42,6 +44,8 @@ export interface NavigateWithTransitionOptions {
   fromMenu?: boolean;
   /** If true, bypass auto-building return-home specialist context state. */
   preserveExplicitState?: boolean;
+  /** Optional explicit destination theme when transitioning concurrently with a theme change. */
+  targetTheme?: 'dark' | 'light';
 }
 
 interface GlobalTransitionContextValue {
@@ -87,7 +91,7 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
 
   const [phase, setPhase] = useState<TransitionPhase>('idle');
   const [expanded, setExpanded] = useState(false);
-  const [surfaceColor, setSurfaceColor] = useState('#000000');
+  const [surfaceSnapshot, setSurfaceSnapshot] = useState<string | null>(null);
   const [geometry, setGeometry] = useState<RadialRevealGeometry>({
     originX: 720,
     originY: 450,
@@ -106,6 +110,8 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
   const menuCloserRef = useRef<(() => void) | null>(null);
   const scrollLockedByTransitionRef = useRef(false);
   const lastProgrammaticPathRef = useRef<string | null>(null);
+  const themeRef = useRef<'dark' | 'light'>(theme);
+  const surfaceSnapshotRef = useRef<string | null>(null);
 
   const coverTimerRef = useRef<number | null>(null);
   const readyTimeoutRef = useRef<number | null>(null);
@@ -116,6 +122,7 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
   const raf2Ref = useRef<number | null>(null);
 
   locationPathRef.current = normalizeRoutePath(location.pathname);
+  themeRef.current = theme;
 
   const clearAllTimers = useCallback(() => {
     if (coverTimerRef.current !== null) {
@@ -149,15 +156,12 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
   }, []);
 
   const setScrollLock = useCallback((locked: boolean) => {
-    if (typeof document === 'undefined') return;
     if (locked) {
       scrollLockedByTransitionRef.current = true;
-      document.body.style.overflow = 'hidden';
-      document.documentElement.style.overflow = 'hidden';
+      acquireScrollLock('transition');
     } else if (scrollLockedByTransitionRef.current) {
       scrollLockedByTransitionRef.current = false;
-      document.body.style.overflow = '';
-      document.documentElement.style.overflow = '';
+      releaseScrollLock('transition');
     }
   }, []);
 
@@ -174,6 +178,8 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
     pendingFromMenuRef.current = false;
     setExpanded(false);
     setTargetPath('');
+    surfaceSnapshotRef.current = null;
+    setSurfaceSnapshot(null);
     setScrollLock(false);
     commitPhase('idle');
   }, [clearAllTimers, commitPhase, setScrollLock]);
@@ -228,6 +234,8 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
             if (phaseRef.current === 'completed') {
               commitPhase('idle');
               setTargetPath('');
+              surfaceSnapshotRef.current = null;
+              setSurfaceSnapshot(null);
             }
           }, 32);
         }, revealMs + 24);
@@ -340,13 +348,14 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
       pendingReplaceRef.current = Boolean(options?.replace);
       pendingFromMenuRef.current = fromMenu;
 
-      setSurfaceColor(
-        resolveTransitionOverlaySurface({
-          fromPath: currentPath,
-          toPath: normalizedTo,
-          theme,
-        })
-      );
+      const resolvedTargetTheme = options?.targetTheme ?? themeRef.current;
+      const resolvedSurface = resolveTransitionOverlaySurface({
+        fromPath: currentPath,
+        toPath: normalizedTo,
+        theme: resolvedTargetTheme,
+      });
+      surfaceSnapshotRef.current = resolvedSurface;
+      setSurfaceSnapshot(resolvedSurface);
       setGeometry(geo);
       setTargetPath(normalizedTo);
       setSource(options?.source ?? (fromMenu ? 'menu' : 'control'));
@@ -398,7 +407,6 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
       hasRadialClipSupport,
       resetTransition,
       setScrollLock,
-      theme,
       triggerNavigationSound,
     ]
   );
@@ -455,9 +463,9 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
   useEffect(() => {
     return () => {
       clearAllTimers();
-      if (scrollLockedByTransitionRef.current && typeof document !== 'undefined') {
-        document.body.style.overflow = '';
-        document.documentElement.style.overflow = '';
+      if (scrollLockedByTransitionRef.current) {
+        scrollLockedByTransitionRef.current = false;
+        releaseScrollLock('transition');
       }
     };
   }, [clearAllTimers]);
@@ -521,6 +529,21 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
     return 'none';
   }, [expanded, hasRadialClipSupport, phase, useReduced]);
 
+  const overlayStyle: CSSProperties & { '--transition-surface'?: string } = {
+    backgroundColor: 'var(--transition-surface)',
+    clipPath:
+      hasRadialClipSupport && !useReduced
+        ? `circle(${expanded ? geometry.radius : 0}px at ${geometry.originX}px ${geometry.originY}px)`
+        : undefined,
+    opacity:
+      !hasRadialClipSupport || useReduced ? (expanded ? 1 : 0) : isOverlayActive ? 1 : 0,
+    transition: clipTransition,
+    willChange: phase === 'covering' || phase === 'revealing' ? 'clip-path' : 'auto',
+  };
+  if (surfaceSnapshot !== null) {
+    overlayStyle['--transition-surface'] = surfaceSnapshot;
+  }
+
   return (
     <GlobalTransitionContext.Provider value={contextValue}>
       {children}
@@ -533,17 +556,8 @@ export function GlobalTransitionProvider({ children }: { children: ReactNode }) 
         data-transition-target={targetPath}
         data-transition-expanded={expanded ? 'true' : 'false'}
         data-transition-source={source}
-        style={{
-          backgroundColor: surfaceColor,
-          clipPath:
-            hasRadialClipSupport && !useReduced
-              ? `circle(${expanded ? geometry.radius : 0}px at ${geometry.originX}px ${geometry.originY}px)`
-              : undefined,
-          opacity:
-            !hasRadialClipSupport || useReduced ? (expanded ? 1 : 0) : isOverlayActive ? 1 : 0,
-          transition: clipTransition,
-          willChange: phase === 'covering' || phase === 'revealing' ? 'clip-path' : 'auto',
-        }}
+        data-transition-surface={surfaceSnapshot ?? ''}
+        style={overlayStyle}
         className={`fixed inset-0 z-[60] ${
           isOverlayActive ? 'visible pointer-events-auto' : 'invisible pointer-events-none'
         }`}

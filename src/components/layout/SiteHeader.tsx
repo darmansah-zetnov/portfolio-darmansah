@@ -21,7 +21,7 @@ import {
   computeRadialRevealGeometry,
   type RadialRevealGeometry,
 } from '../../utils/navigation';
-import { PHILOSOPHY_HERO } from '../../data/philosophy';
+import { acquireScrollLock, releaseScrollLock } from '../../utils/scrollLock';
 
 type MenuPhase = 'closed' | 'opening' | 'open' | 'closing';
 
@@ -48,14 +48,11 @@ export function SiteHeader() {
     expanded: false,
   });
   const [visible, setVisible] = useState(true);
-  const [isAtTop, setIsAtTop] = useState(true);
   const location = useLocation();
-  const isPhilosophyRoute = location.pathname === '/philosophy';
   const isHomeRoute = location.pathname === '/';
   const isSpecialistRoute = isSpecialistReturnRoute(location.pathname);
   const supportsThemeToggle = isHomeRoute || isSpecialistRoute;
   const navVisible = visible || menuOpen;
-  const labelVisible = isPhilosophyRoute && isAtTop && !menuOpen;
   const { language, setLanguage } = useLanguage();
   const {
     soundEnabled,
@@ -86,11 +83,8 @@ export function SiteHeader() {
   const lastScrollYRef = useRef(0);
   const savedScrollYRef = useRef(0);
   const visibleRef = useRef(true);
-  const isAtTopRef = useRef(true);
   const menuOpenRef = useRef(false);
   const menuPhaseRef = useRef<MenuPhase>('closed');
-  const isTransitioningRef = useRef(isTransitioning);
-  isTransitioningRef.current = isTransitioning;
   const openTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const radialRafRef = useRef<number | null>(null);
@@ -334,46 +328,58 @@ export function SiteHeader() {
     }, 840);
   };
 
+  const clearThemeWaveTimers = useCallback(() => {
+    if (waveTimerRef.current !== null) {
+      window.clearTimeout(waveTimerRef.current);
+      waveTimerRef.current = null;
+    }
+    if (waveRafRef.current !== null) {
+      window.cancelAnimationFrame(waveRafRef.current);
+      waveRafRef.current = null;
+    }
+    if (waveRaf2Ref.current !== null) {
+      window.cancelAnimationFrame(waveRaf2Ref.current);
+      waveRaf2Ref.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     if (!themeWave) {
       setSettledOverlayTheme(theme);
     }
   }, [theme, themeWave]);
 
+  // Clear orphaned theme-wave overlays if the menu closes or the route disables LIGHTS
+  useEffect(() => {
+    if (!supportsThemeToggle || !menuOpen) {
+      clearThemeWaveTimers();
+      setThemeWave(null);
+      setSettledOverlayTheme(theme);
+    }
+  }, [clearThemeWaveTimers, menuOpen, supportsThemeToggle, theme]);
+
   useEffect(() => {
     return () => {
       clearMenuTimers();
-      if (waveTimerRef.current !== null) {
-        window.clearTimeout(waveTimerRef.current);
-      }
-      if (waveRafRef.current !== null) {
-        window.cancelAnimationFrame(waveRafRef.current);
-      }
-      if (waveRaf2Ref.current !== null) {
-        window.cancelAnimationFrame(waveRaf2Ref.current);
-      }
+      clearThemeWaveTimers();
+      releaseScrollLock('menu');
     };
-  }, []);
+  }, [clearThemeWaveTimers]);
 
   useEffect(() => {
     menuOpenRef.current = menuOpen;
     setSceneState({ menuOpen });
-    if (menuOpen || isClosing || isTransitioning) {
+    if (menuOpen || isClosing) {
       visibleRef.current = true;
       setVisible(true);
-      document.body.style.overflow = 'hidden';
-      document.documentElement.style.overflow = 'hidden';
+      acquireScrollLock('menu');
     } else {
-      document.body.style.overflow = '';
-      document.documentElement.style.overflow = '';
+      releaseScrollLock('menu');
     }
     return () => {
-      if (!isTransitioningRef.current) {
-        document.body.style.overflow = '';
-        document.documentElement.style.overflow = '';
-      }
+      releaseScrollLock('menu');
     };
-  }, [menuOpen, isClosing, isTransitioning, setSceneState]);
+  }, [menuOpen, isClosing, setSceneState]);
 
   useEffect(() => {
     return () => {
@@ -387,11 +393,8 @@ export function SiteHeader() {
       instantCloseMenu();
     }
     const safeScroll = Math.max(window.scrollY, 0);
-    const nextAtTop = safeScroll <= 3;
     visibleRef.current = true;
     setVisible(true);
-    isAtTopRef.current = nextAtTop;
-    setIsAtTop(nextAtTop);
     lastScrollYRef.current = safeScroll;
   }, [instantCloseMenu, location.pathname]);
 
@@ -408,33 +411,19 @@ export function SiteHeader() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [menuOpen]);
 
-  // Single passive rAF-throttled scroll listener:
-  // - Hamburger button: global scroll-direction auto-hide with threshold hysteresis
-  // - Philosophy label: strict absolute-top visibility (hide > 8px, show only <= 3px)
+  // Single passive rAF-throttled scroll listener for global scroll-direction auto-hide with threshold hysteresis
   useEffect(() => {
     if (isHomeRoute) {
       visibleRef.current = true;
       setVisible(true);
-      isAtTopRef.current = true;
-      setIsAtTop(true);
       lastScrollYRef.current = 0;
       return;
     }
 
     let rafId = 0;
-    const LABEL_HIDE_Y = 8;
-    const LABEL_SHOW_Y = 3;
 
     const syncScroll = () => {
       const safeScroll = Math.max(window.scrollY, 0);
-
-      const nextAtTop = isAtTopRef.current
-        ? safeScroll <= LABEL_HIDE_Y
-        : safeScroll <= LABEL_SHOW_Y;
-      if (nextAtTop !== isAtTopRef.current) {
-        isAtTopRef.current = nextAtTop;
-        setIsAtTop(nextAtTop);
-      }
 
       const result = computeAutoHideVisibility({
         scrollY: safeScroll,
@@ -471,25 +460,77 @@ export function SiteHeader() {
     <>
       <div
         data-nav-visible={navVisible ? 'true' : 'false'}
-        className="pointer-events-none fixed inset-x-0 top-0 z-50 flex items-center justify-between px-[var(--page-gutter)] pt-[calc(0.25rem+env(safe-area-inset-top,0px))] sm:pt-[calc(0.5rem+env(safe-area-inset-top,0px))]"
+        className="pointer-events-none fixed inset-x-0 top-0 z-50 flex items-center justify-between pl-[var(--page-gutter-left)] pr-[var(--page-gutter-right)] pt-[var(--nav-top-pad)]"
       >
-        {isPhilosophyRoute ? (
+        {isHomeRoute ? (
+          <button
+            type="button"
+            tabIndex={navVisible ? 0 : -1}
+            data-sound-custom="true"
+            onClick={() => {
+              if (menuOpen) {
+                closeMenu();
+              } else {
+                triggerInteractionSound(-0.35);
+              }
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className={`type-nav inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-medium leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
+              themeWave ? 'delay-[140ms]' : ''
+            } ${
+              useLightHeaderInk
+                ? 'text-[#09090B] hover:text-[#27272A]'
+                : 'text-[#FFFFFF] hover:text-[#D4D4D8]'
+            } ${
+              navVisible
+                ? 'pointer-events-auto translate-y-0 opacity-100'
+                : 'pointer-events-none -translate-y-full opacity-0'
+            }`}
+          >
+            JAMALUDIN DARMANSAH
+          </button>
+        ) : (
           <div className="inline-grid items-center justify-items-start">
-            <span
-              aria-hidden={!labelVisible}
-              data-label-visible={labelVisible ? 'true' : 'false'}
-              className={`type-subtitle font-mono col-start-1 row-start-1 inline-flex min-h-[44px] items-center text-[13.5px] font-normal leading-none tracking-[-0.01em] text-[#F0EEF2] transition-[transform,opacity] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 ${
-                !isAtTop
-                  ? '-translate-y-full opacity-0'
-                  : menuOpen
-                    ? 'translate-y-0 opacity-0'
-                    : 'translate-y-0 opacity-100'
-              }`}
-            >
-              {PHILOSOPHY_HERO.eyebrow}
-            </span>
             <button
               type="button"
+              aria-label="Back to Home"
+              aria-hidden={menuOpen}
+              tabIndex={navVisible && !menuOpen ? 0 : -1}
+              data-sound-custom="true"
+              data-back-to-home="true"
+              onFocus={() => {
+                visibleRef.current = true;
+                setVisible(true);
+              }}
+              onClick={(event) => {
+                triggerNavigationSound(-0.35);
+                navigateWithTransition('/', {
+                  originEl: event.currentTarget,
+                  fromMenu: false,
+                  source: 'control',
+                });
+              }}
+              className={`type-nav col-start-1 row-start-1 inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 py-0 text-[10.5px] font-medium leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
+                themeWave ? 'delay-[140ms]' : ''
+              } ${
+                useLightHeaderInk
+                  ? isSpecialistRoute
+                    ? 'text-[#171717] hover:text-[#525252]'
+                    : 'text-[#09090B] hover:text-[#27272A]'
+                  : 'text-[#FFFFFF] hover:text-[#D4D4D8]'
+              } ${
+                navVisible && !menuOpen
+                  ? 'pointer-events-auto translate-y-0 opacity-100'
+                  : menuOpen
+                    ? 'pointer-events-none translate-y-0 opacity-0'
+                    : 'pointer-events-none -translate-y-full opacity-0'
+              }`}
+            >
+              BACK TO HOME
+            </button>
+            <button
+              type="button"
+              aria-hidden={!menuOpen}
               tabIndex={menuOpen ? 0 : -1}
               data-sound-custom="true"
               onClick={(event) => {
@@ -500,7 +541,15 @@ export function SiteHeader() {
                   source: 'menu',
                 });
               }}
-              className={`type-nav col-start-1 row-start-1 inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-medium leading-none tracking-[0.06em] text-[#FFFFFF] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#D4D4D8] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
+              className={`type-nav col-start-1 row-start-1 inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-medium leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
+                themeWave ? 'delay-[140ms]' : ''
+              } ${
+                useLightHeaderInk
+                  ? isSpecialistRoute
+                    ? 'text-[#171717] hover:text-[#525252]'
+                    : 'text-[#09090B] hover:text-[#27272A]'
+                  : 'text-[#FFFFFF] hover:text-[#D4D4D8]'
+              } ${
                 menuOpen
                   ? 'pointer-events-auto translate-y-0 opacity-100'
                   : 'pointer-events-none translate-y-1 opacity-0'
@@ -509,44 +558,6 @@ export function SiteHeader() {
               JAMALUDIN DARMANSAH
             </button>
           </div>
-        ) : (
-          <button
-            type="button"
-            tabIndex={isHomeRoute || menuOpen ? 0 : -1}
-            data-sound-custom="true"
-            onClick={(event) => {
-              if (isHomeRoute) {
-                if (menuOpen) {
-                  closeMenu();
-                } else {
-                  triggerInteractionSound(-0.35);
-                }
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              } else {
-                triggerNavigationSound(-0.35);
-                navigateWithTransition('/', {
-                  originEl: event.currentTarget,
-                  fromMenu: menuOpen,
-                  source: menuOpen ? 'menu' : 'control',
-                });
-              }
-            }}
-            className={`type-nav inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap bg-transparent px-0 text-[10.5px] font-medium leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
-              themeWave ? 'delay-[140ms]' : ''
-            } ${
-              useLightHeaderInk
-                ? isSpecialistRoute
-                  ? 'text-[#171717] hover:text-[#525252]'
-                  : 'text-[#09090B] hover:text-[#27272A]'
-                : 'text-[#FFFFFF] hover:text-[#D4D4D8]'
-            } ${
-              (isHomeRoute && navVisible) || menuOpen
-                ? 'pointer-events-auto translate-y-0 opacity-100'
-                : 'pointer-events-none -translate-y-full opacity-0'
-            }`}
-          >
-            JAMALUDIN DARMANSAH
-          </button>
         )}
 
         <div className="flex items-center gap-2.5 sm:gap-3">
@@ -698,7 +709,7 @@ export function SiteHeader() {
           />
         )}
 
-        <div className="relative z-10 flex min-h-full w-full flex-col px-[var(--page-gutter)] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-[calc(0.25rem+env(safe-area-inset-top,0px))] sm:pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:pt-[calc(0.5rem+env(safe-area-inset-top,0px))]">
+        <div className="relative z-10 flex min-h-full w-full flex-col pb-[var(--page-edge-bottom)] pl-[var(--page-gutter-left)] pr-[var(--page-gutter-right)] pt-[var(--nav-top-pad)]">
           {/* Top utility row: structural clearance aligned with fixed JAMALUDIN DARMANSAH and CLOSE controls */}
           <div
             className="flex min-h-[44px] w-full shrink-0 items-center justify-between"

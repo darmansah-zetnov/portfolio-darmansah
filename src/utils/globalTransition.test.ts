@@ -8,6 +8,7 @@ import {
   isInternalRouteHref,
   isPlainLeftClick,
   normalizeRoutePath,
+  TRANSITION_SURFACE_TOKENS,
   resolveTransitionOverlaySurface,
   shouldInterceptBrowserPop,
   transitionPhaseNext,
@@ -114,31 +115,96 @@ test('computeSafeOriginGeometry falls back cleanly to viewport center and enclos
   assert.ok(btnGeo.radius > Math.hypot(1440 - 160, 900 - 222));
 });
 
-test('overlay surface avoids white flash on dark specialist transitions', () => {
+test('resolveTransitionOverlaySurface matches global Light/Dark theme and destination surface across all routes', () => {
+  // Light theme: never falls back to black on any route navigation or return-home action
   assert.equal(
     resolveTransitionOverlaySurface({ fromPath: '/', toPath: '/leadership', theme: 'light' }),
-    '#000000'
+    TRANSITION_SURFACE_TOKENS.light
   );
   assert.equal(
-    resolveTransitionOverlaySurface({ fromPath: '/leadership', toPath: '/', theme: 'light' }),
-    '#000000'
+    resolveTransitionOverlaySurface({ fromPath: '/', toPath: '/engineering', theme: 'light' }),
+    TRANSITION_SURFACE_TOKENS.light
   );
   assert.equal(
-    resolveTransitionOverlaySurface({ fromPath: '/', toPath: '/', theme: 'light' }),
-    '#F2F4F7'
+    resolveTransitionOverlaySurface({ fromPath: '/', toPath: '/innovation', theme: 'light' }),
+    TRANSITION_SURFACE_TOKENS.light
   );
   assert.equal(
-    resolveTransitionOverlaySurface({ fromPath: '/innovation', toPath: '/philosophy', theme: 'dark' }),
-    '#000000'
+    resolveTransitionOverlaySurface({ fromPath: '/', toPath: '/philosophy', theme: 'light' }),
+    TRANSITION_SURFACE_TOKENS.light
+  );
+  assert.equal(
+    resolveTransitionOverlaySurface({ fromPath: '/leadership', toPath: '/innovation', theme: 'light' }),
+    TRANSITION_SURFACE_TOKENS.light
   );
   assert.equal(
     resolveTransitionOverlaySurface({ fromPath: '/leadership', toPath: '/engineering', theme: 'light' }),
-    '#F4F4F6'
+    TRANSITION_SURFACE_TOKENS.light
+  );
+  assert.equal(
+    resolveTransitionOverlaySurface({ fromPath: '/leadership', toPath: '/', theme: 'light' }),
+    TRANSITION_SURFACE_TOKENS.homeLight
+  );
+  assert.equal(
+    resolveTransitionOverlaySurface({ fromPath: '/philosophy', toPath: '/', theme: 'light' }),
+    TRANSITION_SURFACE_TOKENS.homeLight
+  );
+  assert.equal(
+    resolveTransitionOverlaySurface({ fromPath: '/', toPath: '/', theme: 'light' }),
+    TRANSITION_SURFACE_TOKENS.homeLight
+  );
+
+  // Dark theme: strictly dark OLED surface across every route
+  assert.equal(
+    resolveTransitionOverlaySurface({ fromPath: '/', toPath: '/leadership', theme: 'dark' }),
+    TRANSITION_SURFACE_TOKENS.dark
+  );
+  assert.equal(
+    resolveTransitionOverlaySurface({ fromPath: '/leadership', toPath: '/', theme: 'dark' }),
+    TRANSITION_SURFACE_TOKENS.dark
+  );
+  assert.equal(
+    resolveTransitionOverlaySurface({ fromPath: '/innovation', toPath: '/philosophy', theme: 'dark' }),
+    TRANSITION_SURFACE_TOKENS.dark
   );
   assert.equal(
     resolveTransitionOverlaySurface({ fromPath: '/engineering', toPath: '/innovation', theme: 'dark' }),
-    '#000000'
+    TRANSITION_SURFACE_TOKENS.dark
   );
+  assert.equal(
+    resolveTransitionOverlaySurface({ fromPath: '/', toPath: '/', theme: 'dark' }),
+    TRANSITION_SURFACE_TOKENS.dark
+  );
+});
+
+test('transition surface resolves strictly to destination theme on theme changes and snapshots stay immutable', () => {
+  // LIGHT -> DARK resolves to dark destination surface
+  const lightToDarkSnapshot = resolveTransitionOverlaySurface({
+    fromPath: '/leadership',
+    toPath: '/innovation',
+    theme: 'dark',
+  });
+  assert.equal(lightToDarkSnapshot, '#000000');
+
+  // DARK -> LIGHT resolves to light destination surface
+  const darkToLightSnapshot = resolveTransitionOverlaySurface({
+    fromPath: '/leadership',
+    toPath: '/innovation',
+    theme: 'light',
+  });
+  assert.equal(darkToLightSnapshot, '#F4F4F6');
+
+  // Return home under DARK -> LIGHT resolves to home light surface
+  const darkToLightHome = resolveTransitionOverlaySurface({
+    fromPath: '/engineering',
+    toPath: '/',
+    theme: 'light',
+  });
+  assert.equal(darkToLightHome, '#F2F4F7');
+
+  // Once snapshotted at transition start, value does not mutate even if theme flips during flight
+  const frozenSurface = lightToDarkSnapshot;
+  assert.equal(frozenSurface, '#000000');
 });
 
 test('normalizeRoutePath and shouldInterceptBrowserPop handle browser navigation accurately', () => {

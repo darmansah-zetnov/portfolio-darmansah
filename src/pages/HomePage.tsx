@@ -116,7 +116,7 @@ export function HomePage() {
   return (
     <div
       data-home-theme={theme}
-      className={`philosophy-type relative h-full w-full overflow-hidden overscroll-none transition-colors duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`philosophy-type relative flex w-full flex-1 flex-col overflow-x-clip overscroll-y-none transition-colors duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
         theme === 'light' ? 'bg-[#F2F4F7] text-[#0D0F14]' : 'bg-[#000000] text-[#F4F1F8]'
       }`}
     >

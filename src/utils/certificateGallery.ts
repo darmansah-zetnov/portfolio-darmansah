@@ -288,3 +288,116 @@ export function resolveAchievementSlideIndex(
   if (!target) return -1;
   return entries.findIndex((entry) => entry.item.id === target);
 }
+
+export type CertificateVisualLifecycleState = 'active' | 'entering' | 'leaving' | 'inactive';
+
+export interface CertificateVisualState {
+  lifecycle: CertificateVisualLifecycleState;
+  /** Exact opacity in [0, 1]; strictly 1 inside the active focal zone. */
+  opacity: number;
+  /** Monochrome blend factor in [0, 1]; strictly 0 inside the active focal zone. */
+  grayscale: number;
+  /** Brightness factor in [0.86, 1]; strictly 1 inside the active focal zone. */
+  brightness: number;
+  /** Contrast factor in [1, 1.03]; strictly 1 inside the active focal zone. */
+  contrast: number;
+  /** Exact CSS filter string; strictly 'none' when active so zero extra filter pass dims the image. */
+  filter: string;
+}
+
+export const CERTIFICATE_ACTIVE_HOLD_RADIUS = 0.08;
+export const CERTIFICATE_SIDE_PREVIEW_OPACITY = 0.45;
+export const CERTIFICATE_INACTIVE_BRIGHTNESS = 1;
+export const CERTIFICATE_INACTIVE_CONTRAST = 1;
+export const ACTIVE_INDEX_HYSTERESIS = 0.08;
+
+/**
+ * Resolves a flicker-free active slide index using circular hysteresis around |d| = 0.5.
+ * Prevents fractional drag jitter (e.g. 0.498 <-> 0.503) from repeatedly toggling
+ * activeIndex, captions, links/buttons, indicator glides, or sound triggers.
+ */
+export function resolveStableActiveIndex(
+  continuousProgress: number,
+  currentActiveIndex: number,
+  total: number,
+  hysteresis = ACTIVE_INDEX_HYSTERESIS
+): number {
+  if (total <= 0) return 0;
+  const safeCurrent = ((Math.round(currentActiveIndex) % total) + total) % total;
+  const distanceFromCurrent = Math.abs(wrapCircularOffset(safeCurrent - continuousProgress, total));
+  if (distanceFromCurrent <= 0.5 + hysteresis) {
+    return safeCurrent;
+  }
+  return ((Math.round(continuousProgress) % total) + total) % total;
+}
+
+/**
+ * Computes the deterministic continuous visual appearance (opacity + pure grayscale filter)
+ * for a certificate plate directly from its circular offset relative to the focal frame.
+ * Theme-independent: produces identical visual state in Light Theme and Dark Theme.
+ *
+ * - ACTIVE (|d| <= 0.08): opacity === 1, filter === 'none' (preserves exact source colors & clarity).
+ * - APPROACHING / LEAVING FOCUS (0.08 < |d| < 1): smoothstep interpolation using pure grayscale(0 -> 1)
+ *   with brightness === 1 and contrast === 1 (natural luminance preserved, zero darkening).
+ * - INACTIVE (|d| >= 1): grayscale(1) with natural luminance and smooth far fade.
+ */
+export function computeCertificateVisualState(
+  circularOffset: number,
+  total = 4,
+  previousAbsOffset?: number
+): CertificateVisualState {
+  const absD = Math.abs(circularOffset);
+
+  if (absD <= CERTIFICATE_ACTIVE_HOLD_RADIUS) {
+    return {
+      lifecycle: 'active',
+      opacity: 1,
+      grayscale: 0,
+      brightness: 1,
+      contrast: 1,
+      filter: 'none',
+    };
+  }
+
+  let lifecycle: CertificateVisualLifecycleState = 'inactive';
+  if (absD < 1) {
+    if (previousAbsOffset !== undefined && Number.isFinite(previousAbsOffset)) {
+      lifecycle = absD < previousAbsOffset ? 'entering' : absD > previousAbsOffset ? 'leaving' : 'entering';
+    } else {
+      lifecycle = circularOffset > 0 ? 'entering' : 'leaving';
+    }
+  }
+
+  if (absD < 1) {
+    const u = clamp(
+      (absD - CERTIFICATE_ACTIVE_HOLD_RADIUS) / (1 - CERTIFICATE_ACTIVE_HOLD_RADIUS),
+      0,
+      1
+    );
+    const inactiveT = u * u * (3 - 2 * u);
+    const grayscale = inactiveT;
+    const opacity = 1 - (1 - CERTIFICATE_SIDE_PREVIEW_OPACITY) * inactiveT;
+    const filter = inactiveT <= 0.001 ? 'none' : `grayscale(${grayscale.toFixed(4)})`;
+
+    return {
+      lifecycle,
+      opacity: clamp(opacity, 0, 1),
+      grayscale,
+      brightness: 1,
+      contrast: 1,
+      filter,
+    };
+  }
+
+  const farT = clamp((absD - 1) / Math.max(0.4, total * 0.5 - 1), 0, 1);
+  const smoothFade = 1 - farT * farT * (3 - 2 * farT);
+  return {
+    lifecycle: 'inactive',
+    opacity: clamp(CERTIFICATE_SIDE_PREVIEW_OPACITY * smoothFade, 0, 1),
+    grayscale: 1,
+    brightness: CERTIFICATE_INACTIVE_BRIGHTNESS,
+    contrast: CERTIFICATE_INACTIVE_CONTRAST,
+    filter: 'grayscale(1)',
+  };
+}
+

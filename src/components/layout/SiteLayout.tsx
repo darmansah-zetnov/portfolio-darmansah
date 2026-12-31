@@ -4,7 +4,7 @@ import { applyRouteMeta } from '../../utils/seo';
 import { useTheme } from '../../context/ThemeContext';
 import { isSpecialistReturnRoute } from '../../utils/globalTransition';
 import { SiteHeader } from './SiteHeader';
-import { SiteFooter } from './SiteFooter';
+import { GlobalFooterSignature } from './GlobalFooterSignature';
 
 interface SiteLayoutProps {
   children: ReactNode;
@@ -65,7 +65,7 @@ export function SiteLayout({ children }: SiteLayoutProps) {
     <div
       className={`flex flex-col transition-colors duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
         isHomeRoute
-          ? 'h-[100svh] max-h-[100svh] overflow-hidden overscroll-none'
+          ? 'min-h-screen min-h-[100svh] overflow-x-clip overscroll-y-none'
           : 'min-h-screen'
       } ${shellSurface}`}
     >
@@ -73,10 +73,17 @@ export function SiteLayout({ children }: SiteLayoutProps) {
         Skip to content
       </a>
       <SiteHeader />
-      <main id="main-content" className={isHomeRoute ? 'h-full flex-1 overflow-hidden' : 'flex-1'}>
+      <main
+        id="main-content"
+        className={
+          isHomeRoute
+            ? 'flex flex-1 flex-col overflow-x-clip'
+            : 'flex-1 pb-[var(--footer-clearance)]'
+        }
+      >
         {children}
       </main>
-      {!isHomeRoute && <SiteFooter />}
+      <GlobalFooterSignature />
     </div>
   );
 }

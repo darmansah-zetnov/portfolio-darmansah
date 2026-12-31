@@ -64,13 +64,14 @@
     -ms-overflow-style: none;
   }
 
-  /* Strict viewport lock on the Home route: blocks vertical scroll, overscroll bounce, and toolbar resize shifts */
+  /* Stable small-viewport shell on the Home route: prevents toolbar jitter without clipping short landscape viewports */
   html[data-home-lock="true"],
   html[data-home-lock="true"] body {
-    overflow: hidden !important;
-    overscroll-behavior: none !important;
-    height: 100svh !important;
-    max-height: 100svh !important;
+    overflow-x: clip !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: none !important;
+    min-height: 100vh !important;
+    min-height: 100svh !important;
   }
 
   h1,
@@ -472,8 +473,24 @@
 /* Shared horizontal alignment token & container matching SiteHeader's fixed hamburger button
    outer boundary (right-4 = 1rem on <640px, sm:right-7 = 1.75rem on >=640px). */
 :root {
-  /* Shared global horizontal gutter matching SiteHeader, homepage content, index, and footer */
-  --page-gutter: 1rem;
+  /* Centralized symmetrical page edge-spacing system shared by SiteHeader, homepage shell, and GlobalFooterSignature */
+  --page-edge-inset-x: clamp(1rem, 2.2vw + 0.45rem, 1.75rem);
+  --page-edge-inset-y: clamp(1.25rem, 0.9vw + 0.9rem, 1.5625rem);
+  --nav-touch-height: 2.75rem;
+  --nav-glyph-half-lead: 1rem;
+  --nav-top-pad: calc(max(0px, var(--page-edge-inset-y) - var(--nav-glyph-half-lead)) + env(safe-area-inset-top, 0px));
+  --page-edge-top: calc(var(--page-edge-inset-y) + env(safe-area-inset-top, 0px));
+  --page-edge-bottom: calc(var(--page-edge-inset-y) + env(safe-area-inset-bottom, 0px));
+  --page-gutter: var(--page-edge-inset-x);
+  --page-gutter-left: max(var(--page-edge-inset-x), env(safe-area-inset-left, 0px));
+  --page-gutter-right: max(var(--page-edge-inset-x), env(safe-area-inset-right, 0px));
+  --footer-signature-height: 0.75rem;
+  --footer-clearance-home: calc(var(--page-edge-bottom) + var(--footer-signature-height) + clamp(1.375rem, 1vw + 1rem, 1.75rem));
+  --footer-clearance: calc(var(--page-edge-bottom) + var(--footer-signature-height) + clamp(2rem, 4svh, 3rem));
+  --page-surface-light: #f4f4f6;
+  --page-surface-home-light: #f2f4f7;
+  --page-surface-dark: #000000;
+  --transition-surface: var(--page-surface-light);
   --philosophy-content-gutter: 1.5rem;
 
   /* 8-tier Philosophy Editorial Typography Hierarchy (Inter content + IBM Plex Mono metadata) */
@@ -538,10 +555,8 @@
   --philo-divider-color: rgba(244, 241, 248, 0.09);
 }
 
-@media (min-width: 640px) {
-  :root {
-    --page-gutter: 1.75rem;
-  }
+.dark {
+  --transition-surface: var(--page-surface-dark);
 }
 
 @media (min-width: 768px) {

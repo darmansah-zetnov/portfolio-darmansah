@@ -278,7 +278,7 @@ export function PhilosophyContents({
       id="contents"
       aria-labelledby="contents-heading"
       data-contents-expanded={expandedChapterId !== null ? 'true' : 'false'}
-      className="relative z-30 mt-0 flex min-h-[100svh] scroll-mt-0 flex-col overflow-x-clip bg-[#000000] pt-16 sm:pt-24 lg:pt-28"
+      className="relative z-20 mt-0 flex min-h-[100svh] scroll-mt-0 flex-col overflow-x-clip bg-[#000000] pt-16 sm:pt-24 lg:pt-28"
     >
       <div className="philosophy-container mx-auto flex max-w-7xl flex-1 flex-col pb-24 sm:pb-28 lg:pb-36">
         {/* Heading Area: preserved copy emerging gently from depth with slight perspective tilt returning flat */}

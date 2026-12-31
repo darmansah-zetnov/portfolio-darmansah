@@ -188,28 +188,31 @@ export function buildHomeReturnState(
   };
 }
 
+export const TRANSITION_SURFACE_TOKENS = {
+  light: '#F4F4F6',
+  homeLight: '#F2F4F7',
+  dark: '#000000',
+} as const;
+
 /**
- * Selects the radial veil surface color to avoid jarring white flashes when
- * leaving or entering OLED-black specialist routes.
+ * Single centralized theme-aware resolver for the global radial transition surface.
+ * Derives strictly from the application's resolved global Light/Dark theme and
+ * matches the destination page surface token so Light Theme always expands light
+ * and Dark Theme always expands dark across every route transition.
  */
 export function resolveTransitionOverlaySurface(params: {
-  fromPath: string;
+  fromPath?: string;
   toPath: string;
   theme: 'dark' | 'light';
 }): string {
-  const fromNorm = normalizeRoutePath(params.fromPath);
+  if (params.theme !== 'light') {
+    return TRANSITION_SURFACE_TOKENS.dark;
+  }
   const toNorm = normalizeRoutePath(params.toPath);
-  if (fromNorm === '/' && toNorm === '/' && params.theme === 'light') {
-    return '#F2F4F7';
+  if (toNorm === '/') {
+    return TRANSITION_SURFACE_TOKENS.homeLight;
   }
-  if (
-    isSpecialistReturnRoute(fromNorm) &&
-    isSpecialistReturnRoute(toNorm) &&
-    params.theme === 'light'
-  ) {
-    return '#F4F4F6';
-  }
-  return '#000000';
+  return TRANSITION_SURFACE_TOKENS.light;
 }
 
 export function shouldInterceptBrowserPop(params: {

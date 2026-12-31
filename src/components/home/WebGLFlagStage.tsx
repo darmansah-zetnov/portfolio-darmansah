@@ -185,7 +185,9 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
           m.active = active;
           if (!active) {
             m.overlayAlpha = 0;
-            m.amplitude = 0;
+            m.amplitude = REST_AMPLITUDE;
+            m.velocity = 0;
+            m.targetVelocity = 0;
           }
           wakeLoopFnRef.current?.();
         },
@@ -416,7 +418,6 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
         const m = motionRef.current;
 
         const keep = Math.pow(1 - VELOCITY_DAMPING, dt * 60);
-        const blend = 1 - keep;
 
         if (now - m.lastDragSignalMs > 50) {
           m.targetVelocity *= keep;
@@ -433,10 +434,11 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
         }
 
         const shouldDrawSheen =
-          !contextLost && visibleRef.current && !isHidden && (m.active || velNorm > 0.02);
+          !contextLost && visibleRef.current && !isHidden && m.active && velNorm > 0.02;
 
         if (shouldDrawSheen) {
-          m.overlayAlpha = m.active ? 1 : velNorm;
+          const velRamp = Math.max(0, Math.min(1, (velNorm - 0.04) / 0.25));
+          m.overlayAlpha = velRamp * velRamp * (3 - 2 * velRamp);
           m.amplitude = REST_AMPLITUDE + velNorm * (MAX_AMPLITUDE - REST_AMPLITUDE);
           elapsedTime += dt;
           const dpr = renderer.getPixelRatio();
@@ -465,14 +467,27 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
             const nextFocus = computeMonochromeFocus(pose.circularOffset).focus;
 
             mat.uniforms.uTime.value = elapsedTime;
-            mat.uniforms.uAmplitude.value = m.amplitude * blend + m.amplitude * keep;
+            mat.uniforms.uAmplitude.value = m.amplitude;
             mat.uniforms.uVelocity.value = m.velocity;
             mat.uniforms.uWaveActive.value = waveFocus;
             mat.uniforms.uOpacity.value = pose.opacity * m.overlayAlpha;
             mat.uniforms.uFocus.value = nextFocus;
           }
 
-          renderer.render(scene, camera);
+          try {
+            renderer.render(scene, camera);
+          } catch {
+            contextLost = true;
+            availableRef.current = false;
+            m.active = false;
+            m.overlayAlpha = 0;
+            m.amplitude = 0;
+            canvas.style.opacity = '0';
+            canvas.style.visibility = 'hidden';
+            updateContainerDiagnostics(false);
+            emitStatus(false);
+            return;
+          }
           canvas.style.visibility = 'visible';
           canvas.style.opacity = '1';
           updateContainerDiagnostics(true);
@@ -516,8 +531,27 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
         meshesRef.current = [];
         syncSizeFnRef.current = null;
         wakeLoopFnRef.current = null;
+
+        motionRef.current.active = false;
+        motionRef.current.overlayAlpha = 0;
+        motionRef.current.amplitude = REST_AMPLITUDE;
+        motionRef.current.velocity = 0;
+        motionRef.current.targetVelocity = 0;
+        availableRef.current = false;
+        emitStatus(false);
       };
     }, []);
+
+    useEffect(() => {
+      if (!visible) {
+        motionRef.current.active = false;
+        motionRef.current.overlayAlpha = 0;
+        motionRef.current.amplitude = REST_AMPLITUDE;
+        motionRef.current.velocity = 0;
+        motionRef.current.targetVelocity = 0;
+        wakeLoopFnRef.current?.();
+      }
+    }, [visible]);
 
     useEffect(() => {
       syncSizeFnRef.current?.();
