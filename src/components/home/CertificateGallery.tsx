@@ -96,8 +96,8 @@ function buildShowcaseEntries(): ShowcaseEntry[] {
       indexLabel: 'LEADERSHIP',
       indexMeta: '2026',
       description: {
-        en: 'Awarded for achieving Best Store Manager KPI at PT Jakarta Coin Laundry, June 2026.',
-        id: 'Penghargaan pencapaian KPI Kepala Outlet terbaik di PT Jakarta Coin Laundry, Juni 2026.',
+        en: 'Awarded for achieving Best Store Manager KPI at PT Jakarta Coin Laundry.',
+        id: 'Penghargaan pencapaian KPI Kepala Outlet terbaik di PT Jakarta Coin Laundry.',
       },
     },
     {
@@ -107,8 +107,8 @@ function buildShowcaseEntries(): ShowcaseEntry[] {
       indexLabel: 'INNOVATION',
       indexMeta: '2025',
       description: {
-        en: 'Finalist in the AI Talent Hub 2025 Final Project pitching competition by Universitas Indonesia and PT Pertamina.',
-        id: 'Finalis kompetisi pitching Final Project AI Talent Hub 2025 oleh Universitas Indonesia dan PT Pertamina.',
+        en: 'Finalist in the AI Talent Hub Final Project pitching competition by Universitas Indonesia and PT Pertamina.',
+        id: 'Finalis kompetisi pitching Final Project AI Talent Hub oleh Universitas Indonesia dan PT Pertamina.',
       },
     },
     {
@@ -118,8 +118,8 @@ function buildShowcaseEntries(): ShowcaseEntry[] {
       indexLabel: 'INNOVATION',
       indexMeta: '2025',
       description: {
-        en: 'Certificate of Completion for the AI Talent Hub Program by Telkom Corporate University myDigiLearn, 08 September 2025.',
-        id: 'Sertifikat penyelesaian AI Talent Hub Program oleh Telkom Corporate University myDigiLearn, 08 September 2025.',
+        en: 'Certificate of Completion for the AI Talent Hub Program by Telkom Corporate University myDigiLearn.',
+        id: 'Sertifikat penyelesaian AI Talent Hub Program oleh Telkom Corporate University myDigiLearn.',
       },
     },
     {
@@ -129,7 +129,7 @@ function buildShowcaseEntries(): ShowcaseEntry[] {
       indexLabel: 'ENGINEERING',
       indexMeta: 'IN PROGRESS',
       description: {
-        en: 'Hands-on learning in Linux, networking, and system defense through structured labs toward global certifications.',
+        en: 'Hands on learning in Linux, networking, and system defense through structured labs toward global certifications.',
         id: 'Pembelajaran aktif Linux, jaringan, dan pertahanan sistem melalui lab terstruktur menuju sertifikasi global.',
       },
     },
@@ -371,16 +371,22 @@ export function CertificateGallery({
     const clamped = clampProgress01(state.progress);
     const rightInsetPct = computeRightClipInsetPercent(clamped);
     const clipPathValue = computeProgressClipPath(clamped);
-    const rowGlitch = allowGlitch ? computeFullRowGlitch(clamped) : null;
+    const rowWidthPx = dom?.clipLayerEl?.offsetWidth ?? 0;
+    const boundaries =
+      rowWidthPx > 0 && state.leftWidthPx > 0 && state.rightWidthPx > 0
+        ? {
+            leftBoundary: state.leftWidthPx / rowWidthPx,
+            rightBoundary: 1 - state.rightWidthPx / rowWidthPx,
+          }
+        : undefined;
+    const rowGlitch = allowGlitch ? computeFullRowGlitch(clamped, boundaries) : null;
     const isGlitchActive = Boolean(rowGlitch?.active);
     const rowTransform = `translate3d(0, ${state.yPx.toFixed(2)}px, 0)`;
     const overlayTransform = 'translate3d(0, 0px, 0)';
     const cyanRgb = theme === 'light' ? '2,132,199' : '125,211,252';
     const magentaRgb = theme === 'light' ? '192,38,211' : '240,171,252';
     const hasChromatic = isGlitchActive && rowGlitch!.chromaticOpacity > 0.01;
-    const overlayTextShadow = hasChromatic
-      ? `${rowGlitch!.chromaticOffsetPx.toFixed(2)}px 0 0 rgba(${cyanRgb},${rowGlitch!.chromaticOpacity.toFixed(3)}), ${(-rowGlitch!.chromaticOffsetPx).toFixed(2)}px 0 0 rgba(${magentaRgb},${(rowGlitch!.chromaticOpacity * 0.9).toFixed(3)})`
-      : 'none';
+    // Glitch visual filter & opacity apply STRICTLY to the loading indicator bar, never typography
     const barGlitchFilter = hasChromatic
       ? `drop-shadow(${rowGlitch!.chromaticOffsetPx.toFixed(2)}px 0 0 rgba(${cyanRgb},${(rowGlitch!.chromaticOpacity * 0.85).toFixed(3)})) drop-shadow(${(-rowGlitch!.chromaticOffsetPx).toFixed(2)}px 0 0 rgba(${magentaRgb},${(rowGlitch!.chromaticOpacity * 0.78).toFixed(3)}))`
       : 'none';
@@ -414,8 +420,16 @@ export function CertificateGallery({
           dom.tearLineEl.style.opacity = '0';
         }
       }
+      if (dom.tearLineSecondaryEl) {
+        if (isGlitchActive && rowGlitch!.secondaryTearOpacity > 0.01) {
+          dom.tearLineSecondaryEl.style.top = `${rowGlitch!.secondaryTearTopPct}%`;
+          dom.tearLineSecondaryEl.style.opacity = rowGlitch!.secondaryTearOpacity.toFixed(3);
+        } else {
+          dom.tearLineSecondaryEl.style.opacity = '0';
+        }
+      }
 
-      const burstEnergy = allowGlitch ? computeGlitchBurstEnergy(clamped) : 0;
+      const burstEnergy = allowGlitch ? computeGlitchBurstEnergy(clamped, boundaries) : 0;
 
       if (dom.baseSlabsEl) {
         const baseOpacity = burstEnergy > 0.02 ? Math.max(0.76, 1 - burstEnergy * 0.24) : 1;
@@ -424,7 +438,7 @@ export function CertificateGallery({
 
       if (dom.echoGroupEl) {
         if (allowGlitch) {
-          const echo = computeBarcodeEchoOffset(clamped);
+          const echo = computeBarcodeEchoOffset(clamped, boundaries);
           dom.echoGroupEl.setAttribute('transform', `translate(${echo.xShiftUnits.toFixed(2)} 0)`);
           dom.echoGroupEl.setAttribute('opacity', echo.opacity.toFixed(3));
         } else {
@@ -433,7 +447,7 @@ export function CertificateGallery({
         }
       }
 
-      const bands = allowGlitch ? computeBarcodeGlitchBands(clamped) : null;
+      const bands = allowGlitch ? computeBarcodeGlitchBands(clamped, boundaries) : null;
       for (let b = 0; b < dom.glitchBandEls.length; b += 1) {
         const bandEl = dom.glitchBandEls[b];
         if (!bandEl) continue;
@@ -449,7 +463,7 @@ export function CertificateGallery({
 
       if (dom.scanSliceEl) {
         if (allowGlitch) {
-          const scan = computeBarcodeScanDistortion(clamped);
+          const scan = computeBarcodeScanDistortion(clamped, boundaries);
           const xUnits = Math.max(
             0,
             Math.min(
@@ -472,8 +486,8 @@ export function CertificateGallery({
         const bridgeEl = dom.slitBridgeEls[i];
         if (!bridgeEl) continue;
         if (allowGlitch) {
-          const opacity = computeCenterSlitBridgeOpacity(i, clamped);
-          const scaleY = computeCenterSlitShutterScale(i, clamped);
+          const opacity = computeCenterSlitBridgeOpacity(i, clamped, boundaries);
+          const scaleY = computeCenterSlitShutterScale(i, clamped, boundaries);
           bridgeEl.setAttribute('opacity', opacity.toFixed(3));
           bridgeEl.style.transform = `scaleY(${scaleY.toFixed(3)})`;
         } else {
@@ -483,23 +497,22 @@ export function CertificateGallery({
       }
     }
 
-    const activeRowIdx = indicatorTargetIndexRef.current;
     const barTop = state.yPx;
     const barBottom = state.yPx + state.heightPx;
 
     for (let i = 0; i < TOTAL_CATEGORIES; i += 1) {
       const leftEl = leftLabelRefs.current[i];
       const rightEl = rightLabelRefs.current[i];
-      const isGlitchTarget = allowGlitch && i === activeRowIdx && Boolean(rowGlitch?.active);
-      const t = isGlitchTarget ? overlayTransform : 'translate3d(0, 0px, 0)';
-      const s = isGlitchTarget ? overlayTextShadow : 'none';
+      // Keep category and year/status typography strictly still, crisp, and free of any glitch or blink
       if (leftEl) {
-        leftEl.style.transform = t;
-        leftEl.style.textShadow = s;
+        leftEl.style.transform = 'translate3d(0, 0px, 0)';
+        leftEl.style.textShadow = 'none';
+        leftEl.style.opacity = '1';
       }
       if (rightEl) {
-        rightEl.style.transform = t;
-        rightEl.style.textShadow = s;
+        rightEl.style.transform = 'translate3d(0, 0px, 0)';
+        rightEl.style.textShadow = 'none';
+        rightEl.style.opacity = '1';
       }
 
       const rowEl = rowRefs.current[i];
@@ -514,14 +527,16 @@ export function CertificateGallery({
 
       if (clamped <= 0.0005 || overlapBottom <= overlapTop) {
         overlayEl.style.clipPath = 'inset(0 100% 0 0)';
-        overlayEl.style.transform = 'translate3d(0, 0px, 0)';
+        overlayEl.style.transform = overlayTransform;
         overlayEl.style.textShadow = 'none';
+        overlayEl.style.opacity = '1';
       } else {
         const topInset = Math.max(0, overlapTop - rowTop);
         const bottomInset = Math.max(0, rowBottom - overlapBottom);
         overlayEl.style.clipPath = `inset(${topInset.toFixed(2)}px ${rightInsetPct.toFixed(3)}% ${bottomInset.toFixed(2)}px 0)`;
         overlayEl.style.transform = overlayTransform;
-        overlayEl.style.textShadow = overlayTextShadow;
+        overlayEl.style.textShadow = 'none';
+        overlayEl.style.opacity = '1';
       }
     }
   }, [theme]);

@@ -7,7 +7,7 @@ import {
 } from '../../utils/barcodeProgress';
 
 export interface BarcodeProgressDomRefs {
-  /** Root positioned progressbar element (glides vertically with translate3d and full-row glitch). */
+  /** Root positioned progressbar element (glides vertically with translate3d and full-bar glitch). */
   rootEl: HTMLElement | null;
   /** Single full-row clipped strip layer revealed strictly left-to-right (0% -> 100%). */
   clipLayerEl: HTMLElement | null;
@@ -19,23 +19,27 @@ export interface BarcodeProgressDomRefs {
   baseSlabsEl: SVGGElement | null;
   /** Monochrome counter-displaced echo layer shown briefly on peak glitch spikes. */
   echoGroupEl: SVGGElement | null;
-  /** Three horizontally clipped barcode slice groups (top, mid, bottom) shifted independently. */
+  /** Four asymmetrically clipped horizontal slice groups shifted independently during glitch bursts. */
   glitchBandEls: (SVGGElement | null)[];
   /** Traveling vertical scan-distortion bar following progress left -> right. */
   scanSliceEl: SVGRectElement | null;
-  /** Sparse crisp digital shutter bridges confined exclusively to center barcode slits. */
+  /** Sparse crisp digital shutter bridges confined exclusively to fragmented center barcode slits. */
   slitBridgeEls: (SVGRectElement | null)[];
-  /** Full-width thin horizontal scan-tear cutout across left cap, center barcode, and right cap. */
+  /** Primary full-width horizontal scan-tear cutout across the entire loading indicator bar. */
   tearLineEl: HTMLElement | null;
+  /** Secondary asymmetric thin horizontal scan-tear cutout during fracture/recovery transitions. */
+  tearLineSecondaryEl: HTMLElement | null;
 }
 
 export const BARCODE_VIEWBOX_WIDTH = 1000;
 const VIEWBOX_HEIGHT = 20;
 
+/** Four uneven horizontal slice bands so digital tearing looks genuinely unstructured. */
 const GLITCH_SLICE_BANDS = [
-  { y: 0, height: 7 },
-  { y: 7, height: 6 },
-  { y: 13, height: 7 },
+  { y: 0, height: 4 },
+  { y: 4, height: 7 },
+  { y: 11, height: 3 },
+  { y: 14, height: 6 },
 ] as const;
 
 interface BarcodeProgressBarProps {
@@ -49,11 +53,10 @@ interface BarcodeProgressBarProps {
 /**
  * Single Persistent Full-Width Editorial Glitch Loading Bar.
  * One unified continuous strip spanning 100% of the active category row:
- *   [ LEFT SOLID END | MIDDLE FRAGMENTED GLITCH BARCODE | RIGHT SOLID END ]
- * - Clipped as ONE continuous surface strictly left -> right from 0% (`inset(0 100% 0 0)`)
- *   to 100% (`inset(0 0% 0 0)`), with zero unloaded track or preview ahead of progress.
- * - Paired with permanently mounted base typography (`z-10`) and a per-row contrast text
- *   overlay (`z-20`) clipped to the exact same intersection rect (zero mix-blend-difference).
+ *   [ SOLID-IN ] -> [ FRACTURE GLITCH ] -> [ UNSTRUCTURED FRAGMENTED ] -> [ RECOVER GLITCH ] -> [ SOLID-OUT ]
+ * - Glitch effects apply strictly to the bar surface itself; adjacent category & year typography
+ *   remains stationary and crisp at all times.
+ * - Clipped as ONE continuous surface strictly left -> right from 0% to 100%.
  */
 export function BarcodeProgressBar({
   theme,
@@ -70,10 +73,11 @@ export function BarcodeProgressBar({
     rightCapEl: null,
     baseSlabsEl: null,
     echoGroupEl: null,
-    glitchBandEls: [null, null, null],
+    glitchBandEls: [null, null, null, null],
     scanSliceEl: null,
     slitBridgeEls: [],
     tearLineEl: null,
+    tearLineSecondaryEl: null,
   });
 
   useEffect(() => {
@@ -124,7 +128,7 @@ export function BarcodeProgressBar({
           className={`h-full shrink-0 ${solidBgClass}`}
         />
 
-        {/* Center fragmented barcode with coordinated glitch layers */}
+        {/* Center span: transitions smoothly solid -> fracture-glitch -> unstructured cuts -> recover-glitch -> solid */}
         <span aria-hidden="true" className="relative block h-full min-w-0 flex-1 overflow-hidden bg-transparent">
           <svg
             viewBox={`0 0 ${BARCODE_VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
@@ -146,7 +150,7 @@ export function BarcodeProgressBar({
               </defs>
             )}
 
-            {/* Base crisp editorial barcode slabs */}
+            {/* Base unstructured asymmetric foreground slabs (remain permanently cut as a traveled journey) */}
             <g
               ref={(el) => {
                 refsContainer.current.baseSlabsEl = el;
@@ -185,7 +189,7 @@ export function BarcodeProgressBar({
                   ))}
                 </g>
 
-                {/* Three independently clipped horizontal slices with stepped left/right displacement */}
+                {/* Four asymmetrically clipped horizontal slices with stepped left/right displacement */}
                 {GLITCH_SLICE_BANDS.map((_, bandIdx) => (
                   <g
                     key={`band-clip-${bandIdx}`}
@@ -218,13 +222,13 @@ export function BarcodeProgressBar({
                   }}
                   x={0}
                   y={0}
-                  width={BARCODE_VIEWBOX_WIDTH * 0.048}
+                  width={BARCODE_VIEWBOX_WIDTH * 0.044}
                   height={VIEWBOX_HEIGHT}
                   fill={scanAccentColor}
                   opacity={0}
                 />
 
-                {/* Crisp shutter bridges on sparse center barcode slits */}
+                {/* Crisp dynamic shutter flickers on irregular fragmented slits */}
                 <g fill={stripColor}>
                   {CENTER_GLITCH_SLITS.map((slit, i) => {
                     if (!slit.hasPulse) return null;
@@ -258,16 +262,27 @@ export function BarcodeProgressBar({
           className={`h-full shrink-0 ${solidBgClass}`}
         />
 
-        {/* Crisp full-width horizontal digital scan-tear cutout (only visible on burst peak frames) */}
+        {/* Primary full-width horizontal digital scan-tear cutout across the entire bar */}
         {!staticSolid && (
-          <span
-            ref={(el) => {
-              refsContainer.current.tearLineEl = el;
-            }}
-            aria-hidden="true"
-            className={`pointer-events-none absolute left-0 right-0 z-10 h-px opacity-0 ${tearBgClass}`}
-            style={{ top: '38%' }}
-          />
+          <>
+            <span
+              ref={(el) => {
+                refsContainer.current.tearLineEl = el;
+              }}
+              aria-hidden="true"
+              className={`pointer-events-none absolute left-0 right-0 z-10 h-px opacity-0 ${tearBgClass}`}
+              style={{ top: '38%' }}
+            />
+            {/* Secondary asymmetric tear line visible during fracture & recovery transition surges */}
+            <span
+              ref={(el) => {
+                refsContainer.current.tearLineSecondaryEl = el;
+              }}
+              aria-hidden="true"
+              className={`pointer-events-none absolute left-0 right-0 z-10 h-px opacity-0 ${tearBgClass}`}
+              style={{ top: '72%' }}
+            />
+          </>
         )}
       </span>
     </span>

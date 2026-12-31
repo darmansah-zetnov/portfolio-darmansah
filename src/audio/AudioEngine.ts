@@ -1,7 +1,7 @@
 import { clampRange } from './types';
 
 const MASTER_GAIN_FLOOR = 0.0001;
-const MASTER_GAIN_ACTIVE = 0.14;
+const MASTER_GAIN_ACTIVE = 0.42;
 const TOGGLE_FADE_IN_SEC = 2.45;
 const TOGGLE_FADE_OUT_SEC = 2.15;
 const TAB_HIDE_FADE_SEC = 0.24;
@@ -165,7 +165,7 @@ export class AudioEngine {
       limiter.threshold.setValueAtTime(-12, ctx.currentTime);
       limiter.knee.setValueAtTime(24, ctx.currentTime);
       limiter.ratio.setValueAtTime(4, ctx.currentTime);
-      limiter.attack.setValueAtTime(0.018, ctx.currentTime);
+      limiter.attack.setValueAtTime(0.008, ctx.currentTime);
       limiter.release.setValueAtTime(0.24, ctx.currentTime);
 
       comfortShelf.connect(limiter).connect(ctx.destination);

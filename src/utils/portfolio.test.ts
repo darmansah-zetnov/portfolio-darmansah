@@ -42,6 +42,7 @@ import {
   clampProgress01,
   computeCenterSlitBridgeOpacity,
   computeFullRowGlitch,
+  computeIndicatorPhase,
   computeProgressClipPath,
   computeRightClipInsetPercent,
 } from './barcodeProgress';
@@ -693,17 +694,21 @@ test('computeGalleryPanelPose glides horizontally with optical wave surface dist
   }
 });
 
-test('TYPOGRAPHIC BARCODE center rhythm spans [0, 1] with sharp edge slits, varied slabs, and strictly monotonic left-to-right clip progress', () => {
+test('TYPOGRAPHIC BARCODE center rhythm spans [0, 1] with dense unstructured permanent cuts, boundary glitch signals, and strictly monotonic left-to-right clip progress', () => {
   // Starts and ends cleanly with separating transparent slits against the solid typographic ends
   const firstSlit = CENTER_GLITCH_SLITS[0];
   const lastSlit = CENTER_GLITCH_SLITS[CENTER_GLITCH_SLITS.length - 1];
   assert.equal(firstSlit.x, 0);
   assert.ok(Math.abs(lastSlit.x + lastSlit.width - 1) < 1e-6);
 
-  // Rich varied structured rhythm (no uniform thin noise)
-  assert.ok(CENTER_GLITCH_SLITS.length >= 22 && CENTER_GLITCH_SLITS.length <= 34);
-  const uniqueSlabWidths = new Set(EDITORIAL_BAR_SLABS.map((s) => Number(s.width.toFixed(5))));
-  assert.ok(uniqueSlabWidths.size >= 10, 'Expected varied chunky/medium/thin rectangular barcode slabs');
+  // Dense, genuinely unstructured asymmetric rhythm (50 cuts, huge spread between slivers and monoliths, hairlines and wide voids)
+  assert.ok(CENTER_GLITCH_SLITS.length >= 44 && CENTER_GLITCH_SLITS.length <= 58);
+  const slabWidths = EDITORIAL_BAR_SLABS.map((s) => s.width);
+  const gapWidths = CENTER_GLITCH_SLITS.map((s) => s.width);
+  const uniqueSlabWidths = new Set(slabWidths.map((w) => Number(w.toFixed(5))));
+  assert.ok(uniqueSlabWidths.size >= 20, 'Expected highly varied dense unstructured slab widths');
+  assert.ok(Math.max(...slabWidths) / Math.min(...slabWidths) >= 18, 'Expected dramatic sliver-to-monolith slab contrast');
+  assert.ok(Math.max(...gapWidths) / Math.min(...gapWidths) >= 10, 'Expected dramatic hairline-to-void gap contrast');
 
   // Strict non-overlapping left-to-right slab order
   for (let i = 1; i < EDITORIAL_BAR_SLABS.length; i += 1) {
@@ -718,8 +723,22 @@ test('TYPOGRAPHIC BARCODE center rhythm spans [0, 1] with sharp edge slits, vari
   assert.ok(Math.abs(computeRightClipInsetPercent(0.85) - 15) < 1e-9);
   assert.equal(computeRightClipInsetPercent(1), 0);
 
-  // Glitch pulse stays strictly 0 at start (0%, 8%) and end (95%, 100%)
-  for (const p of [0, 0.08, 0.95, 1]) {
+  // 5-stage narrative phase boundaries with default fallback (0.09 -> 0.91)
+  assert.equal(computeIndicatorPhase(0.02), 'left-cap');
+  assert.equal(computeIndicatorPhase(0.08), 'fracture-glitch'); // already glitching BEFORE leaving solid cap!
+  assert.equal(computeIndicatorPhase(0.5), 'fragmented');
+  assert.equal(computeIndicatorPhase(0.89), 'recover-glitch'); // glitching right into solid right cap!
+  assert.equal(computeIndicatorPhase(0.97), 'solid-out');
+
+  // Dynamic desktop row boundaries (e.g. LEADERSHIP 2026: left=0.064, right=0.964)
+  const desktopBounds = { leftBoundary: 0.064, rightBoundary: 0.964 };
+  assert.equal(computeIndicatorPhase(0.05, desktopBounds), 'fracture-glitch');
+  assert.equal(computeIndicatorPhase(0.5, desktopBounds), 'fragmented');
+  assert.equal(computeIndicatorPhase(0.95, desktopBounds), 'recover-glitch');
+  assert.equal(computeIndicatorPhase(0.995, desktopBounds), 'solid-out');
+
+  // Glitch pulse stays strictly 0 in the fragmented middle and at outer edges
+  for (const p of [0, 0.01, 0.5, 0.99, 1]) {
     for (let i = 0; i < CENTER_GLITCH_SLITS.length; i += 1) {
       assert.equal(computeCenterSlitBridgeOpacity(i, p), 0, `Slit ${i} pulse must be 0 at progress ${p}`);
     }
@@ -736,26 +755,35 @@ test('TYPOGRAPHIC BARCODE center rhythm spans [0, 1] with sharp edge slits, vari
     prevInset = inset;
   }
 
-  // Full-indicator glitch stays strictly inactive/calm at rest and edges
-  for (const p of [0, 0.08, 0.55, 0.95, 1]) {
+  // Full-indicator glitch stays strictly inactive/calm across the fragmented middle and outer edges
+  for (const p of [0, 0.01, 0.25, 0.5, 0.72, 0.98, 1]) {
     const rest = computeFullRowGlitch(p);
     assert.equal(rest.active, false);
+    assert.equal(rest.role, 'none');
     assert.equal(rest.xShiftPx, 0);
     assert.equal(rest.skewDeg, 0);
     assert.equal(rest.chromaticOffsetPx, 0);
     assert.equal(rest.chromaticOpacity, 0);
     assert.equal(rest.barOpacity, 1);
     assert.equal(rest.tearLineOpacity, 0);
+    assert.equal(rest.secondaryTearOpacity, 0);
   }
 
-  // Active burst peak stays stationary (zero wobble/tilt) while triggering RGB split, tear line, and flicker
-  const peak = computeFullRowGlitch(0.43);
-  assert.equal(peak.active, true);
-  assert.equal(peak.xShiftPx, 0);
-  assert.equal(peak.skewDeg, 0);
-  assert.ok(Math.abs(peak.chromaticOffsetPx) > 0 && peak.chromaticOpacity > 0);
-  assert.ok(peak.tearLineOpacity > 0 && peak.tearLineHeightPx >= 1 && peak.tearLineHeightPx <= 2);
-  assert.ok(peak.barOpacity >= 0.84 && peak.barOpacity <= 1);
+  // Pre-fracture glitch fires while STILL SOLID before entering center cuts
+  const fracturePrePeak = computeFullRowGlitch(0.055, desktopBounds);
+  assert.equal(fracturePrePeak.active, true);
+  assert.equal(fracturePrePeak.role, 'fracture');
+  assert.equal(fracturePrePeak.xShiftPx, 0);
+  assert.equal(fracturePrePeak.skewDeg, 0);
+  assert.ok(Math.abs(fracturePrePeak.chromaticOffsetPx) > 0 && fracturePrePeak.chromaticOpacity > 0);
+  assert.ok(fracturePrePeak.tearLineOpacity > 0);
+
+  // Recovery glitch fires RIGHT at the boundary approaching the solid year cap
+  const recoverPeak = computeFullRowGlitch(0.95, desktopBounds);
+  assert.equal(recoverPeak.active, true);
+  assert.equal(recoverPeak.role, 'recover');
+  assert.ok(Math.abs(recoverPeak.chromaticOffsetPx) > 0 && recoverPeak.chromaticOpacity > 0);
+  assert.ok(recoverPeak.tearLineOpacity > 0);
 });
 
 

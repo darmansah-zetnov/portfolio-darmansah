@@ -78,7 +78,7 @@ test('navigation fallback click deduplicates clicked route transitions and handl
   assert.equal(shouldPlayRouteFallbackClick(0, 500, NAVIGATION_CLICK_DEDUP_MS), true);
 });
 
-test('ambient bed stays untouched while interaction SFX bus gains +1.8 dB independently', () => {
+test('ambient bed stays controlled while interaction SFX bus keeps a strong presence lead', () => {
   // Ambient background music remains unchanged at 0.783 (-10% vs prior 0.87)
   assert.equal(AMBIENT_BASE_TRIM_GAIN, 0.87);
   assert.equal(AMBIENT_MIX_MULTIPLIER, 0.9);
@@ -86,16 +86,16 @@ test('ambient bed stays untouched while interaction SFX bus gains +1.8 dB indepe
   const ambientRelDb = 20 * Math.log10(AMBIENT_BED_TRIM_GAIN / AMBIENT_BASE_TRIM_GAIN);
   assert.ok(ambientRelDb <= -0.8 && ambientRelDb >= -1.0);
 
-  // User interaction SFX boosted by +1.8 dB relative to prior 1.08 level (within +1.5 to +2.0 dB)
+  // User interaction SFX boosted by +3.05 dB relative to prior 1.08 level so it leads clearly
   assert.equal(INTERACTION_BASE_TRIM_GAIN, 1.08);
-  assert.equal(INTERACTION_PRESENCE_MULTIPLIER, 1.23);
-  assert.equal(INTERACTION_SFX_TRIM_GAIN, 1.3284);
+  assert.equal(INTERACTION_PRESENCE_MULTIPLIER, 1.42);
+  assert.equal(INTERACTION_SFX_TRIM_GAIN, 1.5336);
   const interactionBoostDb = 20 * Math.log10(INTERACTION_SFX_TRIM_GAIN / INTERACTION_BASE_TRIM_GAIN);
-  assert.ok(interactionBoostDb >= 1.5 && interactionBoostDb <= 2.0);
+  assert.ok(interactionBoostDb >= 2.8 && interactionBoostDb <= 3.3);
 
-  // Safe non-clipping peak headroom against MASTER_GAIN_ACTIVE (0.14)
-  const peakDetentWithMaster = 0.16 * 1.15 * INTERACTION_SFX_TRIM_GAIN * 0.14;
-  assert.ok(peakDetentWithMaster < 0.05);
+  // Safe non-clipping peak headroom against MASTER_GAIN_ACTIVE (0.42)
+  const peakDetentWithMaster = 0.16 * 1.15 * INTERACTION_SFX_TRIM_GAIN * 0.42;
+  assert.ok(peakDetentWithMaster < 0.14);
 });
 
 test('computeScrollModulation smoothly brightens timbre with motion', () => {
@@ -260,15 +260,23 @@ test('getCanonBarScore evolves across 4 movements and wraps seamlessly with icon
   assert.equal(getCanonBarScore(Number.NaN).barNumber, 0);
 });
 
-test('drumless Canon loop window crossfades cleanly within actual track duration', () => {
-  assert.equal(DRUMLESS_CANON_ASSET_URL, '/assets/audio/canon-futuristic-drumless.mp3');
-  const win = computeSeamlessLoopWindow(49.633);
-  assert.equal(win.fadeSec, DRUMLESS_CANON_CROSSFADE_SEC);
-  assert.ok(win.triggerOffsetSec > 42 && win.triggerOffsetSec < 45);
-  assert.ok(win.triggerOffsetSec + win.fadeSec < 49.633);
+test('drumless Canon loop window crossfades seamlessly into harmonic reentry point', () => {
+  assert.equal(DRUMLESS_CANON_ASSET_URL, '/assets/audio/canon-ambient-infinite.mp3');
+  // Pass 1 plays full opening intro from 0s -> triggers overlap at 149.0s -> re-enters at 21.0s
+  const firstPass = computeSeamlessLoopWindow(156.238, 0);
+  assert.equal(firstPass.fadeSec, DRUMLESS_CANON_CROSSFADE_SEC);
+  assert.equal(firstPass.triggerOffsetSec, 149.0);
+  assert.equal(firstPass.loopStartSec, 21.0);
+  assert.ok(firstPass.triggerOffsetSec + firstPass.fadeSec < 156.238);
+
+  // Pass 2+ runs exact 40-bar (128.0s) chord-locked loop from 21.0s -> 149.0s infinitely
+  const loopPass = computeSeamlessLoopWindow(156.238, firstPass.loopStartSec);
+  assert.equal(loopPass.triggerOffsetSec, 128.0);
+  assert.equal(loopPass.loopStartSec, 21.0);
+  assert.ok(firstPass.loopStartSec + loopPass.triggerOffsetSec + loopPass.fadeSec < 156.238);
 
   const shortWin = computeSeamlessLoopWindow(8);
-  assert.ok(shortWin.triggerOffsetSec >= 2 && shortWin.fadeSec > 0);
+  assert.ok(shortWin.triggerOffsetSec >= 2 && shortWin.fadeSec > 0 && shortWin.loopStartSec === 0);
 });
 
 test('computeAtmosphericTrackMix scales atmosphere with live music energy and ducks behind overlays', () => {
@@ -322,7 +330,7 @@ test('computeAtmosphericTrackMix scales atmosphere with live music energy and du
   assert.ok(activeUser.shimmerGain > idleUser.shimmerGain);
   assert.ok(activeUser.trackWetSend > idleUser.trackWetSend);
   assert.ok(activeUser.spaceReverbBoost > idleUser.spaceReverbBoost);
-  assert.ok(activeUser.trackGain < 0.58);
+  assert.ok(activeUser.trackGain < 0.6);
 
   // Two-stage radial wipe breath: 'covering' tucks warmly, 'revealing' blooms open
   const covering = computeAtmosphericTrackMix(
@@ -364,4 +372,14 @@ test('computeAtmosphericTrackMix scales atmosphere with live music energy and du
     assert.ok(sub.trackWetSend > home.trackWetSend, `${route} track should blend deeper into room`);
     assert.ok(sub.spaceReverbBoost > home.spaceReverbBoost, `${route} should bloom warmer reverb`);
   }
+
+  // Rhythmic beatPulse visibly lifts atmosphere, filter, and room reverb without clipping
+  const calmBeat = computeAtmosphericTrackMix(createDefaultAmbientSceneState(), idleMod, 0.4, 0.1, 0);
+  const peakBeat = computeAtmosphericTrackMix(createDefaultAmbientSceneState(), idleMod, 0.4, 0.1, 0.85);
+  assert.ok(peakBeat.haloBaseGain > calmBeat.haloBaseGain);
+  assert.ok(peakBeat.shimmerGain > calmBeat.shimmerGain);
+  assert.ok(peakBeat.trackLowpassHz > calmBeat.trackLowpassHz);
+  assert.ok(peakBeat.trackWetSend > calmBeat.trackWetSend);
+  assert.ok(peakBeat.spaceReverbBoost > calmBeat.spaceReverbBoost);
+  assert.ok(peakBeat.haloBaseGain <= 0.21 && peakBeat.shimmerGain <= 0.16);
 });

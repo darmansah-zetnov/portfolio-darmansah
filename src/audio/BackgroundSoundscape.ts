@@ -14,14 +14,14 @@ import {
 } from './types';
 
 const LOOP_MONITOR_INTERVAL_MS = 480;
-const ENVELOPE_POLL_INTERVAL_MS = 180;
+const ENVELOPE_POLL_INTERVAL_MS = 65;
 const ROUTE_MORPH_TIME_CONST_SEC = 1.15;
 
 // Shared compressed-byte cache (zero AudioContext, zero autoplay).
 let cachedTrackBytesPromise: Promise<ArrayBuffer | null> | null = null;
 
 /**
- * Optionally warms the compressed 1.2 MB MP3 bytes in the background after
+ * Optionally warms the compressed ~3.0 MB MP3 bytes in the background after
  * initial page idle (respecting Data Saver) so the very first SOUND ON click
  * feels instantaneous and stutter-free without creating an AudioContext.
  */
@@ -42,15 +42,16 @@ export function prefetchDrumlessCanonBytes(): void {
 /**
  * Drumless Futuristic Canon in D Master + Music-Reactive Architectural Atmosphere.
  *
- * - Plays the audited, headroom-mastered drumless version of the user's track
- *   (`/assets/audio/canon-futuristic-drumless.mp3` — 49.63 s, D major, -22.7 dB
- *   mean / -7.9 dB peak, zero kick/drum "dentuman") strictly after SOUND ON.
- * - Loops seamlessly using dual-buffer equal-power overlap crossfades driven by
- *   AudioContext.currentTime so SOUND OFF and tab hides never drift or pop.
- * - Runs a lightweight AnalyserNode RMS envelope follower on the live track to
- *   make the futuristic atmospheric halo (`D2/A2/D3/A3` pure consonant pedal)
- *   and luminous glass shimmer (`F#4/A4/D5`) breathe WITH the music — zero
- *   static booming drone, zero white-noise hiss.
+ * - Plays the audited, endless chord-locked edition of the user's track
+ *   (`/assets/audio/canon-ambient-infinite.mp3` — 156.24 s, D major, NO baked
+ *   fade-out, I -19.5 LUFS / -5.1 dBFS peak) strictly after SOUND ON.
+ * - Plays the atmospheric intro from 0:00 once, then loops infinitely from
+ *   149.00 s -> 21.00 s (40 exact bars, 97.3% chord match, 6.4 s equal-power
+ *   crossfade) so the music feels endless with zero restart seam.
+ * - Runs a lightweight dual-band AnalyserNode follower (full-band RMS phrase
+ *   energy + <=145 Hz beat pulse with adaptive baseline) so the halo
+ *   (`D2/A2/D3/A3`), mid-atmosphere (`F#3/A3/D4`), filters, and reverb breathe
+ *   and pulse organically with the track's rhythm instead of sitting flat.
  * - Applies frosted-glass ducking behind MENU / FLIP Media Viewer, LIGHTS ON/OFF
  *   optical polarity morphing, and subtle reverb blooms during radial transitions.
  */
@@ -70,6 +71,9 @@ export class BackgroundSoundscape {
   private trackWetTap: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
   private analyserData: Float32Array<ArrayBuffer> | null = null;
+  private beatTapFilter: BiquadFilterNode | null = null;
+  private beatAnalyser: AnalyserNode | null = null;
+  private beatAnalyserData: Float32Array<ArrayBuffer> | null = null;
 
   // Music-reactive futuristic atmospheric layer (zero white noise, zero static mud)
   private haloGain: GainNode | null = null;
@@ -86,8 +90,11 @@ export class BackgroundSoundscape {
   private envelopeTimer: number | null = null;
   private decodeDelayTimer: number | null = null;
   private nextCrossfadeCtxTime = Number.POSITIVE_INFINITY;
-  private currentFadeSec = 5.0;
-  private smoothedEnergy = 0.25;
+  private currentFadeSec = 6.4;
+  private nextLoopStartOffsetSec = 0;
+  private smoothedEnergy = 0.22;
+  private beatBaseline = 0.02;
+  private beatPulse = 0;
   private lastInteractionActivity = 0;
   private trackActive = false;
   private pendingStartWhenReady = false;
@@ -180,9 +187,22 @@ export class BackgroundSoundscape {
 
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
-    analyser.smoothingTimeConstant = 0.8;
+    analyser.smoothingTimeConstant = 0.65;
     this.analyser = analyser;
     this.analyserData = new Float32Array(new ArrayBuffer(analyser.fftSize * 4));
+
+    // Dead-end lowpass tap dedicated to clean kick/bass rhythmic pulse tracking
+    const beatTapFilter = ctx.createBiquadFilter();
+    beatTapFilter.type = 'lowpass';
+    beatTapFilter.frequency.setValueAtTime(145, now);
+    beatTapFilter.Q.setValueAtTime(0.75, now);
+    this.beatTapFilter = beatTapFilter;
+
+    const beatAnalyser = ctx.createAnalyser();
+    beatAnalyser.fftSize = 256;
+    beatAnalyser.smoothingTimeConstant = 0.5;
+    this.beatAnalyser = beatAnalyser;
+    this.beatAnalyserData = new Float32Array(new ArrayBuffer(beatAnalyser.fftSize * 4));
 
     trackInputBus
       .connect(trackLowpass)
@@ -190,6 +210,7 @@ export class BackgroundSoundscape {
     trackOutputGain.connect(sceneDuckGain);
     trackOutputGain.connect(trackWetTap).connect(ambientDelaySend);
     trackOutputGain.connect(analyser);
+    trackOutputGain.connect(beatTapFilter).connect(beatAnalyser);
 
     // --- Reactive Futuristic Halo (Pure D-major consonant fifths — NO static mud) ---
     const haloFilter = ctx.createBiquadFilter();
@@ -358,14 +379,16 @@ export class BackgroundSoundscape {
     }
   }
 
-  private startTrackPass(startAtCtxTime: number, fadeInSec: number) {
+  private startTrackPass(startAtCtxTime: number, fadeInSec: number, startOffsetSec = 0) {
     const ctx = this.engine.context;
     const buffer = this.trackBuffer;
     const inputBus = this.trackInputBus;
     if (!ctx || !buffer || !inputBus || this.disposed) return;
 
-    const loopWindow = computeSeamlessLoopWindow(buffer.duration);
+    const safeOffset = Math.max(0, Math.min(startOffsetSec, Math.max(0, buffer.duration - 12)));
+    const loopWindow = computeSeamlessLoopWindow(buffer.duration, safeOffset);
     this.currentFadeSec = loopWindow.fadeSec;
+    this.nextLoopStartOffsetSec = loopWindow.loopStartSec;
 
     const fadeOutStart = startAtCtxTime + loopWindow.triggerOffsetSec;
     const safeFadeIn = Math.min(fadeInSec, Math.max(0.1, loopWindow.triggerOffsetSec - 0.1));
@@ -410,8 +433,8 @@ export class BackgroundSoundscape {
       }
     };
 
-    src.start(startAtCtxTime, 0);
-    src.stop(startAtCtxTime + buffer.duration + 0.1);
+    src.start(startAtCtxTime, safeOffset);
+    src.stop(startAtCtxTime + (buffer.duration - safeOffset) + 0.08);
     this.nextCrossfadeCtxTime = fadeOutStart;
 
     if (!this.trackActive) {
@@ -432,15 +455,16 @@ export class BackgroundSoundscape {
       if (!ctx || !this.engine.isRunning) return;
       if (ctx.currentTime >= this.nextCrossfadeCtxTime - 1.1) {
         const nextStart = Math.max(ctx.currentTime + 0.06, this.nextCrossfadeCtxTime);
-        this.startTrackPass(nextStart, this.currentFadeSec);
+        this.startTrackPass(nextStart, this.currentFadeSec, this.nextLoopStartOffsetSec);
       }
     }, LOOP_MONITOR_INTERVAL_MS);
   }
 
   /**
-   * Samples live RMS energy from the drumless Canon track so the atmospheric
-   * halo, shimmer, filter openness, and reverb swell breathe dynamically with
-   * the music instead of sitting flat like a disconnected drone.
+   * Dual-band envelope follower sampling:
+   *  1. Full-band RMS -> smooth musical phrase energy (intro -> build -> reff).
+   *  2. <=145 Hz low-band RMS vs slow adaptive baseline -> rhythmic beatPulse
+   *     so the halo, shimmer, filters, and hall reverb move WITH the beat.
    */
   private startEnvelopeFollower() {
     if (this.disposed || this.envelopeTimer !== null || typeof window === 'undefined') {
@@ -456,6 +480,7 @@ export class BackgroundSoundscape {
         return;
       }
 
+      // 1. Full-band musical phrase energy
       this.analyser.getFloatTimeDomainData(this.analyserData);
       let sumSq = 0;
       const len = this.analyserData.length;
@@ -464,15 +489,36 @@ export class BackgroundSoundscape {
         sumSq += s * s;
       }
       const rms = Math.sqrt(sumSq / Math.max(1, len));
-      // Normalize gentle ambient RMS (~0.01..0.14) into silky 0..1 musical energy
-      const instant = clamp01((rms - 0.008) / 0.11);
-      // Very gentle slow smoothing keeps background serene, even, and flat
-      const coeff = instant > this.smoothedEnergy ? 0.12 : 0.06;
+      const instantEnergy = clamp01((rms - 0.012) / 0.095);
+      const energyCoeff = instantEnergy > this.smoothedEnergy ? 0.24 : 0.09;
       const prevEnergy = this.smoothedEnergy;
-      this.smoothedEnergy += (instant - this.smoothedEnergy) * coeff;
+      this.smoothedEnergy += (instantEnergy - this.smoothedEnergy) * energyCoeff;
 
-      if (Math.abs(this.smoothedEnergy - prevEnergy) > 0.003) {
-        this.applySceneAndModulation(0.48);
+      // 2. Low-band rhythmic pulse against adaptive rolling baseline
+      const prevPulse = this.beatPulse;
+      if (this.beatAnalyser && this.beatAnalyserData) {
+        this.beatAnalyser.getFloatTimeDomainData(this.beatAnalyserData);
+        let lowSq = 0;
+        const lowLen = this.beatAnalyserData.length;
+        for (let i = 0; i < lowLen; i += 1) {
+          const s = this.beatAnalyserData[i];
+          lowSq += s * s;
+        }
+        const lowRms = Math.sqrt(lowSq / Math.max(1, lowLen));
+        // Slow baseline adapts across intro vs reff so beats pop cleanly everywhere
+        const baseCoeff = lowRms > this.beatBaseline ? 0.045 : 0.025;
+        this.beatBaseline += (lowRms - this.beatBaseline) * baseCoeff;
+        const delta = Math.max(0, lowRms - this.beatBaseline * 0.92);
+        const instantPulse = clamp01(delta / 0.032 + (lowRms - 0.018) * 3.8);
+        const pulseCoeff = instantPulse > this.beatPulse ? 0.44 : 0.16;
+        this.beatPulse += (instantPulse - this.beatPulse) * pulseCoeff;
+      }
+
+      if (
+        Math.abs(this.smoothedEnergy - prevEnergy) > 0.004 ||
+        Math.abs(this.beatPulse - prevPulse) > 0.008
+      ) {
+        this.applySceneAndModulation(0.14);
       }
     }, ENVELOPE_POLL_INTERVAL_MS);
   }
@@ -690,7 +736,8 @@ export class BackgroundSoundscape {
       this.scene,
       mod,
       this.smoothedEnergy,
-      this.lastInteractionActivity
+      this.lastInteractionActivity,
+      this.beatPulse
     );
     const now = ctx.currentTime;
     const routeChangedRecently = this.lastAppliedRoute !== this.scene.route;
@@ -698,43 +745,57 @@ export class BackgroundSoundscape {
       overrideTimeConstSec ??
       (routeChangedRecently ? ROUTE_MORPH_TIME_CONST_SEC : sceneMod.timeConstSec);
     const remainingCurtain = Math.max(0, this.powerTransitionUntilCtxTime - now);
-    const filterTc = Math.max(tc, remainingCurtain > 0.1 ? 1.15 : tc);
+    const filterTc = Math.max(tc, remainingCurtain > 0.1 ? 1.15 : Math.min(tc, 0.22));
 
     this.sceneDuckGain?.gain.setTargetAtTime(sceneMod.gainScale, now, tc);
     this.ambientDelaySend?.gain.setTargetAtTime(
-      (0.68 + this.lastInteractionActivity * 0.14) * sceneMod.gainScale * this.currentBedTrim,
+      (0.64 + this.lastInteractionActivity * 0.14 + this.beatPulse * 0.14) *
+        sceneMod.gainScale *
+        this.currentBedTrim,
       now,
       tc
     );
 
-    // Drumless Canon master DSP morphing
+    // Track DSP morphing (follows phrase energy + live rhythmic pulse)
     this.trackLowpass?.frequency.setTargetAtTime(mix.trackLowpassHz, now, filterTc);
     this.trackWetTap?.gain.setTargetAtTime(mix.trackWetSend, now, tc);
     this.trackOutputGain?.gain.setTargetAtTime(
       this.trackActive ? mix.trackGain : 0.0001,
       now,
-      Math.max(tc, this.trackActive ? 0.55 : 0.12)
+      Math.max(tc, this.trackActive ? 0.35 : 0.12)
     );
 
-    // Music-reactive halo & warm mid-atmosphere (smooth continuity before & after MP3 starts)
+    // Rhythm-reactive halo & warm mid-atmosphere breathing in sync with the beat
     const haloScale = this.trackActive ? 1 : 1.12;
-    this.haloGain?.gain.setTargetAtTime(mix.haloBaseGain * haloScale, now, tc);
+    this.haloGain?.gain.setTargetAtTime(mix.haloBaseGain * haloScale, now, Math.min(tc, 0.16));
     this.haloFilter?.frequency.setTargetAtTime(
-      Math.max(220, Math.min(540, (320 + this.smoothedEnergy * 110) * sceneMod.filterCutoffScale)),
+      Math.max(
+        220,
+        Math.min(
+          680,
+          (290 + this.smoothedEnergy * 180 + this.beatPulse * 190) * sceneMod.filterCutoffScale
+        )
+      ),
       now,
       filterTc
     );
-    this.shimmerGain?.gain.setTargetAtTime(mix.shimmerGain * haloScale, now, tc);
+    this.shimmerGain?.gain.setTargetAtTime(mix.shimmerGain * haloScale, now, Math.min(tc, 0.18));
     this.shimmerFilter?.frequency.setTargetAtTime(
-      Math.max(580, Math.min(1250, (860 + this.smoothedEnergy * 180) * sceneMod.filterCutoffScale)),
+      Math.max(
+        560,
+        Math.min(
+          1580,
+          (780 + this.smoothedEnergy * 340 + this.beatPulse * 310) * sceneMod.filterCutoffScale
+        )
+      ),
       now,
       filterTc
     );
 
-    // Coordinate shared room reverb/delay with live music dynamics & UI transitions
+    // Coordinate shared room reverb/delay with live music rhythm & UI transitions
     this.engine.setSpaceParameters({
       reverbSend: mod.reverbSend + mix.spaceReverbBoost,
-      delaySend: mod.delaySend + this.smoothedEnergy * 0.06,
+      delaySend: mod.delaySend + this.smoothedEnergy * 0.08 + this.beatPulse * 0.06,
       delayTimeSec: profile.delayTimeSec,
       delayFeedback: profile.delayFeedback,
       timeConstSec: tc,
@@ -794,6 +855,8 @@ export class BackgroundSoundscape {
       this.trackOutputGain?.disconnect();
       this.trackWetTap?.disconnect();
       this.analyser?.disconnect();
+      this.beatTapFilter?.disconnect();
+      this.beatAnalyser?.disconnect();
       this.haloGain?.disconnect();
       this.haloFilter?.disconnect();
       this.shimmerGain?.disconnect();
@@ -811,12 +874,16 @@ export class BackgroundSoundscape {
     this.trackWetTap = null;
     this.analyser = null;
     this.analyserData = null;
+    this.beatTapFilter = null;
+    this.beatAnalyser = null;
+    this.beatAnalyserData = null;
     this.haloGain = null;
     this.haloFilter = null;
     this.shimmerGain = null;
     this.shimmerFilter = null;
     this.trackBuffer = null;
     this.trackActive = false;
+    this.beatPulse = 0;
     this.built = false;
   }
 }

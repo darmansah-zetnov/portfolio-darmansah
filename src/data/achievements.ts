@@ -82,8 +82,8 @@ export const ACHIEVEMENT_ITEMS: AchievementItem[] = [
     categoryLabel: { en: 'INNOVATION', id: 'INOVASI' },
     yearLabel: '2025',
     title: {
-      en: 'Finalist AI Talent Hub 2025',
-      id: 'Finalist AI Talent Hub 2025',
+      en: 'Finalist AI Talent Hub',
+      id: 'Finalist AI Talent Hub',
     },
     institution: {
       en: 'Universitas Indonesia and PT Pertamina',

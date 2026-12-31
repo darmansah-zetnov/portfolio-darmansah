@@ -150,6 +150,14 @@ export function ArchivePreloader({
         dom.tearLineEl.style.opacity = '0';
       }
     }
+    if (dom.tearLineSecondaryEl) {
+      if (isGlitchActive && rowGlitch!.secondaryTearOpacity > 0.01) {
+        dom.tearLineSecondaryEl.style.top = `${rowGlitch!.secondaryTearTopPct}%`;
+        dom.tearLineSecondaryEl.style.opacity = rowGlitch!.secondaryTearOpacity.toFixed(3);
+      } else {
+        dom.tearLineSecondaryEl.style.opacity = '0';
+      }
+    }
     if (dom.clipLayerEl) {
       dom.clipLayerEl.style.clipPath = computeProgressClipPath(clamped);
     }

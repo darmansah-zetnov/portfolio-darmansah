@@ -99,12 +99,11 @@ export const AMBIENT_BED_TRIM_GAIN = Number(
  * Dedicated independent gain controls for user interaction sound effects
  * (hover, click, MENU/CLOSE, navigation, toggles, certificate transition click).
  * - INTERACTION_BASE_TRIM_GAIN preserves the previous 1.08 interaction level.
- * - INTERACTION_PRESENCE_MULTIPLIER boosts interaction presence by +1.8 dB
- *   (within the +1.5 to +2.0 dB target window) without modifying ambient bed
- *   or master gain.
+ * - INTERACTION_PRESENCE_MULTIPLIER boosts interaction presence by +3.05 dB
+ *   so tactile cues always sit unmistakably ahead of the richer ambient bed.
  */
 export const INTERACTION_BASE_TRIM_GAIN = 1.08;
-export const INTERACTION_PRESENCE_MULTIPLIER = 1.23;
+export const INTERACTION_PRESENCE_MULTIPLIER = 1.42;
 export const INTERACTION_SFX_TRIM_GAIN = Number(
   (INTERACTION_BASE_TRIM_GAIN * INTERACTION_PRESENCE_MULTIPLIER).toFixed(4)
 );
@@ -433,18 +432,25 @@ export function computeAmbientSceneModifiers(
 }
 
 /**
- * Audited, drumless, flat-balanced warm futuristic Canon in D background track
- * (49.63s, 44.1 kHz stereo 192 kbps, mean -22.7 dB, peak -7.9 dB, LPF 1.5 kHz,
- * zero kick/drum "dentuman" and zero high-pitched electronic lead climax).
+ * Audited, endless chord-locked Canon in D edition mastered directly from
+ * `Canon_In_D_Ambient_735048be.mp3` with NO baked fade-out at the tail:
+ * 156.24s, 44.1 kHz stereo 160 kbps, I -19.5 LUFS, peak -5.1 dBFS, LRA 2.7 LU.
+ * First pass plays the full atmospheric intro from 0:00, then loops infinitely
+ * from 149.00s -> 21.00s (128.00s = 40 exact bars, 97.3% chord match, 6.40s
+ * equal-power overlap) so there is zero ending, fade-out, or restart seam.
  */
-export const DRUMLESS_CANON_ASSET_URL = '/assets/audio/canon-futuristic-drumless.mp3';
-export const DRUMLESS_CANON_CROSSFADE_SEC = 5.0;
+export const DRUMLESS_CANON_ASSET_URL = '/assets/audio/canon-ambient-infinite.mp3';
+export const DRUMLESS_CANON_LOOP_START_SEC = 21.0;
+export const DRUMLESS_CANON_LOOP_END_SEC = 149.0;
+export const DRUMLESS_CANON_CROSSFADE_SEC = 6.4;
 
 export interface SeamlessLoopWindow {
-  /** Offset in seconds where the next overlapping pass begins */
+  /** Offset in seconds from the current pass start where the next overlapping pass begins */
   triggerOffsetSec: number;
   /** Equal-power overlap crossfade duration in seconds */
   fadeSec: number;
+  /** Buffer timestamp (seconds) where every subsequent seamless loop pass re-enters */
+  loopStartSec: number;
 }
 
 export interface AtmosphericTrackMix {
@@ -462,28 +468,47 @@ export interface AtmosphericTrackMix {
   spaceReverbBoost: number;
 }
 
-export function computeSeamlessLoopWindow(durationSec: number): SeamlessLoopWindow {
+export function computeSeamlessLoopWindow(
+  durationSec: number,
+  startOffsetSec = 0
+): SeamlessLoopWindow {
   if (!Number.isFinite(durationSec) || durationSec <= 12) {
-    return { triggerOffsetSec: Math.max(2, durationSec - 1.5), fadeSec: 1.4 };
+    return { triggerOffsetSec: Math.max(2, durationSec - 1.5), fadeSec: 1.4, loopStartSec: 0 };
   }
+  const safeStart = clampRange(startOffsetSec, 0, Math.max(0, durationSec - 12));
   const fadeSec = clampRange(DRUMLESS_CANON_CROSSFADE_SEC, 2.5, Math.min(7.5, durationSec * 0.15));
-  const triggerOffsetSec = Math.max(fadeSec + 0.5, durationSec - fadeSec - 0.35);
-  return { triggerOffsetSec, fadeSec };
+
+  // Use the audited harmonic-locked 40-bar reentry window (149.0s -> 21.0s) when
+  // the decoded buffer matches the infinite master asset length.
+  if (durationSec >= DRUMLESS_CANON_LOOP_END_SEC + fadeSec - 0.1) {
+    const triggerOffsetSec = Math.max(fadeSec + 0.5, DRUMLESS_CANON_LOOP_END_SEC - safeStart);
+    return {
+      triggerOffsetSec,
+      fadeSec,
+      loopStartSec: DRUMLESS_CANON_LOOP_START_SEC,
+    };
+  }
+
+  const remaining = durationSec - safeStart;
+  const triggerOffsetSec = Math.max(fadeSec + 0.5, remaining - fadeSec - 0.35);
+  return { triggerOffsetSec, fadeSec, loopStartSec: 0 };
 }
 
 /**
- * Computes calm, evenly balanced background levels so interaction SFX always
- * remains #1 in presence while the warm futuristic atmosphere stays serene,
- * steady, and free of bright high-pitched electronic spikes.
+ * Computes calm, rhythm-reactive background levels so interaction SFX always
+ * stays #1 in presence while the warm atmospheric space genuinely breathes and
+ * pulses with the track's energy and reff rhythm instead of sitting flat.
  */
 export function computeAtmosphericTrackMix(
   scene: AmbientSceneState,
   scrollMod: ScrollModulation,
   musicEnergy: number,
-  interactionActivity = 0
+  interactionActivity = 0,
+  beatPulse = 0
 ): AtmosphericTrackMix {
   const energy = clamp01(musicEnergy);
   const activity = clamp01(interactionActivity);
+  const pulse = clamp01(beatPulse);
   const scrollLift = clamp01(
     (scrollMod.padFilterHz - GLOBAL_SONIC_PROFILE.padFilterHz) /
       Math.max(1, GLOBAL_SONIC_PROFILE.padFilterMaxHz - GLOBAL_SONIC_PROFILE.padFilterHz)
@@ -491,14 +516,14 @@ export function computeAtmosphericTrackMix(
   // Combined smooth motion factor from scrolling, WebGL flag drag, hover & click
   const interact = clamp01(scrollLift * 0.65 + activity * 0.55);
 
-  // Calm subordinate background track leaves wide spotlight for #1 interaction SFX
-  // while warm halo (D2/A2/D3/A3) & mid-atmosphere (F#3/A3/D4) sit balanced right beside it
-  let trackGain = 0.42 + interact * 0.035;
-  let trackLowpassHz = 1780 + interact * 420 + energy * 180;
-  let trackWetSend = 0.48 + interact * 0.14 + energy * 0.05;
-  let haloBaseGain = 0.078 + interact * 0.024 + energy * 0.014;
-  let shimmerGain = 0.052 + interact * 0.02 + energy * 0.01;
-  let spaceReverbBoost = 0.07 + interact * 0.08 + energy * 0.03;
+  // Balanced background track leaves clear headroom for #1 interaction SFX while
+  // letting the structured reff & spatial atmosphere feel rich even on phone/laptop speakers
+  let trackGain = 0.44 + energy * 0.065 + interact * 0.025;
+  let trackLowpassHz = 2450 + interact * 480 + energy * 680 + pulse * 520;
+  let trackWetSend = 0.46 + interact * 0.14 + energy * 0.09 + pulse * 0.1;
+  let haloBaseGain = 0.08 + interact * 0.025 + energy * 0.042 + pulse * 0.048;
+  let shimmerGain = 0.052 + interact * 0.022 + energy * 0.038 + pulse * 0.036;
+  let spaceReverbBoost = 0.08 + interact * 0.08 + energy * 0.07 + pulse * 0.075;
 
   switch (scene.route) {
     case 'philosophy':
@@ -586,12 +611,12 @@ export function computeAtmosphericTrackMix(
   }
 
   return {
-    trackGain: clampRange(trackGain, 0.12, 0.58),
-    trackLowpassHz: clampRange(trackLowpassHz, 780, 2900),
-    trackWetSend: clampRange(trackWetSend, 0.25, 0.84),
-    haloBaseGain: clampRange(haloBaseGain, 0.03, 0.16),
-    shimmerGain: clampRange(shimmerGain, 0.015, 0.115),
-    spaceReverbBoost: clampRange(spaceReverbBoost, 0, 0.28),
+    trackGain: clampRange(trackGain, 0.14, 0.6),
+    trackLowpassHz: clampRange(trackLowpassHz, 860, 4600),
+    trackWetSend: clampRange(trackWetSend, 0.25, 0.88),
+    haloBaseGain: clampRange(haloBaseGain, 0.035, 0.21),
+    shimmerGain: clampRange(shimmerGain, 0.02, 0.16),
+    spaceReverbBoost: clampRange(spaceReverbBoost, 0, 0.34),
   };
 }
 

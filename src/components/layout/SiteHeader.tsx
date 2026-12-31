@@ -549,7 +549,7 @@ export function SiteHeader() {
           </button>
         )}
 
-        <div className="flex items-center gap-4 sm:gap-5">
+        <div className="flex items-center gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={toggleSound}
@@ -560,7 +560,7 @@ export function SiteHeader() {
             aria-pressed={soundEnabled}
             aria-label={soundEnabled ? 'Mute ambient sound' : 'Enable ambient sound'}
             data-sound-enabled={soundEnabled ? 'true' : 'false'}
-            className={`type-nav inline-flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap bg-transparent px-0 py-0 text-[10.5px] font-medium leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
+            className={`type-nav inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 whitespace-nowrap bg-transparent px-0 py-0 text-[10.5px] font-medium leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
               themeWave ? 'delay-[140ms]' : ''
             } ${
               useLightHeaderInk
@@ -600,7 +600,7 @@ export function SiteHeader() {
             aria-controls="site-navigation-overlay"
             aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             data-nav-visible={navVisible ? 'true' : 'false'}
-            className={`site-nav-trigger type-nav inline-grid min-h-[44px] min-w-[44px] cursor-pointer items-center justify-items-end bg-transparent pl-1 pr-0 py-0 text-[10.5px] font-medium leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
+            className={`site-nav-trigger type-nav inline-grid min-h-[44px] min-w-0 cursor-pointer items-center justify-items-end bg-transparent px-0 py-0 text-[10.5px] font-medium leading-none tracking-[0.06em] transition-[transform,opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:!transform-none motion-reduce:!transition-opacity motion-reduce:!duration-150 sm:text-[11px] ${
               themeWave ? 'delay-[140ms]' : ''
             } ${
               useLightHeaderInk
