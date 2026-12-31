@@ -1644,7 +1644,7 @@ export function CertificateGallery({
         data-active-index={activeIndex}
         data-sync-state={isSyncingReturnFocus ? 'syncing' : 'settled'}
         onKeyDown={handleKeyDown}
-        className={`relative isolate z-0 flex min-h-[100svh] w-full flex-1 flex-col justify-between overflow-x-clip overscroll-y-none pb-[var(--footer-clearance-home)] pt-[calc(var(--nav-top-pad)+var(--nav-touch-height)+0.25rem)] ${
+        className={`relative isolate z-0 flex min-h-[100svh] w-full flex-1 flex-col justify-between overflow-x-clip overscroll-y-none pb-[var(--global-footer-clearance)] pt-[calc(var(--nav-top-pad)+var(--nav-touch-height)+0.25rem)] ${
           isStageVisible ? 'opacity-100' : 'opacity-0'
         }`}
       >
@@ -1708,7 +1708,7 @@ export function CertificateGallery({
       data-sync-state={isSyncingReturnFocus ? 'syncing' : 'settled'}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className={`relative isolate z-0 flex min-h-[100svh] w-full flex-1 flex-col justify-between overflow-x-clip overscroll-y-none pb-[var(--footer-clearance-home)] pt-[calc(var(--nav-top-pad)+var(--nav-touch-height)+0.25rem)] focus:outline-none ${
+      className={`relative isolate z-0 flex min-h-[100svh] w-full flex-1 flex-col justify-between overflow-x-clip overscroll-y-none pb-[var(--global-footer-clearance)] pt-[calc(var(--nav-top-pad)+var(--nav-touch-height)+0.25rem)] focus:outline-none ${
         frameOverlayActive ? '' : 'transition-opacity duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
       } ${isStageVisible ? 'opacity-100' : 'opacity-0'}`}
     >

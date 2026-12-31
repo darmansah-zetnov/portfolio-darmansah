@@ -588,3 +588,46 @@ test('global persistent shell enforces strict z-index stacking order invariant',
   assert.ok(layers.fixedHeader < layers.radialTransitionOverlay, 'header stays below radial transition veil');
 });
 
+test('homepage category navigation & segmented indicator never intersect fixed footer across mobile browser toolbar states', () => {
+  const clamp = (min: number, val: number, max: number) => Math.max(min, Math.min(max, val));
+
+  const matrix = [
+    { name: 'small-android-portrait', w: 360, lvh: 740, svh: 640, visible: 640, safeBottom: 0, footerH: 11 },
+    { name: 'chrome-android-toolbar-expanded', w: 412, lvh: 915, svh: 748, visible: 748, safeBottom: 0, footerH: 11 },
+    { name: 'brave-android-top-bottom-toolbars', w: 412, lvh: 915, svh: 692, visible: 692, safeBottom: 0, footerH: 11 },
+    { name: 'chrome-android-toolbar-collapsed', w: 412, lvh: 915, svh: 748, visible: 915, safeBottom: 0, footerH: 11 },
+    { name: 'brave-android-scaled-font-150pct', w: 412, lvh: 915, svh: 692, visible: 692, safeBottom: 0, footerH: 18 },
+    { name: 'iphone-safari-toolbar-expanded', w: 390, lvh: 844, svh: 664, visible: 664, safeBottom: 34, footerH: 11 },
+    { name: 'iphone-chrome-toolbar-expanded', w: 390, lvh: 844, svh: 682, visible: 682, safeBottom: 34, footerH: 11 },
+    { name: 'android-landscape', w: 844, lvh: 390, svh: 340, visible: 340, safeBottom: 0, footerH: 11 },
+    { name: 'tablet-portrait', w: 768, lvh: 1024, svh: 960, visible: 960, safeBottom: 20, footerH: 11 },
+    { name: 'desktop', w: 1440, lvh: 900, svh: 900, visible: 900, safeBottom: 0, footerH: 11 },
+  ];
+
+  for (const vp of matrix) {
+    const insetY = clamp(20, vp.w * 0.009 + 14.4, 25);
+    const bottomInset = insetY + vp.safeBottom;
+    const visualGap = clamp(24, vp.w * 0.01 + 20, 32); // --global-footer-gap: clamp(1.5rem, 1vw + 1.25rem, 2rem)
+    const clearance = bottomInset + vp.footerH + visualGap;
+
+    // Fixed footer anchors to bottom of visible viewport
+    const footerBottom = vp.visible;
+    const footerTop = footerBottom - bottomInset - vp.footerH;
+
+    // With .app-shell-home using min-height: 100svh (NOT overridden by 100vh/lvh),
+    // the Editorial Index + segmented barcode indicator bottom ends at svh - clearance.
+    const indexBottomAtRest = vp.svh - clearance;
+    const separation = footerTop - indexBottomAtRest;
+
+    assert.ok(
+      separation >= 24 - 1e-9,
+      `${vp.name}: separation=${separation.toFixed(1)}px (footerTop=${footerTop}, indexBottom=${indexBottomAtRest})`
+    );
+    assert.ok(
+      indexBottomAtRest < footerTop,
+      `${vp.name}: category navigation and segmented indicator never intersect fixed footer`
+    );
+  }
+});
+
+

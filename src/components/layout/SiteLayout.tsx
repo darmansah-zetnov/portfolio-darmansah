@@ -65,8 +65,8 @@ export function SiteLayout({ children }: SiteLayoutProps) {
     <div
       className={`flex flex-col transition-colors duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
         isHomeRoute
-          ? 'min-h-screen min-h-[100svh] overflow-x-clip overscroll-y-none'
-          : 'min-h-screen'
+          ? 'app-shell-home overflow-x-clip overscroll-y-none'
+          : 'app-shell'
       } ${shellSurface}`}
     >
       <a href="#main-content" className={skipLinkClass}>

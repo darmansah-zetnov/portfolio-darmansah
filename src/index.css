@@ -50,6 +50,12 @@
     letter-spacing: -0.006em;
   }
 
+  @supports (min-height: 100svh) {
+    body {
+      min-height: 100svh;
+    }
+  }
+
   /* Cross-browser hidden scrollbar (Chrome, Safari, iOS, Android, Brave) */
   html::-webkit-scrollbar,
   body::-webkit-scrollbar,
@@ -71,7 +77,28 @@
     overflow-y: auto !important;
     overscroll-behavior-y: none !important;
     min-height: 100vh !important;
-    min-height: 100svh !important;
+  }
+
+  @supports (min-height: 100svh) {
+    html[data-home-lock="true"],
+    html[data-home-lock="true"] body {
+      min-height: 100svh !important;
+    }
+  }
+
+  /* Dedicated app shell viewport rules: avoids Tailwind utility cascade where
+     .min-h-screen (100vh / large viewport) overrides .min-h-[100svh] on mobile
+     browsers with visible top/bottom toolbars (Chrome Android, Brave Android, iOS Safari). */
+  .app-shell,
+  .app-shell-home {
+    min-height: 100vh;
+  }
+
+  @supports (min-height: 100svh) {
+    .app-shell,
+    .app-shell-home {
+      min-height: 100svh;
+    }
   }
 
   h1,
@@ -484,9 +511,16 @@
   --page-gutter: var(--page-edge-inset-x);
   --page-gutter-left: max(var(--page-edge-inset-x), env(safe-area-inset-left, 0px));
   --page-gutter-right: max(var(--page-edge-inset-x), env(safe-area-inset-right, 0px));
-  --footer-signature-height: 0.75rem;
-  --footer-clearance-home: calc(var(--page-edge-bottom) + var(--footer-signature-height) + clamp(1.375rem, 1vw + 1rem, 1.75rem));
-  --footer-clearance: calc(var(--page-edge-bottom) + var(--footer-signature-height) + clamp(2rem, 4svh, 3rem));
+  /* Centralized global fixed-footer clearance tokens (single source of truth).
+     --global-footer-height is updated dynamically by GlobalFooterSignature via ResizeObserver
+     on the inner text row only, so safe-area-inset-bottom is never double-counted. */
+  --global-footer-height: 0.75rem;
+  --global-footer-bottom-inset: var(--page-edge-bottom);
+  --global-footer-gap: clamp(1.5rem, 1vw + 1.25rem, 2rem);
+  --global-footer-clearance: calc(var(--global-footer-bottom-inset) + var(--global-footer-height) + var(--global-footer-gap));
+  --footer-signature-height: var(--global-footer-height);
+  --footer-clearance-home: var(--global-footer-clearance);
+  --footer-clearance: calc(var(--global-footer-bottom-inset) + var(--global-footer-height) + clamp(2rem, 4svh, 3rem));
   --page-surface-light: #f4f4f6;
   --page-surface-home-light: #f2f4f7;
   --page-surface-dark: #000000;
