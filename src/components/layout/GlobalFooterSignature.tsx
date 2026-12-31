@@ -91,7 +91,7 @@ export function GlobalFooterSignature() {
         className={`type-nav flex w-full flex-row items-baseline justify-between gap-4 text-[10.5px] font-medium leading-none tracking-[0.06em] transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:text-[11px] ${textClass}`}
       >
         <span className="whitespace-nowrap">© 2027</span>
-        <span className="whitespace-nowrap">PORTFOLIO EDITION</span>
+        <span className="whitespace-nowrap">EDITION</span>
       </div>
     </footer>
   );

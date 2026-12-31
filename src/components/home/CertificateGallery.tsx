@@ -1601,7 +1601,7 @@ export function CertificateGallery({
   const activeFrameGeo = computeCornerFrameGeometry(panelWidthPx, activeItem.aspectRatio);
 
   const primaryText = isLight ? 'text-[#0D0F14]' : 'text-[#F4F1F8]';
-  const mutedText = isLight ? 'text-[#404040]' : 'text-[#BAB6C4]';
+  const mutedText = isLight ? 'text-[#333333]' : 'text-[#E5E5E5]';
   const inactiveIndexText = isLight ? 'text-[#565C68]' : 'text-[#928E9C]';
   const hoverIndexText = isLight ? 'hover:text-[#0D0F14]' : 'hover:text-[#D9D4E2]';
 
