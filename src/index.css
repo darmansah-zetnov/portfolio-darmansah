@@ -209,9 +209,9 @@
     font-family: var(--font-sans);
     font-optical-sizing: auto;
     font-weight: 500;
-    font-size: clamp(1.25rem, 0.55vw + 1.08rem, 1.625rem);
-    line-height: 1.16;
-    letter-spacing: -0.024em;
+    font-size: clamp(1.375rem, 0.49vw + 1.265rem, 1.5rem);
+    line-height: 1.18;
+    letter-spacing: -0.022em;
     text-wrap: balance;
   }
 
@@ -219,12 +219,34 @@
     font-family: var(--font-sans);
     font-optical-sizing: auto;
     font-weight: 400;
-    font-size: clamp(0.9rem, 0.12vw + 0.86rem, 0.96875rem);
-    line-height: 1.6;
-    letter-spacing: -0.004em;
+    font-size: clamp(0.9375rem, 0.25vw + 0.88125rem, 1rem);
+    line-height: 1.48;
+    letter-spacing: -0.005em;
     margin: 0;
     text-wrap: wrap;
     white-space: normal;
+  }
+
+  @media (min-width: 768px) {
+    .type-cert-title {
+      font-size: clamp(1.5rem, 0.78vw + 1.125rem, 1.625rem);
+    }
+
+    .type-cert-desc {
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .type-cert-title {
+      font-size: clamp(1.75rem, 0.24vw + 1.595rem, 1.875rem);
+    }
+
+    .type-cert-desc {
+      font-size: clamp(1.0625rem, 0.12vw + 0.985rem, 1.125rem);
+      line-height: 1.5;
+    }
   }
 
   .philosophy-type {
@@ -1171,32 +1193,42 @@ html.dark[data-specialist-route="true"] body {
  * portrait, compact, landscape, tablet, and desktop viewports.
  * ============================================================================ */
 .home-showcase-group {
-  padding-bottom: clamp(3rem, 11svh, 5.5rem);
+  padding-bottom: clamp(1.25rem, 3.5svh, 2.5rem);
 }
 
+/* Accounts for the ~12.5-18px built-in clearance inside the certificate track container */
 .home-caption-gap {
-  margin-top: clamp(1.125rem, 2.4svh, 1.5rem);
+  margin-top: clamp(1rem, 2.2svh, 1.375rem);
 }
 
 /* Standard and tall mobile portrait (e.g. 390x844, 412x915, 430x932):
-   keep certificate + enlarged editorial caption balanced cleanly above Editorial Index */
+   keeps ~28-36px visual spacing from image edge to title and prevents Editorial Index
+   from being pushed behind the fixed global footer */
 @media (max-width: 639px) and (min-height: 740px) {
   .home-showcase-group {
-    padding-bottom: clamp(6.75rem, 16.5svh, 10.5rem);
+    padding-bottom: clamp(1.5rem, 4svh, 3rem);
+  }
+
+  .home-caption-gap {
+    margin-top: clamp(1rem, 2.2svh, 1.375rem);
   }
 }
 
 /* Compact mobile portrait (e.g. 360x640, 375x667) */
 @media (max-width: 639px) and (max-height: 739px) {
   .home-showcase-group {
-    padding-bottom: clamp(1.25rem, 5svh, 2.75rem);
+    padding-bottom: clamp(0.875rem, 2.5svh, 1.5rem);
+  }
+
+  .home-caption-gap {
+    margin-top: 1.0625rem;
   }
 }
 
-/* Mobile landscape (e.g. 844x390): prevent header overlap and clipping */
+/* Mobile landscape (e.g. 844x390): prevent header/footer overlap and clipping */
 @media (max-height: 520px) {
   .home-showcase-group {
-    padding-bottom: 0.5rem;
+    padding-bottom: 0.75rem;
   }
 
   .home-caption-gap {
@@ -1207,22 +1239,22 @@ html.dark[data-specialist-route="true"] body {
 /* Tablet portrait (640px-1023px, e.g. 768x1024) */
 @media (min-width: 640px) and (max-width: 1023px) and (min-height: 600px) {
   .home-showcase-group {
-    padding-bottom: clamp(5rem, 14svh, 8.25rem);
+    padding-bottom: clamp(2rem, 6svh, 4rem);
   }
 
   .home-caption-gap {
-    margin-top: clamp(1.25rem, 2.4svh, 1.625rem);
+    margin-top: clamp(1rem, 2svh, 1.3125rem);
   }
 }
 
 /* Desktop (>= 1024px) */
 @media (min-width: 1024px) and (min-height: 600px) {
   .home-showcase-group {
-    padding-bottom: clamp(3.25rem, 8.5svh, 5rem);
+    padding-bottom: clamp(1.25rem, 3svh, 2.5rem);
   }
 
   .home-caption-gap {
-    margin-top: clamp(1.125rem, 2.2svh, 1.5rem);
+    margin-top: clamp(0.875rem, 1.8svh, 1.25rem);
   }
 }
 

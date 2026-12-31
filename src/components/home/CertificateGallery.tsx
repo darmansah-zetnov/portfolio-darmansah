@@ -1610,12 +1610,7 @@ export function CertificateGallery({
    * so transitioning between short and long entries (e.g. Telkom AI Talent Hub Program)
    * never resizes the layout or shifts the stationary certificate frame.
    */
-  const renderCaption = (titleClassName: string, descriptionClassName: string) => {
-    const titleAnimClass = reducedMotion
-      ? ''
-      : isLight
-        ? 'caption-blur-glitch-title-light'
-        : 'caption-blur-glitch-title-dark';
+  const renderCaption = (descriptionClassName: string) => {
     const descAnimClass = reducedMotion
       ? ''
       : isLight
@@ -1629,9 +1624,6 @@ export function CertificateGallery({
           if (isCurrent) {
             return (
               <div key={`${entry.id}-${language}`} lang={language} className="col-start-1 row-start-1">
-                <h1 className={`${titleClassName} ${titleAnimClass}`}>
-                  {getAchievementText(entry.title, language)}
-                </h1>
                 <p className={`${descriptionClassName} ${descAnimClass}`}>
                   {getAchievementText(entry.description, language)}
                 </p>
@@ -1644,9 +1636,6 @@ export function CertificateGallery({
               aria-hidden="true"
               className="pointer-events-none invisible col-start-1 row-start-1 select-none"
             >
-              <div className={titleClassName}>
-                {getAchievementText(entry.title, language)}
-              </div>
               <div className={descriptionClassName}>
                 {getAchievementText(entry.description, language)}
               </div>
@@ -1817,10 +1806,7 @@ export function CertificateGallery({
 
           <div className="home-caption-gap w-full shrink-0 pl-[var(--page-gutter-left)] pr-[var(--page-gutter-right)]">
             <div className="w-full text-left">
-              {renderCaption(
-                `type-cert-title ${primaryText}`,
-                `type-cert-desc mt-2 max-w-[64ch] ${mutedText}`
-              )}
+              {renderCaption(`type-cert-desc max-w-[64ch] ${mutedText}`)}
             </div>
           </div>
         </div>
@@ -1999,10 +1985,7 @@ export function CertificateGallery({
         {/* Structured caption aligned with the shared global left gutter */}
         <div className="home-caption-gap relative z-20 w-full shrink-0 pl-[var(--page-gutter-left)] pr-[var(--page-gutter-right)]">
           <div className="w-full text-left">
-            {renderCaption(
-              `type-cert-title transition-colors duration-500 ${primaryText}`,
-              `type-cert-desc mt-2 max-w-[64ch] transition-colors duration-500 ${mutedText}`
-            )}
+            {renderCaption(`type-cert-desc max-w-[64ch] transition-colors duration-500 ${mutedText}`)}
           </div>
         </div>
       </div>

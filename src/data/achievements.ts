@@ -205,8 +205,8 @@ export const HOMEPAGE_SHOWCASE_COPY: Record<AchievementCategory, HomepageCategor
       id: 'Kepemimpinan Operasional',
     },
     description: {
-      en: 'Promoted to Store Manager in just four months and successfully achieved the monthly revenue target of IDR 50 million, 200-250% of the improvement KPI target, and a 14.6% increase in the customer satisfaction KPI.',
-      id: 'Dipromosikan menjadi Store Manager hanya dalam 4 bulan dan berhasil mencapai target omzet Rp50 juta per bulan, 200-250% dari target KPI perbaikan, serta mencapai KPI kepuasan pelanggan sebesar 14,6%.',
+      en: 'Demonstrated operational leadership after being promoted from Store Crew to Store Manager in just four months, meeting the IDR 50 million monthly revenue target, achieving 200-250% of the improvement KPI target and achieving the customer satisfaction KPI of 14.6%.',
+      id: 'Menunjukkan kepemimpinan operasional setelah dipromosikan dari Store Crew menjadi Store Manager hanya dalam 4 bulan, dengan pencapaian target omzet Rp50 juta per bulan, 200-250% dari target KPI perbaikan, serta mencapai KPI kepuasan pelanggan sebesar 14,6%.',
     },
   },
   innovation: {
@@ -220,8 +220,8 @@ export const HOMEPAGE_SHOWCASE_COPY: Record<AchievementCategory, HomepageCategor
       id: 'Inovasi AI dan PropTech',
     },
     description: {
-      en: 'One of 20 top innovators selected from 200 national participants in AI Talent Hub 2025. Independently developed a PropTech prototype using AI, blockchain, and VR.',
-      id: 'Finalis 20 inovator terbaik dari 200 peserta nasional AI Talent Hub 2025. Mengembangkan prototipe PropTech berbasis AI, blockchain, dan VR secara mandiri.',
+      en: 'Named among the 20 leading innovators selected as finalists from 200 national participants in AI Talent Hub 2025. Independently developed a PropTech prototype using AI, blockchain and VR.',
+      id: 'Masuk dalam jajaran 20 inovator terbaik yang menjadi finalis AI Talent Hub 2025 dari 200 peserta nasional. Mengembangkan prototipe PropTech berbasis AI, blockchain dan VR secara mandiri.',
     },
   },
   engineering: {
@@ -235,8 +235,8 @@ export const HOMEPAGE_SHOWCASE_COPY: Record<AchievementCategory, HomepageCategor
       id: 'Fondasi Keamanan Siber',
     },
     description: {
-      en: 'Learning and practicing Linux, networking, and system security through structured labs toward global certifications.',
-      id: 'Belajar dan berlatih Linux, jaringan dan keamanan sistem melalui lab terstruktur untuk sertifikasi global.',
+      en: 'Building cybersecurity foundations by learning and practicing Linux, networking and system security through structured labs while working toward global certifications.',
+      id: 'Membangun fondasi keamanan siber dengan mempelajari dan mempraktikkan Linux, jaringan dan keamanan sistem melalui lab terstruktur sebagai persiapan sertifikasi global.',
     },
   },
 };
@@ -254,8 +254,8 @@ export const HOMEPAGE_TELKOM_CERTIFICATE_COPY: {
     id: 'Program AI Talent Hub',
   },
   description: {
-    en: 'Completed a learning program focused on Artificial Intelligence development through the myDigiLearn platform by Telkom Corporate University.',
-    id: 'Menyelesaikan program pembelajaran pengembangan Kecerdasan Buatan melalui platform myDigiLearn dari Telkom Corporate University.',
+    en: "Completed the AI Talent Hub program focused on Artificial Intelligence development through Telkom Corporate University's myDigiLearn platform.",
+    id: 'Menyelesaikan program AI Talent Hub yang berfokus pada pengembangan Kecerdasan Buatan melalui platform myDigiLearn dari Telkom Corporate University.',
   },
 };
 

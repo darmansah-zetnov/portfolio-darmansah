@@ -138,7 +138,7 @@ test('HOMEPAGE_SHOWCASE_COPY matches exact approved Indonesian and English text 
   assert.equal(HOMEPAGE_SHOWCASE_COPY.leadership.title.id, 'Kepemimpinan Operasional');
   assert.equal(
     HOMEPAGE_SHOWCASE_COPY.leadership.description.id,
-    'Dipromosikan menjadi Store Manager hanya dalam 4 bulan dan berhasil mencapai target omzet Rp50 juta per bulan, 200-250% dari target KPI perbaikan, serta mencapai KPI kepuasan pelanggan sebesar 14,6%.'
+    'Menunjukkan kepemimpinan operasional setelah dipromosikan dari Store Crew menjadi Store Manager hanya dalam 4 bulan, dengan pencapaian target omzet Rp50 juta per bulan, 200-250% dari target KPI perbaikan, serta mencapai KPI kepuasan pelanggan sebesar 14,6%.'
   );
   assert.equal(
     `${HOMEPAGE_SHOWCASE_COPY.innovation.indexLabel.id} ${HOMEPAGE_SHOWCASE_COPY.innovation.indexMeta}`,
@@ -147,7 +147,7 @@ test('HOMEPAGE_SHOWCASE_COPY matches exact approved Indonesian and English text 
   assert.equal(HOMEPAGE_SHOWCASE_COPY.innovation.title.id, 'Inovasi AI dan PropTech');
   assert.equal(
     HOMEPAGE_SHOWCASE_COPY.innovation.description.id,
-    'Finalis 20 inovator terbaik dari 200 peserta nasional AI Talent Hub 2025. Mengembangkan prototipe PropTech berbasis AI, blockchain, dan VR secara mandiri.'
+    'Masuk dalam jajaran 20 inovator terbaik yang menjadi finalis AI Talent Hub 2025 dari 200 peserta nasional. Mengembangkan prototipe PropTech berbasis AI, blockchain dan VR secara mandiri.'
   );
   assert.equal(
     `${HOMEPAGE_SHOWCASE_COPY.engineering.indexLabel.id} ${HOMEPAGE_SHOWCASE_COPY.engineering.indexMeta}`,
@@ -156,14 +156,14 @@ test('HOMEPAGE_SHOWCASE_COPY matches exact approved Indonesian and English text 
   assert.equal(HOMEPAGE_SHOWCASE_COPY.engineering.title.id, 'Fondasi Keamanan Siber');
   assert.equal(
     HOMEPAGE_SHOWCASE_COPY.engineering.description.id,
-    'Belajar dan berlatih Linux, jaringan dan keamanan sistem melalui lab terstruktur untuk sertifikasi global.'
+    'Membangun fondasi keamanan siber dengan mempelajari dan mempraktikkan Linux, jaringan dan keamanan sistem melalui lab terstruktur sebagai persiapan sertifikasi global.'
   );
 
   // English
   assert.equal(HOMEPAGE_SHOWCASE_COPY.leadership.title.en, 'Operational Leadership');
   assert.equal(
     HOMEPAGE_SHOWCASE_COPY.leadership.description.en,
-    'Promoted to Store Manager in just four months and successfully achieved the monthly revenue target of IDR 50 million, 200-250% of the improvement KPI target, and a 14.6% increase in the customer satisfaction KPI.'
+    'Demonstrated operational leadership after being promoted from Store Crew to Store Manager in just four months, meeting the IDR 50 million monthly revenue target, achieving 200-250% of the improvement KPI target and achieving the customer satisfaction KPI of 14.6%.'
   );
   assert.equal(
     `${HOMEPAGE_SHOWCASE_COPY.innovation.indexLabel.en} ${HOMEPAGE_SHOWCASE_COPY.innovation.indexMeta}`,
@@ -172,7 +172,7 @@ test('HOMEPAGE_SHOWCASE_COPY matches exact approved Indonesian and English text 
   assert.equal(HOMEPAGE_SHOWCASE_COPY.innovation.title.en, 'AI and PropTech Innovation');
   assert.equal(
     HOMEPAGE_SHOWCASE_COPY.innovation.description.en,
-    'One of 20 top innovators selected from 200 national participants in AI Talent Hub 2025. Independently developed a PropTech prototype using AI, blockchain, and VR.'
+    'Named among the 20 leading innovators selected as finalists from 200 national participants in AI Talent Hub 2025. Independently developed a PropTech prototype using AI, blockchain and VR.'
   );
   assert.equal(
     `${HOMEPAGE_SHOWCASE_COPY.engineering.indexLabel.en} ${HOMEPAGE_SHOWCASE_COPY.engineering.indexMeta}`,
@@ -181,7 +181,7 @@ test('HOMEPAGE_SHOWCASE_COPY matches exact approved Indonesian and English text 
   assert.equal(HOMEPAGE_SHOWCASE_COPY.engineering.title.en, 'Cybersecurity Foundations');
   assert.equal(
     HOMEPAGE_SHOWCASE_COPY.engineering.description.en,
-    'Learning and practicing Linux, networking, and system security through structured labs toward global certifications.'
+    'Building cybersecurity foundations by learning and practicing Linux, networking and system security through structured labs while working toward global certifications.'
   );
 });
 
@@ -189,11 +189,11 @@ test('HOMEPAGE_TELKOM_CERTIFICATE_COPY matches exact approved Indonesian and Eng
   assert.equal(HOMEPAGE_TELKOM_CERTIFICATE_COPY.title.id, 'Program AI Talent Hub');
   assert.equal(
     HOMEPAGE_TELKOM_CERTIFICATE_COPY.description.id,
-    'Menyelesaikan program pembelajaran pengembangan Kecerdasan Buatan melalui platform myDigiLearn dari Telkom Corporate University.'
+    'Menyelesaikan program AI Talent Hub yang berfokus pada pengembangan Kecerdasan Buatan melalui platform myDigiLearn dari Telkom Corporate University.'
   );
   assert.equal(HOMEPAGE_TELKOM_CERTIFICATE_COPY.title.en, 'AI Talent Hub Program');
   assert.equal(
     HOMEPAGE_TELKOM_CERTIFICATE_COPY.description.en,
-    'Completed a learning program focused on Artificial Intelligence development through the myDigiLearn platform by Telkom Corporate University.'
+    "Completed the AI Talent Hub program focused on Artificial Intelligence development through Telkom Corporate University's myDigiLearn platform."
   );
 });
