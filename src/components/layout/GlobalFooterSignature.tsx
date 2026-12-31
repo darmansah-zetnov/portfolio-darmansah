@@ -22,9 +22,7 @@ export function GlobalFooterSignature() {
   const useLightInk = (isHomeRoute || isSpecialistRoute) && theme === 'light';
 
   const textClass = useLightInk
-    ? isSpecialistRoute
-      ? 'text-[#171717]'
-      : 'text-[#09090B]'
+    ? 'text-[#111111]'
     : 'text-[#FFFFFF]';
 
   useEffect(() => {

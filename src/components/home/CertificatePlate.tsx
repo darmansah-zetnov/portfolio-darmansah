@@ -25,7 +25,7 @@ export function StationaryCornerFrame({
   aspectRatio?: number;
 }) {
   const isLight = theme === 'light';
-  const color = isLight ? 'border-[#0D0F14]/45' : 'border-white/[0.55]';
+  const color = isLight ? 'border-[#888888]' : 'border-white/[0.55]';
   const armBase = 'pointer-events-none box-border absolute transition-[color,width,height] duration-300';
   const frame = computeCornerFrameGeometry(widthPx, aspectRatio);
 

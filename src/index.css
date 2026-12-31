@@ -79,6 +79,13 @@
     min-height: 100vh !important;
   }
 
+  html:not(.dark)[data-home-lock="true"],
+  html:not(.dark)[data-home-lock="true"] body {
+    background-color: #bfc0c0;
+    color: #111111;
+    color-scheme: light;
+  }
+
   @supports (min-height: 100svh) {
     html[data-home-lock="true"],
     html[data-home-lock="true"] body {
@@ -219,8 +226,8 @@
     font-family: var(--font-sans);
     font-optical-sizing: auto;
     font-weight: 400;
-    font-size: clamp(0.9375rem, 0.25vw + 0.88125rem, 1rem);
-    line-height: 1.48;
+    font-size: 0.9375rem;
+    line-height: 1.45;
     letter-spacing: -0.005em;
     margin: 0;
     text-wrap: wrap;
@@ -233,8 +240,8 @@
     }
 
     .type-cert-desc {
-      font-size: 1rem;
-      line-height: 1.5;
+      font-size: clamp(0.9375rem, 0.39vw + 0.75rem, 1rem);
+      line-height: 1.45;
     }
   }
 
@@ -244,7 +251,7 @@
     }
 
     .type-cert-desc {
-      font-size: clamp(1.0625rem, 0.12vw + 0.985rem, 1.125rem);
+      font-size: clamp(1rem, 0.12vw + 0.92rem, 1.0625rem);
       line-height: 1.5;
     }
   }
@@ -546,8 +553,8 @@
   --footer-signature-height: var(--global-footer-height);
   --footer-clearance-home: var(--global-footer-clearance);
   --footer-clearance: calc(var(--global-footer-bottom-inset) + var(--global-footer-height) + clamp(2rem, 4svh, 3rem));
-  --page-surface-light: #f4f4f6;
-  --page-surface-home-light: #f2f4f7;
+  --page-surface-light: #bfc0c0;
+  --page-surface-home-light: #bfc0c0;
   --page-surface-dark: #000000;
   --transition-surface: var(--page-surface-light);
   --philosophy-content-gutter: 1.5rem;
@@ -622,7 +629,7 @@
    /philosophy remains dark OLED via data-book-scroll="true"). */
 ::selection,
 html:not(.dark) ::selection {
-  background-color: #D9DDE3;
+  background-color: #a2a4a4;
   color: #111111;
 }
 
@@ -1085,19 +1092,19 @@ html[data-book-scroll="true"] ::selection {
  * Homepage and /philosophy remain untouched.
  * ============================================================================ */
 .specialist-theme {
-  /* Light theme tokens (refined editorial publication) */
-  --spec-bg: #f4f4f6;
-  --spec-bg-secondary: #ececef;
-  --spec-surface: #ffffff;
-  --spec-text-primary: #171717;
-  --spec-text-secondary: #4f4f4f;
-  --spec-text-muted: #6e6e6e;
-  --spec-border: rgba(0, 0, 0, 0.15);
-  --spec-border-subtle: rgba(0, 0, 0, 0.08);
-  --spec-hover-bg: rgba(0, 0, 0, 0.045);
-  --spec-focus: #171717;
+  /* Light theme tokens (monochromatic neutral gray editorial) */
+  --spec-bg: #bfc0c0;
+  --spec-bg-secondary: #b4b5b5;
+  --spec-surface: #f2f2f2;
+  --spec-text-primary: #111111;
+  --spec-text-secondary: #363636;
+  --spec-text-muted: #4e4e4e;
+  --spec-border: #888888;
+  --spec-border-subtle: rgba(17, 17, 17, 0.16);
+  --spec-hover-bg: rgba(17, 17, 17, 0.06);
+  --spec-focus: #111111;
   --spec-invert-bg: #171717;
-  --spec-invert-text: #f4f4f6;
+  --spec-invert-text: #f5f5f5;
   color-scheme: light;
 }
 
@@ -1120,8 +1127,8 @@ html[data-book-scroll="true"] ::selection {
 
 html[data-specialist-route="true"],
 html[data-specialist-route="true"] body {
-  background-color: #f4f4f6;
-  color: #171717;
+  background-color: #bfc0c0;
+  color: #111111;
   color-scheme: light;
 }
 
@@ -1133,7 +1140,7 @@ html.dark[data-specialist-route="true"] body {
 }
 
 .specialist-theme ::selection {
-  background-color: #D9DDE3;
+  background-color: #a2a4a4;
   color: #111111;
 }
 
@@ -1196,9 +1203,11 @@ html.dark[data-specialist-route="true"] body {
   padding-bottom: clamp(1.25rem, 3.5svh, 2.5rem);
 }
 
-/* Accounts for the ~12.5-18px built-in clearance inside the certificate track container */
+/* Accounts for the ~12.5-20px built-in clearance inside the certificate track container
+   so total visual gap from image bottom to description top matches 40-48px mobile,
+   44-48px tablet, and 48-56px desktop */
 .home-caption-gap {
-  margin-top: clamp(1rem, 2.2svh, 1.375rem);
+  margin-top: clamp(1.75rem, 3.6svh, 2.125rem);
 }
 
 /* Standard and tall mobile portrait (e.g. 390x844, 412x915, 430x932):
@@ -1210,7 +1219,7 @@ html.dark[data-specialist-route="true"] body {
   }
 
   .home-caption-gap {
-    margin-top: clamp(1rem, 2.2svh, 1.375rem);
+    margin-top: clamp(1.75rem, 3.6svh, 2.125rem);
   }
 }
 
@@ -1218,11 +1227,11 @@ html.dark[data-specialist-route="true"] body {
    without touching the fixed navbar or pushing Editorial Index behind the footer */
 @media (max-width: 639px) and (max-height: 739px) {
   .home-showcase-group {
-    padding-bottom: clamp(3rem, 9svh, 5rem);
+    padding-bottom: clamp(2.5rem, 7.5svh, 4.25rem);
   }
 
   .home-caption-gap {
-    margin-top: 1.0625rem;
+    margin-top: 1.75rem;
   }
 }
 
@@ -1233,29 +1242,29 @@ html.dark[data-specialist-route="true"] body {
   }
 
   .home-caption-gap {
-    margin-top: 0.5rem;
+    margin-top: 0.75rem;
   }
 }
 
-/* Tablet portrait (640px-1023px, e.g. 768x1024) */
+/* Tablet portrait (640px-1023px, e.g. 768x1024): ~44-48px total visual gap */
 @media (min-width: 640px) and (max-width: 1023px) and (min-height: 600px) {
   .home-showcase-group {
     padding-bottom: clamp(2rem, 6svh, 4rem);
   }
 
   .home-caption-gap {
-    margin-top: clamp(1rem, 2svh, 1.3125rem);
+    margin-top: clamp(1.8125rem, 3svh, 2rem);
   }
 }
 
-/* Desktop (>= 1024px) */
+/* Desktop (>= 1024px): ~48-56px total visual gap */
 @media (min-width: 1024px) and (min-height: 600px) {
   .home-showcase-group {
     padding-bottom: clamp(1.25rem, 3svh, 2.5rem);
   }
 
   .home-caption-gap {
-    margin-top: clamp(0.875rem, 1.8svh, 1.25rem);
+    margin-top: clamp(2rem, 3.8svh, 2.25rem);
   }
 }
 
@@ -1266,16 +1275,16 @@ html.dark[data-specialist-route="true"] body {
  * separately for Light (minimal gallery) and Dark (OLED digital exhibition).
  * ============================================================================ */
 .specialist-theme {
-  --spec-artifact-halo: rgba(255, 255, 255, 0.55);
+  --spec-artifact-halo: rgba(242, 242, 242, 0.34);
   --spec-artifact-shadow:
-    0 18px 40px -24px rgba(17, 17, 17, 0.20),
-    0 4px 12px -6px rgba(17, 17, 17, 0.10),
-    0 0 0 1px rgba(0, 0, 0, 0.08);
+    0 18px 40px -24px rgba(17, 17, 17, 0.24),
+    0 4px 12px -6px rgba(17, 17, 17, 0.14),
+    0 0 0 1px rgba(17, 17, 17, 0.10);
   --spec-artifact-shadow-hover:
-    0 24px 48px -24px rgba(17, 17, 17, 0.26),
-    0 6px 16px -6px rgba(17, 17, 17, 0.12),
-    0 0 0 1px rgba(0, 0, 0, 0.14);
-  --spec-viewer-backdrop: rgba(244, 244, 246, 0.97);
+    0 24px 48px -24px rgba(17, 17, 17, 0.30),
+    0 6px 16px -6px rgba(17, 17, 17, 0.16),
+    0 0 0 1px rgba(17, 17, 17, 0.18);
+  --spec-viewer-backdrop: rgba(191, 192, 192, 0.96);
 }
 
 .dark .specialist-theme {

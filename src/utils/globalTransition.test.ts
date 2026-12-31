@@ -192,7 +192,7 @@ test('transition surface resolves strictly to destination theme on theme changes
     toPath: '/innovation',
     theme: 'light',
   });
-  assert.equal(darkToLightSnapshot, '#F4F4F6');
+  assert.equal(darkToLightSnapshot, '#BFC0C0');
 
   // Return home under DARK -> LIGHT resolves to home light surface
   const darkToLightHome = resolveTransitionOverlaySurface({
@@ -200,7 +200,7 @@ test('transition surface resolves strictly to destination theme on theme changes
     toPath: '/',
     theme: 'light',
   });
-  assert.equal(darkToLightHome, '#F2F4F7');
+  assert.equal(darkToLightHome, '#BFC0C0');
 
   // Once snapshotted at transition start, value does not mutate even if theme flips during flight
   const frozenSurface = lightToDarkSnapshot;

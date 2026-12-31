@@ -386,10 +386,10 @@ export function ArchivePreloader({
   }, [assetUrls, paintProgress, reducedMotion]);
 
   const isLight = theme === 'light';
-  const surfaceClass = isLight ? 'bg-[#F2F4F7] text-[#0D0F14]' : 'bg-[#000000] text-[#F4F1F8]';
-  const primaryInkClass = isLight ? 'text-[#0D0F14]' : 'text-[#F4F1F8]';
-  const mutedInkClass = isLight ? 'text-[#5A6270]' : 'text-[#8F8B99]';
-  const trackBgClass = isLight ? 'bg-[#0D0F14]/[0.06]' : 'bg-[#F4F1F8]/[0.06]';
+  const surfaceClass = isLight ? 'bg-[#BFC0C0] text-[#111111]' : 'bg-[#000000] text-[#F4F1F8]';
+  const primaryInkClass = isLight ? 'text-[#111111]' : 'text-[#F4F1F8]';
+  const mutedInkClass = isLight ? 'text-[#4E4E4E]' : 'text-[#8F8B99]';
+  const trackBgClass = isLight ? 'bg-[#111111]/[0.10]' : 'bg-[#F4F1F8]/[0.06]';
 
   const preloaderNode = (
     <div

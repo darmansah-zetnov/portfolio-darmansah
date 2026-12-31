@@ -23,17 +23,17 @@ export function LanguageSelector({
 }: LanguageSelectorProps) {
   const isIndonesian = language === 'id';
   const labelClass = light
-    ? 'text-[#0D0F14]/75 group-hover:text-[#0D0F14]'
+    ? 'text-[#111111]/80 group-hover:text-[#111111]'
     : neutral
       ? 'text-[#F0EEF2]/78 group-hover:text-[#F0EEF2]'
       : 'text-[#F4F1F8]/78 group-hover:text-[#F4F1F8]';
   const stateActiveClass = light
-    ? 'text-[#0D0F14]'
+    ? 'text-[#111111]'
     : neutral
       ? 'text-[#F0EEF2]'
       : 'text-[#F4F1F8]';
   const stateInactiveClass = light
-    ? 'text-[#6A7280] group-hover:text-[#3E4552]'
+    ? 'text-[#4E4E4E] group-hover:text-[#111111]'
     : neutral
       ? 'text-[#77747C] group-hover:text-[#AAA7AF]'
       : 'text-[#8C8794] group-hover:text-[#F4F1F8]';

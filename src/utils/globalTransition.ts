@@ -189,8 +189,8 @@ export function buildHomeReturnState(
 }
 
 export const TRANSITION_SURFACE_TOKENS = {
-  light: '#F4F4F6',
-  homeLight: '#F2F4F7',
+  light: '#BFC0C0',
+  homeLight: '#BFC0C0',
   dark: '#000000',
 } as const;
 

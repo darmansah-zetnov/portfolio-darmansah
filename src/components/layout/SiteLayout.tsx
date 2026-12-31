@@ -41,11 +41,9 @@ export function SiteLayout({ children }: SiteLayoutProps) {
       meta.setAttribute(
         'content',
         theme === 'light'
-          ? isSpecialistRoute
-            ? '#F4F4F6'
-            : isHomeRoute
-              ? '#F2F4F7'
-              : '#000000'
+          ? isSpecialistRoute || isHomeRoute
+            ? '#BFC0C0'
+            : '#000000'
           : '#000000'
       );
     }
@@ -54,7 +52,7 @@ export function SiteLayout({ children }: SiteLayoutProps) {
   const shellSurface = isSpecialistRoute
     ? 'specialist-theme bg-[var(--spec-bg)] text-[var(--spec-text-primary)]'
     : isHomeLight
-      ? 'bg-[#F2F4F7] text-[#0D0F14]'
+      ? 'bg-[#BFC0C0] text-[#111111]'
       : 'bg-[#000000] text-[#F4F1F8]';
 
   const skipLinkClass = isSpecialistRoute

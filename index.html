@@ -29,7 +29,7 @@
             meta.setAttribute(
               'content',
               theme === 'light'
-                ? (isSpecialist ? '#F4F4F6' : isHome ? '#F2F4F7' : '#000000')
+                ? (isSpecialist || isHome ? '#BFC0C0' : '#000000')
                 : '#000000'
             );
           }

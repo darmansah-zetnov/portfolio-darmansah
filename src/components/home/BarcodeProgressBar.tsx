@@ -86,10 +86,10 @@ export function BarcodeProgressBar({
     return () => onRegisterDom(null);
   }, [onRegisterDom]);
 
-  const stripColor = isLight ? '#0D0F14' : '#F4F1F8';
-  const solidBgClass = isLight ? 'bg-[#0D0F14]' : 'bg-[#F4F1F8]';
-  const tearBgClass = isLight ? 'bg-[#F2F4F7]' : 'bg-[#000000]';
-  const scanAccentColor = isLight ? '#F2F4F7' : '#000000';
+  const stripColor = isLight ? '#171717' : '#F4F1F8';
+  const solidBgClass = isLight ? 'bg-[#171717]' : 'bg-[#F4F1F8]';
+  const tearBgClass = isLight ? 'bg-[#BFC0C0]' : 'bg-[#000000]';
+  const scanAccentColor = isLight ? '#BFC0C0' : '#000000';
   const initialClipPath = staticSolid
     ? 'inset(0 0.000% 0 0)'
     : computeProgressClipPath(0);
