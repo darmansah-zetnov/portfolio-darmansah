@@ -38,8 +38,9 @@ export function hasArchivePreloadCompleted(): boolean {
 const PRELOAD_SAFETY_TIMEOUT_MS = 10000;
 const INITIAL_SWEEP_SEC = 1.65;
 const FINISH_SWEEP_SEC = 0.28;
-const COMPLETE_HOLD_MS = 220;
+const COMPLETE_HOLD_MS = 580;
 const BACKDROP_DISSOLVE_MS = 560;
+const READY_THRESHOLD = 0.995;
 
 function prefersReducedMotionNow(): boolean {
   return (
@@ -83,7 +84,7 @@ function formatPercent(progress: number): string {
 }
 
 function getStageLabel(progress: number): string {
-  if (progress >= 0.995) return 'READY';
+  if (progress >= READY_THRESHOLD) return 'READY';
   if (progress >= 0.52) return 'CALIBRATING';
   return 'LOADING';
 }
@@ -101,11 +102,13 @@ export function ArchivePreloader({
 }: ArchivePreloaderProps) {
   const [isDissolving, setIsDissolving] = useState(false);
   const [reducedMotion] = useState<boolean>(prefersReducedMotionNow);
+  const [isReady, setIsReady] = useState<boolean>(prefersReducedMotionNow);
 
   const barcodeDomRef = useRef<BarcodeProgressDomRefs | null>(null);
   const percentTextRef = useRef<HTMLSpanElement | null>(null);
   const statusTextRef = useRef<HTMLSpanElement | null>(null);
   const progressRef = useRef(0);
+  const isReadyRef = useRef(reducedMotion);
   const onStageRevealRef = useRef(onStageReveal);
   const onCompleteRef = useRef(onComplete);
   const themeRef = useRef(theme);
@@ -116,6 +119,12 @@ export function ArchivePreloader({
   const paintProgress = useCallback((rawProgress: number, allowGlitch: boolean) => {
     const clamped = clampProgress01(rawProgress);
     progressRef.current = clamped;
+
+    const readyNow = clamped >= READY_THRESHOLD;
+    if (readyNow !== isReadyRef.current) {
+      isReadyRef.current = readyNow;
+      setIsReady(readyNow);
+    }
 
     if (percentTextRef.current) {
       percentTextRef.current.textContent = formatPercent(clamped);
@@ -385,15 +394,30 @@ export function ArchivePreloader({
         </div>
 
         {/* Bottom personal-branding signature row */}
-        <div className="mt-2.5 flex items-baseline justify-between gap-4">
+        <div className="mt-2.5 flex items-center justify-between gap-4">
           <span
-            className={`type-nav text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] sm:text-[11px] ${mutedInkClass}`}
+            className={`type-nav relative inline-grid overflow-hidden py-[2px] -my-[2px] text-left text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] sm:text-[11px] ${mutedInkClass}`}
           >
-            JAMALUDIN DARMANSAH
+            <span
+              aria-hidden={isReady}
+              className={`col-start-1 row-start-1 justify-self-start whitespace-nowrap transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                isReady ? '-translate-y-[125%] opacity-0' : 'translate-y-0 opacity-100'
+              }`}
+            >
+              JAMALUDIN DARMANSAH
+            </span>
+            <span
+              aria-hidden={!isReady}
+              className={`col-start-1 row-start-1 justify-self-start whitespace-nowrap transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                isReady ? 'translate-y-0 opacity-100' : 'translate-y-[125%] opacity-0'
+              }`}
+            >
+              PORTFOLIO
+            </span>
           </span>
           <span
             ref={statusTextRef}
-            className={`type-nav text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] sm:text-[11px] ${mutedInkClass}`}
+            className={`type-nav shrink-0 text-[10.5px] font-medium uppercase leading-none tracking-[0.06em] sm:text-[11px] ${mutedInkClass}`}
           >
             {reducedMotion ? 'READY' : 'LOADING'}
           </span>
