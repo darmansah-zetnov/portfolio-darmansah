@@ -138,7 +138,7 @@ test('HOMEPAGE_SHOWCASE_COPY matches exact approved Indonesian and English text 
   assert.equal(HOMEPAGE_SHOWCASE_COPY.leadership.title.id, 'Kepemimpinan Operasional');
   assert.equal(
     HOMEPAGE_SHOWCASE_COPY.leadership.description.id,
-    'Dipromosikan menjadi Store Manager hanya dalam 4 bulan dan berhasil mencapai target omzet Rp50 juta per bulan, 200-250% dari target KPI perbaikan, serta meningkatkan KPI kepuasan pelanggan sebesar 14,6%.'
+    'Dipromosikan menjadi Store Manager hanya dalam 4 bulan dan berhasil mencapai target omzet Rp50 juta per bulan, 200-250% dari target KPI perbaikan, serta mencapai KPI kepuasan pelanggan sebesar 14,6%.'
   );
   assert.equal(
     `${HOMEPAGE_SHOWCASE_COPY.innovation.indexLabel.id} ${HOMEPAGE_SHOWCASE_COPY.innovation.indexMeta}`,
@@ -156,7 +156,7 @@ test('HOMEPAGE_SHOWCASE_COPY matches exact approved Indonesian and English text 
   assert.equal(HOMEPAGE_SHOWCASE_COPY.engineering.title.id, 'Fondasi Keamanan Siber');
   assert.equal(
     HOMEPAGE_SHOWCASE_COPY.engineering.description.id,
-    'Belajar dan mempraktikkan Linux, jaringan, dan keamanan sistem melalui lab terstruktur dengan target sertifikasi global.'
+    'Belajar dan berlatih Linux, jaringan dan keamanan sistem melalui lab terstruktur untuk sertifikasi global.'
   );
 
   // English
@@ -181,7 +181,7 @@ test('HOMEPAGE_SHOWCASE_COPY matches exact approved Indonesian and English text 
   assert.equal(HOMEPAGE_SHOWCASE_COPY.engineering.title.en, 'Cybersecurity Foundations');
   assert.equal(
     HOMEPAGE_SHOWCASE_COPY.engineering.description.en,
-    'Learning and practicing Linux, networking, and system security through structured labs, with the goal of obtaining global certifications.'
+    'Learning and practicing Linux, networking, and system security through structured labs toward global certifications.'
   );
 });
 

@@ -206,7 +206,7 @@ export const HOMEPAGE_SHOWCASE_COPY: Record<AchievementCategory, HomepageCategor
     },
     description: {
       en: 'Promoted to Store Manager in just four months and successfully achieved the monthly revenue target of IDR 50 million, 200-250% of the improvement KPI target, and a 14.6% increase in the customer satisfaction KPI.',
-      id: 'Dipromosikan menjadi Store Manager hanya dalam 4 bulan dan berhasil mencapai target omzet Rp50 juta per bulan, 200-250% dari target KPI perbaikan, serta meningkatkan KPI kepuasan pelanggan sebesar 14,6%.',
+      id: 'Dipromosikan menjadi Store Manager hanya dalam 4 bulan dan berhasil mencapai target omzet Rp50 juta per bulan, 200-250% dari target KPI perbaikan, serta mencapai KPI kepuasan pelanggan sebesar 14,6%.',
     },
   },
   innovation: {
@@ -235,8 +235,8 @@ export const HOMEPAGE_SHOWCASE_COPY: Record<AchievementCategory, HomepageCategor
       id: 'Fondasi Keamanan Siber',
     },
     description: {
-      en: 'Learning and practicing Linux, networking, and system security through structured labs, with the goal of obtaining global certifications.',
-      id: 'Belajar dan mempraktikkan Linux, jaringan, dan keamanan sistem melalui lab terstruktur dengan target sertifikasi global.',
+      en: 'Learning and practicing Linux, networking, and system security through structured labs toward global certifications.',
+      id: 'Belajar dan berlatih Linux, jaringan dan keamanan sistem melalui lab terstruktur untuk sertifikasi global.',
     },
   },
 };
