@@ -205,7 +205,7 @@ export const HOMEPAGE_SHOWCASE_COPY: Record<AchievementCategory, HomepageCategor
       id: 'Kepemimpinan Operasional',
     },
     description: {
-      en: 'Promoted to Store Manager within 4 months, achieving a monthly revenue target of Rp50 million, 200–250% of the improvement KPI target, and a 14.6% increase in customer satisfaction rating.',
+      en: 'Promoted to Store Manager within 4 months, achieving a monthly revenue target of Rp50 million, 200-250% of the improvement KPI target, and a 14.6% increase in customer satisfaction rating.',
       id: 'Promosi ke Store Manager dalam 4 bulan dengan pencapaian target omzet Rp50 juta per bulan, 200-250% KPI perbaikan, dan rating kepuasan pelanggan +14,6%.',
     },
   },
@@ -220,7 +220,7 @@ export const HOMEPAGE_SHOWCASE_COPY: Record<AchievementCategory, HomepageCategor
       id: 'Inovasi AI dan PropTech',
     },
     description: {
-      en: 'Selected as one of the 20 top innovators among 200 national participants in AI Talent Hub 2025. Independently developed a PropTech prototype based on AI, blockchain, and VR.',
+      en: 'One of 20 top innovators selected from 200 national participants in AI Talent Hub 2025. Independently developed a PropTech prototype using AI, blockchain, and VR.',
       id: 'Finalis 20 inovator terbaik dari 200 peserta nasional AI Talent Hub 2025. Mengembangkan prototipe PropTech berbasis AI, blockchain, dan VR secara mandiri.',
     },
   },

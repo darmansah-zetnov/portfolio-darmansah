@@ -163,7 +163,7 @@ test('HOMEPAGE_SHOWCASE_COPY matches exact approved Indonesian and English text 
   assert.equal(HOMEPAGE_SHOWCASE_COPY.leadership.title.en, 'Operational Leadership');
   assert.equal(
     HOMEPAGE_SHOWCASE_COPY.leadership.description.en,
-    'Promoted to Store Manager within 4 months, achieving a monthly revenue target of Rp50 million, 200–250% of the improvement KPI target, and a 14.6% increase in customer satisfaction rating.'
+    'Promoted to Store Manager within 4 months, achieving a monthly revenue target of Rp50 million, 200-250% of the improvement KPI target, and a 14.6% increase in customer satisfaction rating.'
   );
   assert.equal(
     `${HOMEPAGE_SHOWCASE_COPY.innovation.indexLabel.en} ${HOMEPAGE_SHOWCASE_COPY.innovation.indexMeta}`,
@@ -172,7 +172,7 @@ test('HOMEPAGE_SHOWCASE_COPY matches exact approved Indonesian and English text 
   assert.equal(HOMEPAGE_SHOWCASE_COPY.innovation.title.en, 'AI and PropTech Innovation');
   assert.equal(
     HOMEPAGE_SHOWCASE_COPY.innovation.description.en,
-    'Selected as one of the 20 top innovators among 200 national participants in AI Talent Hub 2025. Independently developed a PropTech prototype based on AI, blockchain, and VR.'
+    'One of 20 top innovators selected from 200 national participants in AI Talent Hub 2025. Independently developed a PropTech prototype using AI, blockchain, and VR.'
   );
   assert.equal(
     `${HOMEPAGE_SHOWCASE_COPY.engineering.indexLabel.en} ${HOMEPAGE_SHOWCASE_COPY.engineering.indexMeta}`,
