@@ -599,7 +599,9 @@ export function CertificateGallery({
 
       const state = indicatorStateRef.current;
 
-      if (reducedMotion || !state.initialized || options?.duration === 0) {
+      // Never animate/rewind progress backwards from right to left when switching categories
+      // or restarting dwell; jump cleanly to the target row at 0% and fill forward only.
+      if (reducedMotion || !state.initialized || options?.duration === 0 || shouldResetProgress) {
         indicatorTweenRef.current?.kill();
         indicatorTweenRef.current = null;
         isIndicatorGlidingRef.current = false;
@@ -618,7 +620,7 @@ export function CertificateGallery({
         return;
       }
 
-      const targetProgress = shouldResetProgress ? 0 : state.progress;
+      const targetProgress = state.progress;
       const alreadySettled =
         Math.abs(state.yPx - target.topPx) < 0.5 &&
         Math.abs(state.heightPx - target.heightPx) < 0.5 &&
