@@ -159,7 +159,7 @@ function findFirstSlideIndexForCategory(categoryIndex: number): number {
 /**
  * Strictly three bottom Editorial Index rows:
  * LEADERSHIP (2026) -> 1× 4s bar
- * INNOVATION (2025) / NNOVATION (2025) -> 2× 4s bars
+ * INNOVATION (2025) -> 2× 4s bars
  * ENGINEERING (IN PROGRESS) -> 1× 4s bar
  */
 const INDEX_CATEGORIES: IndexCategory[] = [

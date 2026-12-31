@@ -190,8 +190,7 @@ export interface HomepageCategoryCopy {
 
 /**
  * Approved bilingual homepage summary copy for Leadership, Innovation, and Engineering.
- * Indonesian strings are locked verbatim (including "NNOVATION 2025"); keep ACHIEVEMENT_ITEMS
- * intact for certificate metadata and route/test invariants.
+ * Keep ACHIEVEMENT_ITEMS intact for certificate metadata and route/test invariants.
  */
 export const HOMEPAGE_SHOWCASE_COPY: Record<AchievementCategory, HomepageCategoryCopy> = {
   leadership: {
@@ -212,7 +211,7 @@ export const HOMEPAGE_SHOWCASE_COPY: Record<AchievementCategory, HomepageCategor
   innovation: {
     indexLabel: {
       en: 'INNOVATION',
-      id: 'NNOVATION',
+      id: 'INNOVATION',
     },
     indexMeta: '2025',
     title: {

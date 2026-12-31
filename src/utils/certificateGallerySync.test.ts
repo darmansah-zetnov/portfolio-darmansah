@@ -134,7 +134,7 @@ test('resolveAchievementSlideIndex resolves exact index by stable ID and never g
 });
 
 test('HOMEPAGE_SHOWCASE_COPY matches exact approved Indonesian and English text verbatim', () => {
-  // Bahasa Indonesia (locked verbatim, including "NNOVATION 2025")
+  // Bahasa Indonesia
   assert.equal(HOMEPAGE_SHOWCASE_COPY.leadership.title.id, 'Kepemimpinan Operasional');
   assert.equal(
     HOMEPAGE_SHOWCASE_COPY.leadership.description.id,
@@ -142,7 +142,7 @@ test('HOMEPAGE_SHOWCASE_COPY matches exact approved Indonesian and English text 
   );
   assert.equal(
     `${HOMEPAGE_SHOWCASE_COPY.innovation.indexLabel.id} ${HOMEPAGE_SHOWCASE_COPY.innovation.indexMeta}`,
-    'NNOVATION 2025'
+    'INNOVATION 2025'
   );
   assert.equal(HOMEPAGE_SHOWCASE_COPY.innovation.title.id, 'Inovasi AI dan PropTech');
   assert.equal(
