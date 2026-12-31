@@ -53,7 +53,7 @@ export function LanguageSelector({
           ? `${label}: Indonesian on. Switch to English.`
           : `${label}: Indonesian off (English). Switch to Indonesian.`
       }
-      className="type-control group inline-flex cursor-pointer items-center gap-1.5 bg-transparent px-0 py-1 text-[11px] font-medium leading-[1.25] tracking-[0.06em] transition-colors duration-300 sm:text-[11.5px]"
+      className="font-sans uppercase group inline-flex cursor-pointer items-center gap-1.5 bg-transparent px-0 py-1 text-[11px] font-medium leading-[1.25] transition-colors duration-300 sm:text-[11.5px]"
     >
       <span className={`relative transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${labelClass}`}>
         ID

@@ -701,19 +701,19 @@ export function SiteHeader() {
         <div className="philosophy-container relative z-10 flex min-h-full flex-col pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-[calc(0.25rem+env(safe-area-inset-top,0px))] sm:pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:pt-[calc(0.5rem+env(safe-area-inset-top,0px))]">
           {/* Top utility row: structural clearance aligned with fixed JN DARMANSAH and CLOSE controls */}
           <div
-            className="font-mono flex min-h-[44px] w-full shrink-0 items-center justify-between"
+            className="font-sans flex min-h-[44px] w-full shrink-0 items-center justify-between"
             aria-hidden="true"
           >
             <div className="h-11 w-40 shrink-0" />
             <div className="h-11 w-14 shrink-0" />
           </div>
 
-          {/* Primary editorial navigation — pure Inter Light 300 neutral typography, balanced slightly upward via Flexbox */}
+          {/* Primary editorial navigation — pure Inter Regular neutral typography, balanced slightly upward via Flexbox */}
           <nav
             aria-label="Primary navigation"
-            className="font-mono mt-[clamp(1.25rem,5svh,4.5rem)] w-full shrink-0 pb-[clamp(1rem,2.5svh,2rem)]"
+            className="font-sans mt-[clamp(1.25rem,5svh,4.5rem)] w-full shrink-0 pb-[clamp(1rem,2.5svh,2rem)]"
           >
-            <ul className="flex flex-col items-start gap-[clamp(0.2rem,0.55svh,0.35rem)]">
+            <ul className="flex flex-col items-start gap-y-0.5 sm:gap-y-1 lg:gap-y-2">
               {ROUTES.map((route, idx) => {
                 const openDelayMs = 110 + idx * MENU_LINK_STAGGER_MS;
                 const closeDelayMs = (ROUTES.length - 1 - idx) * 32;
@@ -745,7 +745,7 @@ export function SiteHeader() {
                       data-sound-custom="true"
                       onClick={(event) => handleNavItemClick(event, route.path)}
                       className={({ isActive }) =>
-                        `site-nav-link relative -ml-3 inline-flex min-h-[44px] max-w-full touch-manipulation items-center overflow-hidden rounded-[8px] py-0.5 pl-3 pr-5 text-left transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        `site-nav-link relative -ml-3 inline-flex min-h-[44px] max-w-full touch-manipulation items-center overflow-hidden rounded-[8px] py-0 pl-3 pr-5 text-left transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           themeWave ? 'delay-[75ms]' : ''
                         } ${
                           useLightOverlay ? 'text-[#0D0F14]' : 'text-[#F0EEF2]'
@@ -777,7 +777,7 @@ export function SiteHeader() {
                   : 'none',
               willChange: menuOpen || isClosing ? 'transform, opacity, filter' : 'auto',
             }}
-            className="font-mono mt-auto flex shrink-0 flex-col items-start pb-1 pt-4 sm:pb-2 motion-reduce:!transform-none motion-reduce:!filter-none motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms]"
+            className="font-sans mt-auto flex shrink-0 flex-col items-start pb-1 pt-4 sm:pb-2 motion-reduce:!transform-none motion-reduce:!filter-none motion-reduce:!transition-opacity motion-reduce:!duration-150 motion-reduce:![transition-delay:0ms]"
           >
             <nav aria-label="Social links" className="mb-[clamp(2.5rem,7svh,4.5rem)] w-full">
               <ul className="flex flex-col items-start gap-y-1.5 md:flex-row md:flex-wrap md:items-center md:gap-x-7 md:gap-y-1.5">
@@ -791,7 +791,7 @@ export function SiteHeader() {
                           target="_blank"
                           rel="noopener noreferrer"
                           tabIndex={menuOpen ? 0 : -1}
-                          className={`inline-flex touch-manipulation items-center font-normal text-[14px] leading-[1.3] tracking-[-0.005em] opacity-[0.82] transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 md:text-[14.5px] ${
+                          className={`inline-flex touch-manipulation items-center font-normal text-[14px] leading-[1.3] opacity-[0.82] transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 md:text-[14.5px] ${
                             useLightOverlay ? 'text-[#0D0F14]' : 'text-[#F0EEF2]'
                           }`}
                         >
@@ -800,7 +800,7 @@ export function SiteHeader() {
                       ) : (
                         <span
                           aria-disabled="true"
-                          className={`inline-flex select-none items-center font-normal text-[14px] leading-[1.3] tracking-[-0.005em] opacity-[0.82] transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] md:text-[14.5px] ${
+                          className={`inline-flex select-none items-center font-normal text-[14px] leading-[1.3] opacity-[0.82] transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] md:text-[14.5px] ${
                             useLightOverlay ? 'text-[#0D0F14]' : 'text-[#F0EEF2]'
                           }`}
                         >
@@ -840,7 +840,7 @@ export function SiteHeader() {
                       ? 'Lights on (light theme). Turn lights off for dark theme.'
                       : 'Lights off (dark theme). Turn lights on for light theme.'
                   }
-                  className="type-control group inline-flex cursor-pointer items-center gap-1.5 bg-transparent px-0 py-1 text-[11px] font-medium leading-[1.25] tracking-[0.06em] transition-colors duration-300 sm:text-[11.5px]"
+                  className="font-sans uppercase group inline-flex cursor-pointer items-center gap-1.5 bg-transparent px-0 py-1 text-[11px] font-medium leading-[1.25] transition-colors duration-300 sm:text-[11.5px]"
                 >
                   <span
                     className={`transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -871,7 +871,7 @@ export function SiteHeader() {
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
                   tabIndex={menuOpen ? 0 : -1}
-                  className={`inline-flex min-h-[44px] touch-manipulation items-center font-normal text-[14px] tracking-[0em] opacity-[0.82] transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 sm:text-[15px] ${
+                  className={`inline-flex min-h-[44px] touch-manipulation items-center font-normal text-[14px] opacity-[0.82] transition-[opacity,color] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 sm:text-[15px] ${
                     useLightOverlay ? 'text-[#0D0F14]' : 'text-[#F0EEF2]'
                   }`}
                 >
@@ -881,7 +881,7 @@ export function SiteHeader() {
                 </a>
               ) : (
                 <span
-                  className={`inline-flex min-h-[44px] items-center font-normal text-[14px] tracking-[0em] opacity-[0.82] transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:text-[15px] ${
+                  className={`inline-flex min-h-[44px] items-center font-normal text-[14px] opacity-[0.82] transition-colors duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:text-[15px] ${
                     useLightOverlay ? 'text-[#0D0F14]' : 'text-[#F0EEF2]'
                   }`}
                 >

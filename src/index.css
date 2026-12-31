@@ -266,13 +266,20 @@
 }
 
 /* Scoped strictly to the fullscreen minimal editorial navigation overlay */
+#site-navigation-overlay {
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  letter-spacing: -0.65px;
+}
+
 .site-nav-link {
-  --site-nav-tracking: -0.02em;
-  font-family: var(--font-mono);
+  --site-nav-tracking: -0.65px;
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
   font-weight: 400;
   letter-spacing: var(--site-nav-tracking);
-  line-height: 1.15;
-  font-size: clamp(1.75rem, 4.4vw, 3.45rem);
+  line-height: 1.08;
+  font-size: clamp(2.4375rem, 4.6vw + 1.3rem, 3.75rem);
   -webkit-tap-highlight-color: transparent;
 }
 
