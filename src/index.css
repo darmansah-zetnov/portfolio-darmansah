@@ -222,6 +222,8 @@
     font-size: clamp(0.9rem, 0.12vw + 0.86rem, 0.96875rem);
     line-height: 1.6;
     letter-spacing: -0.004em;
+    margin: 0;
+    text-wrap: pretty;
   }
 
   .philosophy-type {

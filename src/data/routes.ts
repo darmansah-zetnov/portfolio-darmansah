@@ -238,8 +238,8 @@ export const SPECIALIST_PAGES: Record<SpecialistRoutePath, SpecialistPageConfig>
     title: 'Innovation',
     subtitle: 'and possibility',
     description: {
-      en: 'Applied problem-solving, structured experimentation, and AI Talent Hub explorations across practical challenges.',
-      id: 'Pemecahan masalah terapan, eksperimen terstruktur, dan eksplorasi AI Talent Hub dalam berbagai tantangan praktis.',
+      en: 'Selected as one of the 20 top innovators among 200 national participants in AI Talent Hub 2025. The PropTech prototype was developed independently using AI, blockchain, and VR.',
+      id: 'Finalis 20 inovator terbaik dari 200 peserta nasional AI Talent Hub 2025. Prototipe PropTech dikembangkan secara mandiri dengan memanfaatkan AI, blockchain, dan VR.',
     },
     sections: [
       {

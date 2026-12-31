@@ -1484,7 +1484,7 @@ export function CertificateGallery({
           const isCurrent = entry.id === activeEntry.id;
           if (isCurrent) {
             return (
-              <div key={`${entry.id}-${language}`} className="col-start-1 row-start-1">
+              <div key={`${entry.id}-${language}`} lang={language} className="col-start-1 row-start-1">
                 <h1 className={`${titleClassName} ${titleAnimClass}`}>
                   {getAchievementText(entry.title, language)}
                 </h1>
@@ -1675,7 +1675,7 @@ export function CertificateGallery({
             <div className="w-full text-left">
               {renderCaption(
                 `type-cert-title ${primaryText}`,
-                `type-cert-desc mt-2 max-w-[56ch] ${mutedText}`
+                `type-cert-desc mt-2 max-w-[60ch] ${mutedText}`
               )}
             </div>
           </div>
@@ -1857,7 +1857,7 @@ export function CertificateGallery({
           <div className="w-full text-left">
             {renderCaption(
               `type-cert-title transition-colors duration-500 ${primaryText}`,
-              `type-cert-desc mt-2 max-w-[56ch] transition-colors duration-500 ${mutedText}`
+              `type-cert-desc mt-2 max-w-[60ch] transition-colors duration-500 ${mutedText}`
             )}
           </div>
         </div>
