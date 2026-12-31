@@ -223,7 +223,8 @@
     line-height: 1.6;
     letter-spacing: -0.004em;
     margin: 0;
-    text-wrap: pretty;
+    text-wrap: wrap;
+    white-space: normal;
   }
 
   .philosophy-type {

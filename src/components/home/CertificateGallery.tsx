@@ -1675,7 +1675,7 @@ export function CertificateGallery({
             <div className="w-full text-left">
               {renderCaption(
                 `type-cert-title ${primaryText}`,
-                `type-cert-desc mt-2 max-w-[60ch] ${mutedText}`
+                `type-cert-desc mt-2 max-w-[64ch] ${mutedText}`
               )}
             </div>
           </div>
@@ -1857,7 +1857,7 @@ export function CertificateGallery({
           <div className="w-full text-left">
             {renderCaption(
               `type-cert-title transition-colors duration-500 ${primaryText}`,
-              `type-cert-desc mt-2 max-w-[60ch] transition-colors duration-500 ${mutedText}`
+              `type-cert-desc mt-2 max-w-[64ch] transition-colors duration-500 ${mutedText}`
             )}
           </div>
         </div>
