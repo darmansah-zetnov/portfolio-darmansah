@@ -25,7 +25,7 @@ export function StationaryCornerFrame({
   aspectRatio?: number;
 }) {
   const isLight = theme === 'light';
-  const color = isLight ? 'border-[#888888]' : 'border-white/[0.55]';
+  const color = isLight ? 'border-[#303030]/[0.88]' : 'border-white/[0.55]';
   const armBase = 'pointer-events-none box-border absolute transition-[color,width,height] duration-300';
   const frame = computeCornerFrameGeometry(widthPx, aspectRatio);
 
@@ -51,19 +51,19 @@ export function StationaryCornerFrame({
           }}
         >
           <span
-            className={`${armBase} left-0 top-0 border-l border-t ${color}`}
+            className={`${armBase} left-0 top-0 ${isLight ? 'border-l-[1.25px] border-t-[1.25px]' : 'border-l border-t'} ${color}`}
             style={{ width: `${frame.armPx}px`, height: `${frame.armPx}px` }}
           />
           <span
-            className={`${armBase} right-0 top-0 border-r border-t ${color}`}
+            className={`${armBase} right-0 top-0 ${isLight ? 'border-r-[1.25px] border-t-[1.25px]' : 'border-r border-t'} ${color}`}
             style={{ width: `${frame.armPx}px`, height: `${frame.armPx}px` }}
           />
           <span
-            className={`${armBase} bottom-0 left-0 border-b border-l ${color}`}
+            className={`${armBase} bottom-0 left-0 ${isLight ? 'border-b-[1.25px] border-l-[1.25px]' : 'border-b border-l'} ${color}`}
             style={{ width: `${frame.armPx}px`, height: `${frame.armPx}px` }}
           />
           <span
-            className={`${armBase} bottom-0 right-0 border-b border-r ${color}`}
+            className={`${armBase} bottom-0 right-0 ${isLight ? 'border-b-[1.25px] border-r-[1.25px]' : 'border-b border-r'} ${color}`}
             style={{ width: `${frame.armPx}px`, height: `${frame.armPx}px` }}
           />
         </div>

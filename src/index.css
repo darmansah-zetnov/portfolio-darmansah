@@ -234,6 +234,10 @@
     white-space: normal;
   }
 
+  html:not(.dark) .type-cert-desc {
+    font-weight: 430;
+  }
+
   @media (min-width: 768px) {
     .type-cert-title {
       font-size: clamp(1.5rem, 0.78vw + 1.125rem, 1.625rem);
