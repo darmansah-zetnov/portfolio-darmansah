@@ -10,7 +10,10 @@ import {
   INTERACTION_BASE_TRIM_GAIN,
   INTERACTION_PRESENCE_MULTIPLIER,
   INTERACTION_SFX_TRIM_GAIN,
+  MENU_CLICK_BODY_GAIN,
+  MENU_CLICK_REFERENCE_PEAK,
   NAVIGATION_CLICK_DEDUP_MS,
+  ROTARY_DETENT_SPEC,
   ROUTE_SONIC_PROFILES,
   clamp01,
   computeAmbientSceneModifiers,
@@ -383,3 +386,45 @@ test('computeAtmosphericTrackMix scales atmosphere with live music energy and du
   assert.ok(peakBeat.spaceReverbBoost > calmBeat.spaceReverbBoost);
   assert.ok(peakBeat.haloBaseGain <= 0.21 && peakBeat.shimmerGain <= 0.16);
 });
+
+test('ROTARY_DETENT_SPEC matches two-stage Soft Air Whoosh + Crisp Mechanical Detent spec at exact 1:1 menu button loudness', () => {
+  // Cooldown >= 85ms
+  assert.ok(ROTARY_DETENT_SPEC.cooldownMs >= 85);
+
+  // Stage 1 — Soft Air Whoosh (95ms noise, bandpass Q=1.8, sweep 450 -> 1350 (55ms) -> 700 (95ms), fade-in 20ms)
+  assert.equal(ROTARY_DETENT_SPEC.whooshDurationSec, 0.095);
+  assert.equal(ROTARY_DETENT_SPEC.whooshBandpassQ, 1.8);
+  assert.equal(ROTARY_DETENT_SPEC.whooshStartHz, 450);
+  assert.equal(ROTARY_DETENT_SPEC.whooshPeakHz, 1350);
+  assert.equal(ROTARY_DETENT_SPEC.whooshPeakFreqTimeSec, 0.055);
+  assert.equal(ROTARY_DETENT_SPEC.whooshEndHz, 700);
+  assert.equal(ROTARY_DETENT_SPEC.whooshFadeInSec, 0.02);
+  assert.ok(ROTARY_DETENT_SPEC.whooshStopSec > ROTARY_DETENT_SPEC.whooshDurationSec);
+  // Balanced whoosh stays below detent peak so it feels tactile and never overpowers the click
+  assert.ok(ROTARY_DETENT_SPEC.whooshPeakRatioOfMaster > 0.5 && ROTARY_DETENT_SPEC.whooshPeakRatioOfMaster <= 1.0);
+
+  // Stage 2 — Crisp Mechanical Detent (starts t=55ms, triangle D6 1174.66 -> D4 293.66 in 22ms, lowpass 2400 Hz, 2ms/28ms)
+  assert.equal(ROTARY_DETENT_SPEC.detentDelaySec, 0.055);
+  assert.equal(ROTARY_DETENT_SPEC.detentStartHz, 1174.66);
+  assert.equal(ROTARY_DETENT_SPEC.detentEndHz, 293.66);
+  assert.equal(ROTARY_DETENT_SPEC.detentPitchRampSec, 0.022);
+  assert.equal(ROTARY_DETENT_SPEC.detentLowpassHz, 2400);
+  assert.equal(ROTARY_DETENT_SPEC.detentAttackSec, 0.002);
+  assert.equal(ROTARY_DETENT_SPEC.detentDecaySec, 0.028);
+  assert.ok(ROTARY_DETENT_SPEC.detentStopSec > ROTARY_DETENT_SPEC.detentDecaySec);
+
+  // Exact 1:1 volume parity with the existing menu button press (both pre-bus and at dryBus)
+  assert.equal(ROTARY_DETENT_SPEC.volumeRatioToMenuClick, 1.0);
+  assert.equal(ROTARY_DETENT_SPEC.detentInternalPeak, MENU_CLICK_BODY_GAIN);
+  assert.equal(ROTARY_DETENT_SPEC.masterGain, MENU_CLICK_REFERENCE_PEAK);
+  assert.equal(
+    Number((ROTARY_DETENT_SPEC.detentInternalPeak * INTERACTION_SFX_TRIM_GAIN).toFixed(4)),
+    MENU_CLICK_REFERENCE_PEAK
+  );
+  // Clean single swipe stays below safety compressor threshold (-12 dB = 0.251 linear)
+  const compressorThresholdLinear = Math.pow(10, ROTARY_DETENT_SPEC.compressorThresholdDb / 20);
+  assert.ok(ROTARY_DETENT_SPEC.detentInternalPeak < compressorThresholdLinear);
+  // Safe peak headroom after engine.dryBus (0.92) * MASTER_GAIN_ACTIVE (0.42)
+  assert.ok(ROTARY_DETENT_SPEC.masterGain * 0.92 * 0.42 < 0.14);
+});
+

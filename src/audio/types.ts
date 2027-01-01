@@ -295,6 +295,67 @@ export function computeCarouselPanFromDirection(direction: number): number {
   return direction > 0 ? 0.2 : -0.2;
 }
 
+/**
+ * Internal pre-bus body gain of the existing menu button open click
+ * (playTactileDetent body 0.145 * lvl 0.96). Routed through interactionDryGain
+ * (INTERACTION_SFX_TRIM_GAIN = 1.5336) for an exact 1:1 dryBus peak of 0.2135.
+ */
+export const MENU_CLICK_BODY_GAIN = Number((0.145 * 0.96).toFixed(4));
+export const MENU_CLICK_REFERENCE_PEAK = Number(
+  (MENU_CLICK_BODY_GAIN * INTERACTION_SFX_TRIM_GAIN).toFixed(4)
+);
+
+/**
+ * Two-stage Web Audio specification for the certificate carousel:
+ *  - Stage 1: Soft Air Whoosh (95ms warm pink noise, bandpass Q=1.8, 450->1350->700 Hz)
+ *  - Stage 2: Crisp Mechanical Detent (starts at 55ms, triangle D6 1174.66 Hz -> D4 293.66 Hz
+ *    in 22ms through a 2400 Hz lowpass, 2ms attack / 28ms exp decay)
+ * Calibrated strictly 1:1 (100%) with the existing menu button press peak and
+ * routed through the shared interactionDryGain bus so overall UI interaction
+ * loudness stays balanced and consistent.
+ */
+export const ROTARY_DETENT_SPEC = {
+  /** Minimum cooldown between consecutive swipes (ms) to prevent stacking on fast flicks */
+  cooldownMs: 85,
+  /** Target carousel detent peak relative to menu button click (exact 1:1 = 100%) */
+  volumeRatioToMenuClick: 1.0,
+  /** Internal detent peak before interactionDryGain (matches menu body 0.1392) */
+  detentInternalPeak: Number((MENU_CLICK_BODY_GAIN * 1.0).toFixed(4)),
+  /** Stage 1 — Soft Air Whoosh (card glide texture) */
+  whooshDurationSec: 0.095,
+  whooshStopSec: 0.1,
+  whooshBandpassQ: 1.8,
+  whooshStartHz: 450,
+  whooshPeakHz: 1350,
+  whooshPeakFreqTimeSec: 0.055,
+  whooshEndHz: 700,
+  whooshFadeInSec: 0.02,
+  /** Gentle sustain ratio at 55ms before final exhale to 0.0001 at 95ms */
+  whooshMidGainRatio: 0.65,
+  /** Pre-bandpass pink-noise ratio (after Q=1.8 bandpass sits near menu air sweep ~0.06–0.08 at dryBus) */
+  whooshPeakRatioOfMaster: 0.92,
+  /** Stage 2 — Crisp Mechanical Detent (harmonic D6 -> D4 lock click starting at 55ms) */
+  detentDelaySec: 0.055,
+  detentStartHz: 1174.66, // D6 (harmonic with Canon in D)
+  detentEndHz: 293.66, // D4
+  detentPitchRampSec: 0.022,
+  detentLowpassHz: 2400,
+  detentLowpassQ: 0.707,
+  detentAttackSec: 0.002,
+  detentDecaySec: 0.028,
+  detentStopSec: 0.032,
+  /** Shared envelope floor for exponential ramps */
+  gainFloor: 0.0001,
+  /** Light pre-bus safety compressor (clean single swipes stay 100% uncompressed 1:1 with menu) */
+  compressorThresholdDb: -12,
+  compressorKneeDb: 14,
+  compressorRatio: 3,
+  compressorAttackSec: 0.002,
+  compressorReleaseSec: 0.08,
+  /** Effective detent peak entering engine.dryBus (= 0.2135, identical to menu open click peak) */
+  masterGain: MENU_CLICK_REFERENCE_PEAK,
+} as const;
+
 export type AmbientTransitionStage = 'idle' | 'covering' | 'revealing';
 
 export interface AmbientSceneState {

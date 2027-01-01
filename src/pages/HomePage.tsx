@@ -95,7 +95,7 @@ export function HomePage() {
   }, [location.pathname, location.state, markDestinationReady, navigate]);
 
   const introVisible = introStage === 'black-intro' || introStage === 'homepage-reveal';
-  const stageRevealed = introStage !== 'black-intro';
+  const stageRevealed = introStage === 'cert-entering' || introStage === 'complete';
   const certIntroPhase =
     introStage === 'black-intro' || introStage === 'homepage-reveal'
       ? 'hidden'

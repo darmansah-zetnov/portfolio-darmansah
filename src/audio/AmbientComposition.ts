@@ -3,6 +3,7 @@ import { BackgroundSoundscape } from './BackgroundSoundscape';
 import {
   GLOBAL_SONIC_PROFILE,
   INTERACTION_SFX_TRIM_GAIN,
+  ROTARY_DETENT_SPEC,
   computeCarouselPanFromDirection,
   computePanFromPointer,
   computeZoomPitchScale,
@@ -19,7 +20,7 @@ const MIN_MENU_INTERVAL_MS = 160;
 const MIN_LIGHTS_INTERVAL_MS = 180;
 const MIN_LANG_INTERVAL_MS = 110;
 const MIN_NAV_INTERVAL_MS = 180;
-const MIN_CERT_CLICK_INTERVAL_MS = 85;
+const MIN_CERT_CLICK_INTERVAL_MS = ROTARY_DETENT_SPEC.cooldownMs;
 const MIN_PANEL_INTERVAL_MS = 120;
 const MIN_VIEWER_INTERVAL_MS = 150;
 const MIN_ZOOM_INTERVAL_MS = 80;
@@ -49,6 +50,11 @@ export class AmbientComposition {
   private interactionDryGain: GainNode | null = null;
   private interactionReverbGain: GainNode | null = null;
   private interactionDelayGain: GainNode | null = null;
+
+  // Dedicated dry master bus & 95ms pink-noise buffer for carousel whoosh + detent
+  private detentCompressor: DynamicsCompressorNode | null = null;
+  private detentMasterGain: GainNode | null = null;
+  private whooshNoiseBuffer: AudioBuffer | null = null;
 
   // Interaction cooldown timestamps
   private lastHoverAtMs = 0;
@@ -827,103 +833,212 @@ export class AmbientComposition {
     });
   }
 
+  private ensureDetentBus(ctx: AudioContext): DynamicsCompressorNode | null {
+    if (this.disposed) return null;
+    if (this.detentCompressor && this.detentMasterGain) {
+      return this.detentCompressor;
+    }
+
+    const now = ctx.currentTime;
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.setValueAtTime(ROTARY_DETENT_SPEC.compressorThresholdDb, now);
+    compressor.knee.setValueAtTime(ROTARY_DETENT_SPEC.compressorKneeDb, now);
+    compressor.ratio.setValueAtTime(ROTARY_DETENT_SPEC.compressorRatio, now);
+    compressor.attack.setValueAtTime(ROTARY_DETENT_SPEC.compressorAttackSec, now);
+    compressor.release.setValueAtTime(ROTARY_DETENT_SPEC.compressorReleaseSec, now);
+
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(1, now);
+
+    compressor.connect(masterGain);
+    this.routeInteractionOutput(masterGain, { dry: true, reverb: false, delay: false });
+
+    this.detentCompressor = compressor;
+    this.detentMasterGain = masterGain;
+    return compressor;
+  }
+
+  private getWhooshNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.whooshNoiseBuffer) return this.whooshNoiseBuffer;
+    const sampleRate = ctx.sampleRate || 44100;
+    const length = Math.max(
+      1,
+      Math.round(sampleRate * ROTARY_DETENT_SPEC.whooshDurationSec)
+    );
+    const buffer = ctx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+
+    // Deterministic pink-tinted noise (Paul Kellet approximation) for a silky,
+    // matte catalog-paper / soft-air texture free of harsh white-noise fizz.
+    let seed = 71933;
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    let b3 = 0;
+    let b4 = 0;
+    let b5 = 0;
+    let b6 = 0;
+    let maxAbs = 0;
+
+    for (let i = 0; i < length; i += 1) {
+      seed = (seed * 16807) % 2147483647;
+      const white = (seed - 1) / 1073741823.5 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.969 * b2 + white * 0.153852;
+      b3 = 0.8665 * b3 + white * 0.3104856;
+      b4 = 0.55 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.016898;
+      const pink = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362;
+      b6 = white * 0.115926;
+      data[i] = pink;
+      const abs = Math.abs(pink);
+      if (abs > maxAbs) maxAbs = abs;
+    }
+
+    const norm = maxAbs > 0 ? 0.92 / maxAbs : 1;
+    for (let i = 0; i < length; i += 1) {
+      data[i] *= norm;
+    }
+
+    this.whooshNoiseBuffer = buffer;
+    return buffer;
+  }
+
   /**
-   * Preserves the beloved delicate certificate-transition click at full
-   * interaction presence, enriched with subtle directional stereo pan and
-   * musical step direction so dragging/clicking feels organically spatial:
-   *  1. Delicate 18ms–32ms harmonic FM/sine micro-grain (1174Hz / 1760Hz, warm tuning)
-   *  2. Crisp 6ms tactile mechanical detent (340Hz–396Hz -> 108Hz)
-   *  3. Subtle feather-light ceramic micro-impulse tying it into the global DNA
+   * Two-stage "Soft Air Whoosh + Crisp Mechanical Detent" for explicit user
+   * certificate carousel swipes and inactive bottom category clicks:
+   *  - Stage 1 (0–95ms): Pink-noise Soft Air Whoosh -> bandpass Q=1.8 sweeping
+   *    450 Hz -> 1350 Hz (55ms) -> 700 Hz (95ms), fade-in 20ms, exhale to 95ms.
+   *  - Stage 2 (starts t=55ms): Triangle D6 (1174.66 Hz) -> D4 (293.66 Hz) in 22ms
+   *    through a 2400 Hz lowpass (2ms attack, 28ms exp decay), harmonic with Canon in D.
+   *  - Calibrated strictly 1:1 with the menu button open click (~0.2135 at dryBus)
+   *    and routed through the shared dry interaction bus with safety compression,
+   *    >= 85ms cooldown, SOUND OFF guard, and full onended cleanup.
    */
-  triggerCertificateTransition(intensity = 1, _targetIndex = 0, direction = 1) {
-    if (!this.engine.isRunning) return;
+  triggerCertificateTransition(intensity = 1, _targetIndex = 0, _direction = 1) {
+    if (this.disposed || !this.engine.isEnabled || this.engine.isTabHidden) return;
     const ctx = this.engine.context;
     if (!ctx) return;
+
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+      return;
+    }
+    if (ctx.state !== 'running') return;
 
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (!isCooldownElapsed(this.lastCertClickAtMs, nowMs, MIN_CERT_CLICK_INTERVAL_MS)) return;
     this.lastCertClickAtMs = nowMs;
 
+    const bus = this.ensureDetentBus(ctx);
+    if (!bus) return;
+
     const now = ctx.currentTime;
-    const safeIntensity = Math.max(0.55, Math.min(1.15, Number.isFinite(intensity) ? intensity : 1));
-    const pan = computeCarouselPanFromDirection(direction);
-    const dirPitch = direction >= 0 ? 1.02 : 0.98;
+    const safeIntensity = Math.max(0.7, Math.min(1.0, Number.isFinite(intensity) ? intensity : 1));
+    const detentPeak = ROTARY_DETENT_SPEC.detentInternalPeak * safeIntensity;
+    const whooshPeak = detentPeak * ROTARY_DETENT_SPEC.whooshPeakRatioOfMaster;
+    const floor = ROTARY_DETENT_SPEC.gainFloor;
 
-    // 1. Beloved delicate harmonic FM/sine micro-grain
-    const jitter = 1 + (Math.random() * 0.014 - 0.007);
-    const grainDuration = 0.018 + Math.random() * 0.014;
-    const carrierBaseHz = (Math.random() > 0.42 ? 1174.66 : 1760.0) * jitter * dirPitch;
+    // Stage 1 — Soft Air Whoosh (card sliding motion, 0ms -> 95ms)
+    const whooshSrc = ctx.createBufferSource();
+    whooshSrc.buffer = this.getWhooshNoiseBuffer(ctx);
 
-    const carrier = ctx.createOscillator();
-    const mod = ctx.createOscillator();
-    const modGain = ctx.createGain();
-    const grainFilter = ctx.createBiquadFilter();
-    const grainEnv = ctx.createGain();
+    const whooshFilter = ctx.createBiquadFilter();
+    whooshFilter.type = 'bandpass';
+    whooshFilter.Q.setValueAtTime(ROTARY_DETENT_SPEC.whooshBandpassQ, now);
+    whooshFilter.frequency.setValueAtTime(ROTARY_DETENT_SPEC.whooshStartHz, now);
+    whooshFilter.frequency.exponentialRampToValueAtTime(
+      ROTARY_DETENT_SPEC.whooshPeakHz,
+      now + ROTARY_DETENT_SPEC.whooshPeakFreqTimeSec
+    );
+    whooshFilter.frequency.exponentialRampToValueAtTime(
+      ROTARY_DETENT_SPEC.whooshEndHz,
+      now + ROTARY_DETENT_SPEC.whooshDurationSec
+    );
 
-    carrier.type = 'sine';
-    carrier.frequency.setValueAtTime(carrierBaseHz, now);
-    carrier.frequency.exponentialRampToValueAtTime(carrierBaseHz * 0.968, now + grainDuration);
+    const whooshEnv = ctx.createGain();
+    whooshEnv.gain.setValueAtTime(floor, now);
+    whooshEnv.gain.linearRampToValueAtTime(whooshPeak, now + ROTARY_DETENT_SPEC.whooshFadeInSec);
+    whooshEnv.gain.linearRampToValueAtTime(
+      whooshPeak * ROTARY_DETENT_SPEC.whooshMidGainRatio,
+      now + ROTARY_DETENT_SPEC.whooshPeakFreqTimeSec
+    );
+    whooshEnv.gain.exponentialRampToValueAtTime(
+      floor,
+      now + ROTARY_DETENT_SPEC.whooshDurationSec
+    );
 
-    mod.type = 'sine';
-    mod.frequency.setValueAtTime(carrierBaseHz * 1.5, now);
-    modGain.gain.setValueAtTime(carrierBaseHz * 0.18, now);
-    modGain.gain.exponentialRampToValueAtTime(1, now + grainDuration);
+    whooshSrc.connect(whooshFilter).connect(whooshEnv).connect(bus);
+    whooshSrc.onended = () => {
+      whooshSrc.onended = null;
+      try {
+        whooshSrc.disconnect();
+      } catch {
+        // Already disconnected
+      }
+      try {
+        whooshFilter.disconnect();
+      } catch {
+        // Already disconnected
+      }
+      try {
+        whooshEnv.disconnect();
+      } catch {
+        // Already disconnected
+      }
+    };
 
-    grainFilter.type = 'bandpass';
-    grainFilter.frequency.setValueAtTime(carrierBaseHz * 1.04, now);
-    grainFilter.Q.setValueAtTime(2.5, now);
+    // Stage 2 — Crisp Mechanical Detent (locks cleanly at t = 55ms, D6 -> D4)
+    const detentStart = now + ROTARY_DETENT_SPEC.detentDelaySec;
+    const detentOsc = ctx.createOscillator();
+    detentOsc.type = 'triangle';
+    detentOsc.frequency.setValueAtTime(ROTARY_DETENT_SPEC.detentStartHz, detentStart);
+    detentOsc.frequency.exponentialRampToValueAtTime(
+      ROTARY_DETENT_SPEC.detentEndHz,
+      detentStart + ROTARY_DETENT_SPEC.detentPitchRampSec
+    );
 
-    grainEnv.gain.setValueAtTime(0.0001, now);
-    grainEnv.gain.linearRampToValueAtTime(0.112 * safeIntensity, now + 0.0025);
-    grainEnv.gain.exponentialRampToValueAtTime(0.0001, now + grainDuration + 0.015);
+    const detentFilter = ctx.createBiquadFilter();
+    detentFilter.type = 'lowpass';
+    detentFilter.frequency.setValueAtTime(ROTARY_DETENT_SPEC.detentLowpassHz, detentStart);
+    detentFilter.Q.setValueAtTime(ROTARY_DETENT_SPEC.detentLowpassQ, detentStart);
 
-    mod.connect(modGain).connect(carrier.frequency);
-    carrier.connect(grainFilter).connect(grainEnv);
-    this.connectWithPan(ctx, grainEnv, pan, {
-      dry: true,
-      reverb: true,
-      delay: true,
-    });
-
-    mod.start(now);
-    carrier.start(now);
-    mod.stop(now + grainDuration + 0.025);
-    carrier.stop(now + grainDuration + 0.025);
-
-    // 2. Crisp 6ms tactile mechanical detent (340Hz–396Hz -> 108Hz)
-    const detentStartHz = (340 + Math.random() * 52) * dirPitch;
-    const detent = ctx.createOscillator();
     const detentEnv = ctx.createGain();
+    detentEnv.gain.setValueAtTime(floor, detentStart);
+    detentEnv.gain.linearRampToValueAtTime(
+      detentPeak,
+      detentStart + ROTARY_DETENT_SPEC.detentAttackSec
+    );
+    detentEnv.gain.exponentialRampToValueAtTime(
+      floor,
+      detentStart + ROTARY_DETENT_SPEC.detentDecaySec
+    );
 
-    detent.type = 'sine';
-    detent.frequency.setValueAtTime(detentStartHz, now);
-    detent.frequency.exponentialRampToValueAtTime(108, now + 0.006);
+    detentOsc.connect(detentFilter).connect(detentEnv).connect(bus);
+    detentOsc.onended = () => {
+      detentOsc.onended = null;
+      try {
+        detentOsc.disconnect();
+      } catch {
+        // Already disconnected
+      }
+      try {
+        detentFilter.disconnect();
+      } catch {
+        // Already disconnected
+      }
+      try {
+        detentEnv.disconnect();
+      } catch {
+        // Already disconnected
+      }
+    };
 
-    detentEnv.gain.setValueAtTime(0.0001, now);
-    detentEnv.gain.linearRampToValueAtTime(0.155 * safeIntensity, now + 0.0012);
-    detentEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.009);
-
-    detent.connect(detentEnv);
-    this.connectWithPan(ctx, detentEnv, pan * 0.8, {
-      dry: true,
-      reverb: false,
-      delay: false,
-    });
-
-    detent.start(now);
-    detent.stop(now + 0.013);
-
-    // 3. Feather-light ceramic micro-impulse tying carousel feel to global UI family
-    this.playMicroImpulse(ctx, {
-      startTime: now,
-      centerHz: direction >= 0 ? 3300 : 2950,
-      q: 2.8,
-      durationSec: 0.008,
-      gain: 0.042 * safeIntensity,
-      pan,
-      useReverb: false,
-    });
-    this.background.triggerInteractionRipple(pan, 0.65 * safeIntensity);
+    whooshSrc.start(now);
+    whooshSrc.stop(now + ROTARY_DETENT_SPEC.whooshStopSec);
+    detentOsc.start(detentStart);
+    detentOsc.stop(detentStart + ROTARY_DETENT_SPEC.detentStopSec);
   }
 
   dispose() {
@@ -935,12 +1050,17 @@ export class AmbientComposition {
       this.interactionDryGain?.disconnect();
       this.interactionReverbGain?.disconnect();
       this.interactionDelayGain?.disconnect();
+      this.detentCompressor?.disconnect();
+      this.detentMasterGain?.disconnect();
     } catch {
       // Already disconnected
     }
     this.interactionDryGain = null;
     this.interactionReverbGain = null;
     this.interactionDelayGain = null;
+    this.detentCompressor = null;
+    this.detentMasterGain = null;
+    this.whooshNoiseBuffer = null;
     this.built = false;
   }
 }

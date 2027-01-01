@@ -67,10 +67,8 @@ function createSoftNoiseBuffer(ctx: AudioContext): AudioBuffer {
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
-  private limiter: DynamicsCompressorNode | null = null;
   private dryBus: GainNode | null = null;
   private reverbSendBus: GainNode | null = null;
-  private reverbWetGain: GainNode | null = null;
   private delaySendBus: GainNode | null = null;
   private delayL: DelayNode | null = null;
   private delayR: DelayNode | null = null;
@@ -169,7 +167,6 @@ export class AudioEngine {
       limiter.release.setValueAtTime(0.24, ctx.currentTime);
 
       comfortShelf.connect(limiter).connect(ctx.destination);
-      this.limiter = limiter;
 
       // Original master output level (full clarity for interaction-driven audio)
       const masterGain = ctx.createGain();
@@ -207,7 +204,6 @@ export class AudioEngine {
 
       const reverbWetGain = ctx.createGain();
       reverbWetGain.gain.setValueAtTime(0.62, ctx.currentTime);
-      this.reverbWetGain = reverbWetGain;
 
       reverbSendBus
         .connect(reverbPreFilter)
@@ -447,10 +443,8 @@ export class AudioEngine {
     }
 
     this.masterGain = null;
-    this.limiter = null;
     this.dryBus = null;
     this.reverbSendBus = null;
-    this.reverbWetGain = null;
     this.delaySendBus = null;
     this.delayL = null;
     this.delayR = null;

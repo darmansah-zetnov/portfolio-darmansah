@@ -53,12 +53,12 @@ export function getGalleryPanelWidthPx(viewportWidth: number, viewportHeight: nu
   const heightBound =
     viewportHeight * (viewportWidth < 640 ? 0.42 : viewportWidth < 1024 ? 0.47 : 0.52) * 1.414;
   if (viewportWidth < 640) {
-    return Math.min(viewportWidth * 0.82, 480, heightBound);
+    return Math.min(viewportWidth * 0.78, 480, heightBound);
   }
   if (viewportWidth < 1024) {
-    return Math.min(viewportWidth * 0.68, 700, heightBound);
+    return Math.min(viewportWidth * 0.66, 700, heightBound);
   }
-  return Math.min(viewportWidth * 0.57, 780, heightBound);
+  return Math.min(viewportWidth * 0.56, 760, heightBound);
 }
 
 export function getGalleryWaveConfig(viewportWidth: number, viewportHeight = 900): GalleryWaveConfig {
@@ -69,7 +69,7 @@ export function getGalleryWaveConfig(viewportWidth: number, viewportHeight = 900
       isMobile: true,
       panelWidthPx,
       angleStepRad: 0.52,
-      radiusX: panelWidthPx * 1.88,
+      radiusX: panelWidthPx * 2.0,
       radiusZ: 340,
       rotateYMultiplier: 0.65,
       neighborScale: 0.82,
@@ -82,11 +82,11 @@ export function getGalleryWaveConfig(viewportWidth: number, viewportHeight = 900
       isMobile: false,
       panelWidthPx,
       angleStepRad: 0.54,
-      radiusX: panelWidthPx * 1.9,
+      radiusX: panelWidthPx * 1.98,
       radiusZ: 480,
       rotateYMultiplier: 0.72,
       neighborScale: 0.78,
-      neighborOpacity: 0.4,
+      neighborOpacity: 0.40,
       neighborBlurPx: 2.0,
     };
   }
@@ -94,7 +94,7 @@ export function getGalleryWaveConfig(viewportWidth: number, viewportHeight = 900
     isMobile: false,
     panelWidthPx,
     angleStepRad: 0.55,
-    radiusX: panelWidthPx * 1.92,
+    radiusX: panelWidthPx * 1.98,
     radiusZ: 600,
     rotateYMultiplier: 0.78,
     neighborScale: 0.75,
@@ -306,7 +306,7 @@ export interface CertificateVisualState {
 }
 
 export const CERTIFICATE_ACTIVE_HOLD_RADIUS = 0.08;
-export const CERTIFICATE_SIDE_PREVIEW_OPACITY = 0.45;
+export const CERTIFICATE_SIDE_PREVIEW_OPACITY = 0.62;
 export const CERTIFICATE_INACTIVE_BRIGHTNESS = 1;
 export const CERTIFICATE_INACTIVE_CONTRAST = 1;
 export const ACTIVE_INDEX_HYSTERESIS = 0.08;

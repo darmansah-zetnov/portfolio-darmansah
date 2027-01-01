@@ -1,4 +1,5 @@
 import {
+  startTransition,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -28,6 +29,18 @@ import {
   resolveStableActiveIndex,
   wrapCircularOffset,
 } from '../../utils/certificateGallery';
+import {
+  CAROUSEL_PHYSICS,
+  applyMomentumFriction,
+  computeReleaseVelocitySlidesPerSec,
+  computeWaveVelocityNorm,
+  computeWeightedDragProgress,
+  consumeWheelStep,
+  createWheelAccumulatorState,
+  normalizeWheelDeltaPx,
+  predictMagneticSnapTarget,
+  stepCriticallyDampedDetent,
+} from '../../utils/carouselPhysics';
 import {
   computeCornerFrameGeometry,
   roundToEvenPx,
@@ -259,6 +272,7 @@ export function CertificateGallery({
   const panelRefs = useRef<(HTMLDivElement | null)[]>([]);
   const scaleRefs = useRef<(HTMLDivElement | null)[]>([]);
   const visualRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const plateVisualRefs = useRef<(HTMLDivElement | null)[]>([]);
   const frameAnchorRef = useRef<HTMLDivElement | null>(null);
   const setFrameAnchorNode = useCallback(
     (el: HTMLDivElement | null) => {
@@ -311,10 +325,20 @@ export function CertificateGallery({
   const dragStartXRef = useRef(0);
   const dragStartYRef = useRef(0);
   const dragStartProgressRef = useRef(0);
+  const dragStartIndexRef = useRef(startSlideIndex);
   const lastMoveXRef = useRef(0);
   const lastMoveTimeRef = useRef(0);
   const velocityXRef = useRef(0);
   const dragResetTimerRef = useRef<number | null>(null);
+  // Calibrated lens-ring drag, critically damped magnetic detent & 1-step wheel state
+  const targetProgressRef = useRef(startSlideIndex);
+  const smoothVelRef = useRef(0);
+  const detentVelocityRef = useRef(0);
+  const isMomentumActiveRef = useRef(false);
+  const isWheelUserMotionRef = useRef(false);
+  const isManualDragMomentumRef = useRef(false);
+  const wheelStateRef = useRef(createWheelAccumulatorState());
+  const lastSoundSlideRef = useRef<number | null>(null);
 
   const [activeIndex, setActiveIndex] = useState(startSlideIndex);
   const [isSyncingReturnFocus, setIsSyncingReturnFocus] = useState(initialFocusIndex >= 0);
@@ -326,11 +350,25 @@ export function CertificateGallery({
   const [reducedMotion, setReducedMotion] = useState<boolean>(prefersReducedMotionNow);
   const webglAvailableRef = useRef(false);
   const webglAllReadyRef = useRef(false);
+  const webglReadyByIndexRef = useRef<boolean[]>(SHOWCASE_ENTRIES.map(() => false));
 
   const handleWebGLStatusChange = useCallback(
     (readyByIndex: boolean[], available: boolean) => {
       webglAvailableRef.current = available;
+      webglReadyByIndexRef.current = readyByIndex.slice();
       webglAllReadyRef.current = available && readyByIndex.length > 0 && readyByIndex.every(Boolean);
+
+      const useWebGL =
+        available &&
+        !prefersReducedMotionNow() &&
+        certIntroPhaseRef.current !== 'hidden';
+
+      for (let i = 0; i < plateVisualRefs.current.length; i += 1) {
+        const plateEl = plateVisualRefs.current[i];
+        if (!plateEl) continue;
+        plateEl.style.opacity = useWebGL && readyByIndex[i] ? '0' : '1';
+      }
+
       if (!available) {
         webglStageRef.current?.setMotionActive(false);
       }
@@ -706,18 +744,23 @@ export function CertificateGallery({
     const config = getGalleryWaveConfig(width, height);
     const webglPoses: WebGLPanelPose[] = [];
     const motionActive = shouldEngageWebGLOverlay({
-      isDragging: isDraggingRef.current,
+      isDragging: isDraggingRef.current || isMomentumActiveRef.current,
       isTransitioning: isTransitioningRef.current || certIntroPhaseRef.current === 'entering',
       dragVelocityNorm,
       reducedMotion,
       webglAvailable: webglAvailableRef.current,
-      allVisibleReady: webglAllReadyRef.current,
+      allVisibleReady: webglAllReadyRef.current || webglReadyByIndexRef.current.some(Boolean),
     });
+    const hideHtmlForWebGL =
+      webglAvailableRef.current &&
+      !reducedMotion &&
+      certIntroPhaseRef.current !== 'hidden';
 
     for (let i = 0; i < TOTAL_SLIDES; i += 1) {
       const posEl = panelRefs.current[i];
       const scaleEl = scaleRefs.current[i];
       const visualEl = visualRefs.current[i];
+      const plateEl = plateVisualRefs.current[i];
       const pose = computeGalleryPanelPose(i, continuousProgress, config, TOTAL_SLIDES);
       const d = wrapCircularOffset(i - continuousProgress, TOTAL_SLIDES);
       const absD = Math.abs(d);
@@ -751,11 +794,17 @@ export function CertificateGallery({
       }
 
       // Layer 3: Image appearance wrapper owns ONLY continuous opacity & pure grayscale filter.
-      // Active centered state is strictly opacity: 1 and filter: 'none' in both Light and Dark themes.
+      // Hit layers (<Link>/<button>) stay inside visualEl at full focusable visibility; only the
+      // inner HTML plate sibling fades out when WebGL renders that slide's textured 3D mesh.
       if (visualEl) {
         visualEl.style.opacity = visual.lifecycle === 'active' ? '1' : visual.opacity.toFixed(4);
         visualEl.style.filter = visual.filter;
         visualEl.setAttribute('data-visual-state', visual.lifecycle);
+      }
+
+      if (plateEl) {
+        plateEl.style.opacity =
+          hideHtmlForWebGL && webglReadyByIndexRef.current[i] ? '0' : '1';
       }
 
       webglPoses.push({
@@ -771,9 +820,10 @@ export function CertificateGallery({
     webglStageRef.current?.syncPanelPoses(webglPoses, dragVelocityNorm);
 
     // Use circular hysteresis during motion/drag so fractional wobble near |d| = 0.5 never flickers activeIndex.
-    const nextActiveIndex = isDraggingRef.current || isTransitioningRef.current
-      ? resolveStableActiveIndex(continuousProgress, activeIndexRef.current, TOTAL_SLIDES)
-      : modIndex(continuousProgress, TOTAL_SLIDES);
+    const nextActiveIndex =
+      isDraggingRef.current || isMomentumActiveRef.current || isTransitioningRef.current
+        ? resolveStableActiveIndex(continuousProgress, activeIndexRef.current, TOTAL_SLIDES)
+        : modIndex(continuousProgress, TOTAL_SLIDES);
     const nextItemId = SHOWCASE_ENTRIES[nextActiveIndex]?.item.id ?? '';
     if (nextActiveIndex !== activeIndexRef.current || nextItemId !== activeItemIdRef.current) {
       const prevIndex = activeIndexRef.current;
@@ -781,8 +831,15 @@ export function CertificateGallery({
       const direction = stepDelta < 0 ? -1 : 1;
       activeIndexRef.current = nextActiveIndex;
       activeItemIdRef.current = nextItemId;
-      setActiveIndex(nextActiveIndex);
-      if (certIntroPhaseRef.current === 'done') {
+      startTransition(() => {
+        setActiveIndex(nextActiveIndex);
+      });
+      if (
+        (isDraggingRef.current || isWheelUserMotionRef.current || isManualDragMomentumRef.current) &&
+        certIntroPhaseRef.current === 'done' &&
+        lastSoundSlideRef.current !== nextActiveIndex
+      ) {
+        lastSoundSlideRef.current = nextActiveIndex;
         triggerCardClick(nextActiveIndex, direction);
       }
     }
@@ -793,7 +850,7 @@ export function CertificateGallery({
       targetContinuousProgress: number,
       options?: { duration?: number; ease?: string }
     ) => {
-      const token = ++transitionTokenRef.current;
+      transitionTokenRef.current += 1;
 
       if (transitionTweenRef.current) {
         transitionTweenRef.current.kill();
@@ -821,44 +878,25 @@ export function CertificateGallery({
         return;
       }
 
-      const proxy = { value: progressRef.current };
       const travelDelta = targetContinuousProgress - progressRef.current;
-      isTransitioningRef.current = true;
+      isTransitioningRef.current = false;
+      targetProgressRef.current = targetContinuousProgress;
+      isMomentumActiveRef.current = true;
+      isManualDragMomentumRef.current = false;
+      isWheelUserMotionRef.current = false;
 
       if (Math.abs(travelDelta) > 0.05) {
         webglStageRef.current?.boostWave(
-          Math.min(1.0, Math.max(0.65, Math.abs(travelDelta) * 0.9)),
+          Math.min(0.85, Math.max(0.45, Math.abs(travelDelta) * 0.7)),
           travelDelta >= 0 ? 1 : -1
         );
       }
-
-      transitionTweenRef.current = gsap.to(proxy, {
-        value: targetContinuousProgress,
-        duration: transitionDuration,
-        ease: transitionEase,
-        onUpdate: () => {
-          if (transitionTokenRef.current !== token) return;
-          progressRef.current = proxy.value;
-          renderCarousel(proxy.value);
-        },
-        onComplete: () => {
-          if (transitionTokenRef.current !== token) return;
-          const normalized = modIndex(intendedTargetIndexRef.current, TOTAL_SLIDES);
-          progressRef.current = normalized;
-          activeIndexRef.current = normalized;
-          activeItemIdRef.current = SHOWCASE_ENTRIES[normalized]?.item.id ?? '';
-          dwellElapsedRef.current = 0;
-          transitionTweenRef.current = null;
-          isTransitioningRef.current = false;
-          setActiveIndex(normalized);
-          renderCarousel(normalized, 0);
-          if (!isIndicatorGlidingRef.current) {
-            renderIndicatorDom(0);
-          }
-        },
-      });
+      // Subtle initial push makes auto-rotation depart gracefully while preserving mid-flight velocity
+      if (Math.abs(detentVelocityRef.current) < 0.05 && Math.abs(travelDelta) > 0.05) {
+        detentVelocityRef.current = Math.sign(travelDelta) * 0.18;
+      }
     },
-    [moveIndicatorToIndex, reducedMotion, renderCarousel, renderIndicatorDom]
+    [moveIndicatorToIndex, reducedMotion]
   );
 
   const navigateToIndex = useCallback(
@@ -884,9 +922,16 @@ export function CertificateGallery({
 
       pointerDownRef.current = false;
       isDraggingRef.current = false;
+      isMomentumActiveRef.current = false;
+      isWheelUserMotionRef.current = false;
+      isManualDragMomentumRef.current = false;
       dragLockedAxisRef.current = 'none';
       didDragRef.current = false;
       velocityXRef.current = 0;
+      smoothVelRef.current = 0;
+      detentVelocityRef.current = 0;
+      wheelStateRef.current.accumulatedDelta = 0;
+      wheelStateRef.current.cooldownUntilMs = 0;
       if (dragResetTimerRef.current !== null) {
         window.clearTimeout(dragResetTimerRef.current);
         dragResetTimerRef.current = null;
@@ -921,6 +966,7 @@ export function CertificateGallery({
         const settled = modIndex(targetRaw, TOTAL_SLIDES);
         intendedTargetIndexRef.current = settled;
         progressRef.current = settled;
+        targetProgressRef.current = settled;
         activeIndexRef.current = settled;
         activeItemIdRef.current = SHOWCASE_ENTRIES[settled]?.item.id ?? '';
         dwellElapsedRef.current = clampRecoveredDwellMs(dwellElapsedRef.current, DWELL_DURATION_MS);
@@ -973,6 +1019,7 @@ export function CertificateGallery({
           const settled = modIndex(activeIndexRef.current, TOTAL_SLIDES);
           intendedTargetIndexRef.current = settled;
           progressRef.current = settled;
+          targetProgressRef.current = settled;
           if (!reducedMotion) {
             renderCarousel(settled, 0);
           }
@@ -1076,114 +1123,53 @@ export function CertificateGallery({
 
   // Keep frameAnchorRef sized cleanly with the active panel without adding any visible border or brackets
 
-  // Phase Three: fast right-to-left circular carousel spin from AI Talent Hub Finalist (index 1)
-  // through Engineering (index 2) settling sharply on Leadership / Best Outlet Head KPI Achievement (index 0).
+  // Calm curtain entry: hold the first certificate strictly centered at trackPosition = 0,
+  // velocity = 0 while the preloader is visible, then gently fade the container in over 400ms
+  // ease-out before unlocking interaction and idle wave motion.
   useEffect(() => {
     if (certIntroPhase === 'done') {
-      renderCarousel(progressRef.current);
+      renderCarousel(progressRef.current, 0);
       return;
     }
 
-    const innovationIndex = Math.min(1, TOTAL_SLIDES - 1);
-
-    if (reducedMotion) {
-      if (certIntroPhase === 'hidden') return;
-      const doneTimer = window.setTimeout(() => {
-        progressRef.current = 0;
-        activeIndexRef.current = 0;
-        setActiveIndex(0);
-        onCertEntranceCompleteRef.current?.();
-      }, 220);
-      return () => window.clearTimeout(doneTimer);
-    }
+    // Hold strictly motionless at center (index 0 on fresh load) while preloader or curtain reveal runs
+    const holdIndex = startSlideIndex;
+    intendedTargetIndexRef.current = holdIndex;
+    progressRef.current = holdIndex;
+    targetProgressRef.current = holdIndex;
+    smoothVelRef.current = 0;
+    detentVelocityRef.current = 0;
+    isMomentumActiveRef.current = false;
+    isDraggingRef.current = false;
+    dwellElapsedRef.current = 0;
+    activeIndexRef.current = holdIndex;
+    activeItemIdRef.current = SHOWCASE_ENTRIES[holdIndex]?.item.id ?? '';
+    setActiveIndex(holdIndex);
+    webglStageRef.current?.setMotionActive(false);
+    renderCarousel(holdIndex, 0);
+    renderIndicatorDom(0);
 
     if (certIntroPhase === 'hidden') {
-      // Seed carousel on AI Talent Hub Finalist while black intro transitions to homepage
-      progressRef.current = innovationIndex;
-      activeIndexRef.current = innovationIndex;
-      setActiveIndex(innovationIndex);
-      renderCarousel(innovationIndex);
       return;
     }
 
-    // certIntroPhase === 'entering': spin rapidly right-to-left (progress 1 -> 3 ≡ 0 mod 3)
-    let cancelled = false;
-    let completed = false;
-    let startTimerId: number | null = null;
-    let safetyTimerId: number | null = null;
-    let activeTween: gsap.core.Tween | null = null;
-
-    const finishIntroSpin = () => {
-      if (cancelled || completed) return;
-      completed = true;
-      if (startTimerId !== null) {
-        window.clearTimeout(startTimerId);
-        startTimerId = null;
-      }
-      if (safetyTimerId !== null) {
-        window.clearTimeout(safetyTimerId);
-        safetyTimerId = null;
-      }
-      activeTween?.kill();
-      activeTween = null;
-      intendedTargetIndexRef.current = 0;
-      progressRef.current = 0;
-      activeIndexRef.current = 0;
-      activeItemIdRef.current = SHOWCASE_ENTRIES[0]?.item.id ?? '';
-      setActiveIndex(0);
-      renderCarousel(0, 0);
+    // certIntroPhase === 'entering': wait for the 400ms ease-out curtain fade-in before activating idle & drag
+    const revealDurationMs = reducedMotion ? 160 : 420;
+    const doneTimer = window.setTimeout(() => {
+      progressRef.current = holdIndex;
+      targetProgressRef.current = holdIndex;
+      smoothVelRef.current = 0;
+      detentVelocityRef.current = 0;
+      dwellElapsedRef.current = 0;
+      renderCarousel(holdIndex, 0);
       renderIndicatorDom(0);
       onCertEntranceCompleteRef.current?.();
-    };
-
-    progressRef.current = innovationIndex;
-    activeIndexRef.current = innovationIndex;
-    setActiveIndex(innovationIndex);
-    renderCarousel(innovationIndex);
-
-    const startSpin = () => {
-      if (cancelled || completed) return;
-      const proxy = { value: innovationIndex };
-      // Advancing progress forward (+delta) scrolls every panel cleanly from RIGHT to LEFT
-      // 1 (Finalist AI Talent Hub) -> 2 (Telkom AI Talent Hub) -> 3 (Engineering) -> 4 ≡ 0 (Best Outlet Head)
-      const targetProgress = TOTAL_SLIDES;
-      webglStageRef.current?.boostWave(1.0, 1);
-
-      activeTween = gsap.to(proxy, {
-        value: targetProgress,
-        duration: 1.45,
-        ease: 'power3.out',
-        onUpdate: () => {
-          progressRef.current = proxy.value;
-          renderCarousel(proxy.value);
-        },
-        onComplete: finishIntroSpin,
-      });
-    };
-
-    // Crisp beat so AI Talent Hub Finalist registers before spinning swiftly to Best Outlet Head
-    startTimerId = window.setTimeout(startSpin, 180);
-    // Guarantee intro spin can never stall permanently if mobile tab is backgrounded mid-entrance
-    safetyTimerId = window.setTimeout(finishIntroSpin, 2200);
-
-    const unsubscribeLifecycle = subscribePageLifecycle({
-      listenFocus: true,
-      onResume: () => {
-        gsap.ticker.wake?.();
-        if (!activeTween?.isActive?.()) {
-          finishIntroSpin();
-        }
-      },
-    });
+    }, revealDurationMs);
 
     return () => {
-      cancelled = true;
-      unsubscribeLifecycle();
-      if (startTimerId !== null) window.clearTimeout(startTimerId);
-      if (safetyTimerId !== null) window.clearTimeout(safetyTimerId);
-      activeTween?.kill();
+      window.clearTimeout(doneTimer);
     };
-  }, [certIntroPhase, reducedMotion, renderCarousel, renderIndicatorDom]);
+  }, [certIntroPhase, reducedMotion, renderCarousel, renderIndicatorDom, startSlideIndex]);
 
   // Deterministic Leadership return-home synchronization:
   // resolves target strictly by stable achievement ID, waits for mounted layout
@@ -1401,7 +1387,7 @@ export function CertificateGallery({
       rafId = 0;
       if (disposed || !isTabVisibleRef.current) return;
 
-      const dt = Math.min(100, Math.max(0, now - lastTimestamp));
+      const dt = Math.min(33, Math.max(0, now - lastTimestamp));
       lastTimestamp = now;
 
       // Self-heal stale transition/indicator flags if a backgrounded tween dropped its completion
@@ -1414,10 +1400,72 @@ export function CertificateGallery({
         isIndicatorGlidingRef.current = false;
       }
 
+      const dtSec = Math.max(0.001, Math.min(0.033, dt / 1000));
+
+      // Calibrated lens-ring drag tracking & critically damped zero-overshoot magnetic detent snap
+      if (isMomentumActiveRef.current && !isTransitioningRef.current) {
+        if (isDraggingRef.current) {
+          const diff = targetProgressRef.current - progressRef.current;
+          const lerpAlpha = 1 - Math.exp(-CAROUSEL_PHYSICS.dragFollowRate * dtSec);
+          const step = diff * lerpAlpha;
+          const nextProgress = progressRef.current + step;
+          const instantVel = step / dtSec;
+          const velAlpha = 1 - Math.exp(-16.0 * dtSec);
+          smoothVelRef.current += (instantVel - smoothVelRef.current) * velAlpha;
+          detentVelocityRef.current = smoothVelRef.current;
+          const normVel = computeWaveVelocityNorm(smoothVelRef.current);
+
+          progressRef.current = nextProgress;
+          renderCarousel(nextProgress, normVel);
+          setInteractionVelocity(Math.abs(normVel));
+        } else {
+          // Critically damped spring glides straight into the detent with zero overshoot bounce
+          const spring = stepCriticallyDampedDetent(
+            progressRef.current,
+            targetProgressRef.current,
+            detentVelocityRef.current,
+            dtSec
+          );
+          const frictionHintVel = applyMomentumFriction(smoothVelRef.current, dtSec);
+          detentVelocityRef.current = spring.velocity;
+          smoothVelRef.current =
+            spring.velocity * 0.72 + Math.sign(spring.velocity) * Math.min(Math.abs(spring.velocity), Math.abs(frictionHintVel)) * 0.28;
+          const normVel = computeWaveVelocityNorm(smoothVelRef.current);
+
+          progressRef.current = spring.position;
+          renderCarousel(spring.position, normVel);
+          setInteractionVelocity(Math.abs(normVel));
+
+          if (spring.settled) {
+            const settled = modIndex(targetProgressRef.current, TOTAL_SLIDES);
+            progressRef.current = settled;
+            targetProgressRef.current = settled;
+            intendedTargetIndexRef.current = settled;
+            smoothVelRef.current = 0;
+            detentVelocityRef.current = 0;
+            isMomentumActiveRef.current = false;
+            isManualDragMomentumRef.current = false;
+            isWheelUserMotionRef.current = false;
+            lastSoundSlideRef.current = null;
+            activeIndexRef.current = settled;
+            activeItemIdRef.current = SHOWCASE_ENTRIES[settled]?.item.id ?? '';
+            dwellElapsedRef.current = 0;
+            startTransition(() => {
+              setActiveIndex(settled);
+            });
+            renderCarousel(settled, 0);
+            setInteractionVelocity(0);
+            if (!isIndicatorGlidingRef.current) {
+              renderIndicatorDom(0);
+            }
+          }
+        }
+      }
+
       const paused = shouldPauseCarouselDwell({
         tabVisible: isTabVisibleRef.current,
         syncingReturnFocus: isSyncingReturnFocusRef.current,
-        dragging: isDraggingRef.current,
+        dragging: isDraggingRef.current || isMomentumActiveRef.current,
         transitioning: isTransitioningRef.current,
         indicatorGliding: isIndicatorGlidingRef.current,
       });
@@ -1473,11 +1521,62 @@ export function CertificateGallery({
       stopLoop();
       unsubscribeLifecycle();
     };
-  }, [navigateToIndex, ready, reducedMotion, renderIndicatorDom]);
+  }, [navigateToIndex, ready, reducedMotion, renderCarousel, renderIndicatorDom, setInteractionVelocity]);
 
-  // Pointer drag and touch swipe with horizontal axis lock
+  // Non-passive wheel/trackpad handler with normalized accumulation & cooldown so each scroll advances strictly 1 card
+  useEffect(() => {
+    const trackEl = trackRef.current;
+    if (!trackEl || reducedMotion) return;
+
+    const handleWheel = (event: WheelEvent) => {
+      if (isSyncingReturnFocusRef.current || certIntroPhaseRef.current !== 'done') return;
+      const normalizedDelta = normalizeWheelDeltaPx(event.deltaX, event.deltaY, event.deltaMode);
+      if (Math.abs(normalizedDelta) < 0.5) return;
+
+      event.preventDefault();
+      const stepDir = consumeWheelStep(wheelStateRef.current, normalizedDelta, performance.now());
+      if (stepDir === 0) return;
+
+      if (transitionTweenRef.current) {
+        transitionTokenRef.current += 1;
+        transitionTweenRef.current.kill();
+        transitionTweenRef.current = null;
+        isTransitioningRef.current = false;
+      }
+
+      const baseTarget = isMomentumActiveRef.current
+        ? Math.round(targetProgressRef.current)
+        : activeIndexRef.current;
+      const snapTarget = baseTarget + stepDir;
+      const snapIndex = modIndex(snapTarget, TOTAL_SLIDES);
+
+      dwellElapsedRef.current = 0;
+      isWheelUserMotionRef.current = true;
+      isManualDragMomentumRef.current = false;
+      isMomentumActiveRef.current = true;
+      targetProgressRef.current = snapTarget;
+      intendedTargetIndexRef.current = snapIndex;
+
+      // Subtle directional impulse flexes the bottom wave gracefully on each detent notch
+      detentVelocityRef.current = stepDir * CAROUSEL_PHYSICS.wheelStepImpulseVelocity;
+      smoothVelRef.current = detentVelocityRef.current;
+      webglStageRef.current?.boostWave(0.62, stepDir);
+
+      if (snapIndex !== activeIndexRef.current && lastSoundSlideRef.current !== snapIndex) {
+        lastSoundSlideRef.current = snapIndex;
+        triggerCardClick(snapIndex, stepDir);
+      }
+    };
+
+    trackEl.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      trackEl.removeEventListener('wheel', handleWheel);
+    };
+  }, [reducedMotion, triggerCardClick]);
+
+  // Weighted pointer drag and touch swipe with horizontal axis lock & critically damped magnetic detent
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (reducedMotion || event.button !== 0) return;
+    if (reducedMotion || certIntroPhaseRef.current !== 'done' || event.button !== 0) return;
     pointerDownRef.current = true;
     dragLockedAxisRef.current = 'none';
     isDraggingRef.current = false;
@@ -1487,11 +1586,13 @@ export function CertificateGallery({
     lastMoveXRef.current = event.clientX;
     lastMoveTimeRef.current = performance.now();
     velocityXRef.current = 0;
+    lastSoundSlideRef.current = null;
     dragStartProgressRef.current = progressRef.current;
+    dragStartIndexRef.current = Math.round(progressRef.current);
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!pointerDownRef.current || reducedMotion) return;
+    if (!pointerDownRef.current || reducedMotion || certIntroPhaseRef.current !== 'done') return;
 
     const dx = event.clientX - dragStartXRef.current;
     const dy = event.clientY - dragStartYRef.current;
@@ -1505,6 +1606,9 @@ export function CertificateGallery({
       }
       dragLockedAxisRef.current = 'x';
       isDraggingRef.current = true;
+      isMomentumActiveRef.current = true;
+      isManualDragMomentumRef.current = false;
+      isWheelUserMotionRef.current = false;
       didDragRef.current = true;
       dwellElapsedRef.current = 0;
       transitionTokenRef.current += 1;
@@ -1519,17 +1623,19 @@ export function CertificateGallery({
     if (dragLockedAxisRef.current !== 'x') return;
 
     const now = performance.now();
-    const dt = Math.max(1, now - lastMoveTimeRef.current);
-    velocityXRef.current = (event.clientX - lastMoveXRef.current) / dt;
+    const dt = Math.max(4, now - lastMoveTimeRef.current);
+    const instantVx = (event.clientX - lastMoveXRef.current) / dt;
+    // Smooth pointer velocity to filter noisy high-frequency touch deltas without losing flick feel
+    velocityXRef.current = velocityXRef.current * 0.35 + instantVx * 0.65;
     lastMoveXRef.current = event.clientX;
     lastMoveTimeRef.current = now;
 
-    const dragUnitPx = Math.max(200, panelWidthPx * 0.85);
-    const nextProgress = dragStartProgressRef.current - dx / dragUnitPx;
-    const normDragVel = Math.max(-1, Math.min(1, velocityXRef.current * 0.95));
-    progressRef.current = nextProgress;
-    renderCarousel(nextProgress, normDragVel);
-    setInteractionVelocity(Math.abs(normDragVel));
+    targetProgressRef.current = computeWeightedDragProgress(
+      dragStartProgressRef.current,
+      dx,
+      panelWidthPx
+    );
+    isMomentumActiveRef.current = true;
   };
 
   const finishDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -1548,13 +1654,41 @@ export function CertificateGallery({
     isDraggingRef.current = false;
     dragLockedAxisRef.current = 'none';
 
-    const velocityBoost = Math.max(-0.45, Math.min(0.45, -velocityXRef.current * 0.28));
-    const snapTarget = Math.round(progressRef.current + velocityBoost);
-
-    animateToProgress(snapTarget, {
-      duration: MANUAL_TRANSITION_SEC,
-      ease: 'power3.out',
+    const releaseVel = computeReleaseVelocitySlidesPerSec({
+      pointerVelocityXPxPerMs: velocityXRef.current,
+      smoothedSlideVelocity: smoothVelRef.current,
+      panelWidthPx,
+      msSinceLastMove: performance.now() - lastMoveTimeRef.current,
     });
+    const snapTarget = predictMagneticSnapTarget({
+      currentProgress: progressRef.current,
+      dragStartIndex: dragStartIndexRef.current,
+      releaseVelocitySlidesPerSec: releaseVel,
+    });
+    const snapIndex = modIndex(snapTarget, TOTAL_SLIDES);
+
+    if (
+      certIntroPhaseRef.current === 'done' &&
+      snapIndex !== activeIndexRef.current &&
+      lastSoundSlideRef.current !== snapIndex
+    ) {
+      const stepDelta = computeShortestCircularDelta(
+        activeIndexRef.current,
+        snapIndex,
+        TOTAL_SLIDES
+      );
+      lastSoundSlideRef.current = snapIndex;
+      triggerCardClick(snapIndex, stepDelta < 0 ? -1 : 1);
+    }
+
+    intendedTargetIndexRef.current = snapIndex;
+    targetProgressRef.current = snapTarget;
+    detentVelocityRef.current = releaseVel;
+    smoothVelRef.current = releaseVel;
+    isManualDragMomentumRef.current = true;
+    isWheelUserMotionRef.current = false;
+    isMomentumActiveRef.current = true;
+    dwellElapsedRef.current = 0;
 
     if (dragResetTimerRef.current !== null) {
       window.clearTimeout(dragResetTimerRef.current);
@@ -1611,11 +1745,7 @@ export function CertificateGallery({
    * never resizes the layout or shifts the stationary certificate frame.
    */
   const renderCaption = (descriptionClassName: string) => {
-    const descAnimClass = reducedMotion
-      ? ''
-      : isLight
-        ? 'caption-blur-glitch-desc-light'
-        : 'caption-blur-glitch-desc-dark';
+    const descAnimClass = reducedMotion ? '' : 'caption-soft-rise';
 
     return (
       <div className="grid">
@@ -1688,6 +1818,7 @@ export function CertificateGallery({
               >
                 <Link
                   to={category.route}
+                  data-sound-custom="true"
                   aria-current={isActive ? 'true' : undefined}
                   aria-label={
                     isActive
@@ -1698,7 +1829,19 @@ export function CertificateGallery({
                     onBeforeNavigate: (event) => {
                       if (rowIdx !== activeEntry.categoryIndex) {
                         event.preventDefault();
-                        navigateToIndex(category.firstSlideIndex, {
+                        const targetIndex = category.firstSlideIndex;
+                        if (
+                          certIntroPhaseRef.current === 'done' &&
+                          targetIndex !== activeIndexRef.current
+                        ) {
+                          const stepDelta = computeShortestCircularDelta(
+                            activeIndexRef.current,
+                            targetIndex,
+                            TOTAL_SLIDES
+                          );
+                          triggerCardClick(targetIndex, stepDelta < 0 ? -1 : 1);
+                        }
+                        navigateToIndex(targetIndex, {
                           duration: MANUAL_TRANSITION_SEC,
                           ease: 'power3.out',
                         });
@@ -1772,7 +1915,7 @@ export function CertificateGallery({
           isStageVisible ? 'opacity-100' : 'opacity-0'
         }`}
       >
-        <div className="home-showcase-group flex w-full flex-1 flex-col justify-center">
+        <div className="home-showcase-group relative z-10 flex w-full flex-1 flex-col justify-center">
           <div className="flex w-full flex-col items-center pl-[var(--page-gutter-left)] pr-[var(--page-gutter-right)]">
             <div
               ref={setFrameAnchorNode}
@@ -1787,18 +1930,21 @@ export function CertificateGallery({
                   certIntroPhase === 'hidden' ? 'invisible' : ''
                 }`}
               >
-                <CertificatePlate
-                  item={activeItem}
-                  language={language}
-                  theme={theme}
-                  isActive={true}
-                />
+                <div className="w-full scale-[0.945] transform-gpu">
+                  <CertificatePlate
+                    item={activeItem}
+                    language={language}
+                    theme={theme}
+                    isActive={true}
+                  />
+                </div>
               </Link>
               <div className={frameOverlayActive ? 'invisible' : undefined}>
                 <StationaryCornerFrame
                   theme={theme}
                   widthPx={panelWidthPx}
                   aspectRatio={activeItem.aspectRatio}
+                  offsetPxOverride={panelWidthPx < 420 ? 2 : 3}
                 />
               </div>
             </div>
@@ -1830,11 +1976,11 @@ export function CertificateGallery({
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       className={`relative isolate z-0 flex min-h-[100svh] w-full flex-1 flex-col justify-between overflow-x-clip overscroll-y-none pb-[var(--global-footer-clearance)] pt-[calc(var(--nav-top-pad)+var(--nav-touch-height)+0.25rem)] focus:outline-none ${
-        frameOverlayActive ? '' : 'transition-opacity duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+        frameOverlayActive ? '' : 'transition-opacity duration-[400ms] ease-out'
       } ${isStageVisible ? 'opacity-100' : 'opacity-0'}`}
     >
       {/* Unified upper-center gallery group: certificate -> structured caption */}
-      <div className="home-showcase-group flex w-full flex-1 flex-col justify-center">
+      <div className="home-showcase-group relative z-10 flex w-full flex-1 flex-col justify-center">
         {/* Center Stage: stationary 4-corner bracket frame */}
         <div className="flex w-full flex-col items-center">
         <div
@@ -1843,7 +1989,10 @@ export function CertificateGallery({
           onPointerMove={handlePointerMove}
           onPointerUp={finishDrag}
           onPointerCancel={finishDrag}
-          className="relative flex w-full cursor-grab select-none items-center justify-center overflow-x-clip active:cursor-grabbing"
+          data-curtain-phase={certIntroPhase}
+          className={`relative flex w-full cursor-grab select-none items-center justify-center overflow-x-clip active:cursor-grabbing ${
+            certIntroPhase !== 'done' ? 'pointer-events-none' : ''
+          }`}
           style={{ touchAction: 'none' }}
         >
           <div
@@ -1906,12 +2055,19 @@ export function CertificateGallery({
                         aspectRatio: itemAspect,
                       }}
                     >
-                      <CertificatePlate
-                        item={item}
-                        language={language}
-                        theme={theme}
-                        isActive={isActive}
-                      />
+                      <div
+                        ref={(el) => {
+                          plateVisualRefs.current[idx] = el;
+                        }}
+                        className="w-full scale-[0.945] transform-gpu"
+                      >
+                        <CertificatePlate
+                          item={item}
+                          language={language}
+                          theme={theme}
+                          isActive={isActive}
+                        />
+                      </div>
                       {isActive ? (
                         <Link
                           to={item.route}
@@ -1957,6 +2113,7 @@ export function CertificateGallery({
             stageHeightPx={roundToEvenPx((panelWidthPx / 1.414) * 1.24)}
             theme={theme}
             visible={certIntroPhase !== 'hidden' && !reducedMotion}
+            idleEnabled={certIntroPhase === 'done' && !reducedMotion}
             initialActiveIndex={startSlideIndex}
             onWebGLStatusChange={handleWebGLStatusChange}
             onVelocityChange={setInteractionVelocity}
@@ -1977,6 +2134,7 @@ export function CertificateGallery({
               theme={theme}
               widthPx={panelWidthPx}
               aspectRatio={activeItem.aspectRatio}
+              offsetPxOverride={panelWidthPx < 420 ? 2 : 3}
             />
           </div>
         </div>

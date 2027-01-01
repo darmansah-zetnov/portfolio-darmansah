@@ -10,13 +10,19 @@ import type { ThemeMode } from '../../context/ThemeContext';
 import {
   FLAG_FRAGMENT_SHADER,
   FLAG_VERTEX_SHADER,
+  renderEngineeringEditorialCanvas,
 } from './webglFlagShaders';
 import { computeMonochromeFocus } from '../../audio/types';
 import {
+  computeEditorialCanvasDimensions,
   computeOptimalRendererPixelRatio,
   roundToEvenPx,
   snapToDevicePixel,
 } from '../../utils/certificateRendering';
+import {
+  computeVelocityTiltRad,
+  stepWaveInertiaPendulum,
+} from '../../utils/carouselPhysics';
 import { subscribePageLifecycle } from '../../utils/pageLifecycle';
 
 export interface WebGLPanelPose {
@@ -35,14 +41,9 @@ export interface WebGLPanelPose {
 export interface WebGLFlagStageHandle {
   /** Imperatively syncs all slide poses & kinetic velocity without React re-renders. */
   syncPanelPoses: (poses: readonly WebGLPanelPose[], dragVelocityNorm?: number) => void;
-  /** Injects an inertial spring surge for the kinetic specular sheen during transitions. */
+  /** Injects an inertial impulse so programmatic transitions flex the paper sheets organically. */
   boostWave: (intensity?: number, direction?: number) => void;
-  /**
-   * Engages the subtle translucent WebGL kinetic sheen strictly during active drag/transition.
-   * Certificate documents themselves are always rendered by native HTML <img> and vector SVG
-   * elements in CertificatePlate so typography, logos, QR codes, and signatures never blur,
-   * ghost, or warp.
-   */
+  /** Marks active drag/momentum/transition state for the 3D curved-paper stage. */
   setMotionActive: (active: boolean) => void;
 }
 
@@ -52,20 +53,33 @@ interface WebGLFlagStageProps {
   stageHeightPx: number;
   theme: ThemeMode;
   visible: boolean;
+  /** Enables idle breathing wave & kinetic response only after preloader curtain finishes. */
+  idleEnabled?: boolean;
   initialActiveIndex?: number;
   onWebGLStatusChange?: (readyByIndex: boolean[], available: boolean) => void;
   onVelocityChange?: (velocityNorm: number) => void;
 }
 
-const CARD_ASPECT = 1414 / 1000;
+const BASE_CARD_ASPECT = 1414 / 1000;
 const FOV_DEG = 35;
 const HALF_TAN = Math.tan(((FOV_DEG * 0.5) * Math.PI) / 180);
 
-const REST_AMPLITUDE = 0.0;
-const MAX_AMPLITUDE = 0.022;
-const WAVE_SEGMENTS = 24;
+/** Subtle ~5.5% inset leaving clean ~8-10px breathing room inside the stationary corner brackets. */
+const FLOATING_CARD_SCALE = 0.945;
+
+const IDLE_AMPLITUDE = 0.006;
+const MAX_AMPLITUDE = 0.018;
+const REST_SOFTNESS = 0.0;
+const IDLE_CHROMA = 0.0014;
+const MAX_CHROMA = 0.0030;
+const SEGMENTS_X = 48;
+const SEGMENTS_Y = 32;
 const CAMERA_MARGIN_SCALE = 1.0;
-const VELOCITY_DAMPING = 0.055;
+const VELOCITY_DAMPING = 0.09;
+const VEL_SPRING_STIFFNESS = 56;
+const VEL_SPRING_DAMPING_RATIO = 0.78;
+const VEL_SPRING_DAMPING = 2 * VEL_SPRING_DAMPING_RATIO * Math.sqrt(VEL_SPRING_STIFFNESS);
+const DRAG_PHASE_SPEED = 2.8;
 
 function detectSoftwareGl(): boolean {
   if (typeof document === 'undefined') return false;
@@ -83,14 +97,69 @@ function detectSoftwareGl(): boolean {
   }
 }
 
+function getItemAspect(item: AchievementItem): number {
+  if (item.plateKind === 'editorial-engineering') {
+    return BASE_CARD_ASPECT;
+  }
+  if (item.naturalWidth && item.naturalHeight && item.naturalHeight > 0) {
+    return item.naturalWidth / item.naturalHeight;
+  }
+  if (item.aspectRatio && Number.isFinite(item.aspectRatio) && item.aspectRatio > 0.2) {
+    return item.aspectRatio;
+  }
+  return BASE_CARD_ASPECT;
+}
+
+function isPowerOfTwo(value: number): boolean {
+  return value > 0 && (value & (value - 1)) === 0;
+}
+
+function getTextureDimensions(texture: THREE.Texture): { width: number; height: number } {
+  const img = texture.image as
+    | { width?: number; height?: number; naturalWidth?: number; naturalHeight?: number }
+    | null
+    | undefined;
+  const width = Math.round(img?.naturalWidth || img?.width || 0);
+  const height = Math.round(img?.naturalHeight || img?.height || 0);
+  return { width, height };
+}
+
+function configureSharpTexture(texture: THREE.Texture, maxAnisotropy: number) {
+  const { width, height } = getTextureDimensions(texture);
+  const useMipmaps = isPowerOfTwo(width) && isPowerOfTwo(height);
+
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.generateMipmaps = useMipmaps;
+  texture.minFilter = useMipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.anisotropy = Math.max(1, maxAnisotropy);
+  texture.needsUpdate = true;
+}
+
+function eagerUploadTexture(
+  renderer: THREE.WebGLRenderer,
+  texture: THREE.Texture,
+  isLost: boolean
+) {
+  if (isLost) return;
+  try {
+    renderer.initTexture(texture);
+  } catch {
+    // Gracefully skip eager upload if driver reports transient context issue
+  }
+}
+
 export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStageProps>(
   function WebGLFlagStage(
     {
       items,
       panelWidthPx,
       stageHeightPx,
-      theme: _theme,
+      theme,
       visible,
+      idleEnabled = true,
       initialActiveIndex = 0,
       onWebGLStatusChange,
       onVelocityChange,
@@ -101,12 +170,19 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
     const itemsRef = useRef(items);
     itemsRef.current = items;
 
+    const themeRef = useRef<ThemeMode>(theme);
+    themeRef.current = theme;
+
     const evenStageHeightPx = roundToEvenPx(stageHeightPx);
     const dimsRef = useRef({ panelWidthPx, stageHeightPx: evenStageHeightPx });
     dimsRef.current = { panelWidthPx, stageHeightPx: evenStageHeightPx };
 
     const visibleRef = useRef(visible);
     visibleRef.current = visible;
+
+    const idleEnabledRef = useRef(idleEnabled);
+    idleEnabledRef.current = idleEnabled;
+    const idleBlendRef = useRef(idleEnabled ? 1 : 0);
 
     const onStatusRef = useRef(onWebGLStatusChange);
     onStatusRef.current = onWebGLStatusChange;
@@ -131,63 +207,93 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
 
     const motionRef = useRef({
       active: false,
-      overlayAlpha: 0,
-      amplitude: REST_AMPLITUDE,
+      dirty: true,
+      amplitude: idleEnabled ? IDLE_AMPLITUDE : 0,
       velocity: 0,
+      velSpringVel: 0,
       targetVelocity: 0,
-      lastDragSignalMs: 0,
+      waveInertia: 0,
+      waveInertiaVel: 0,
+      tiltRad: 0,
+      dragPhase: 0,
+      lastSignalMs: 0,
     });
 
     const materialsRef = useRef<THREE.ShaderMaterial[]>([]);
-    const meshesRef = useRef<THREE.Mesh[]>([]);
+    const readyByIndexRef = useRef<boolean[]>(items.map(() => false));
     const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-    const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
     const availableRef = useRef(false);
+    const isSoftwareGlRef = useRef(false);
+    const maxAnisotropyRef = useRef(1);
+    const editorialTexturesRef = useRef<Map<number, THREE.CanvasTexture>>(new Map());
+    const editorialGenTokenRef = useRef(0);
     const syncSizeFnRef = useRef<(() => void) | null>(null);
     const wakeLoopFnRef = useRef<(() => void) | null>(null);
-
-    const emitStatus = (available: boolean) => {
-      onStatusRef.current?.(
-        itemsRef.current.map(() => available),
-        available
-      );
-    };
+    const emitStatusRef = useRef<((available: boolean) => void) | null>(null);
 
     useImperativeHandle(
       ref,
       () => ({
         syncPanelPoses(poses, dragVelocityNorm = 0) {
-          posesRef.current = poses.map((p) => ({ ...p }));
+          const target = posesRef.current;
+          for (let i = 0; i < poses.length; i += 1) {
+            const next = poses[i];
+            const prev = target[i];
+            if (prev) {
+              prev.xPx = next.xPx;
+              prev.circularOffset = next.circularOffset;
+              prev.scale = next.scale;
+              prev.opacity = next.opacity;
+              prev.zIndex = next.zIndex;
+            } else {
+              target[i] = { ...next };
+            }
+          }
+
           const m = motionRef.current;
-          if (Math.abs(dragVelocityNorm) > 0.004) {
-            const clampedVel = Math.max(-1.0, Math.min(1.0, dragVelocityNorm));
-            m.targetVelocity = clampedVel;
-            m.velocity = m.velocity * 0.5 + clampedVel * 0.5;
-            m.lastDragSignalMs = performance.now();
-          }
-          if (m.active || m.overlayAlpha > 0.002) {
+          m.dirty = true;
+          if (!idleEnabledRef.current) {
+            m.velocity = 0;
+            m.velSpringVel = 0;
+            m.targetVelocity = 0;
             wakeLoopFnRef.current?.();
+            return;
           }
+          const clampedVel = Math.max(-1.0, Math.min(1.0, dragVelocityNorm));
+          if (Math.abs(clampedVel) > 0.002) {
+            m.targetVelocity = clampedVel;
+            // Gentle blend avoids hard step discontinuities while preserving crisp finger response
+            m.velocity = m.velocity + (clampedVel - m.velocity) * 0.28;
+            m.lastSignalMs = performance.now();
+          } else {
+            m.targetVelocity = 0;
+          }
+          wakeLoopFnRef.current?.();
         },
         boostWave(intensity = 1, direction = 1) {
+          if (!idleEnabledRef.current) return;
           const m = motionRef.current;
           const clamped = Math.max(0.15, Math.min(1.0, intensity));
           const dir = direction === 0 ? 1 : Math.sign(direction);
-          const impulse = dir * clamped * 0.92;
+          const impulse = dir * clamped * 0.88;
           if (Math.abs(impulse) > Math.abs(m.velocity)) {
-            m.velocity = m.velocity * 0.35 + impulse * 0.65;
+            m.velocity = m.velocity * 0.42 + impulse * 0.58;
+            m.velSpringVel *= 0.5;
+          }
+          if (Math.abs(impulse) > Math.abs(m.waveInertia)) {
+            m.waveInertia = m.waveInertia * 0.5 + impulse * 0.5;
           }
           m.targetVelocity = 0;
+          m.lastSignalMs = performance.now();
+          m.dirty = true;
           wakeLoopFnRef.current?.();
         },
         setMotionActive(active: boolean) {
           const m = motionRef.current;
           if (m.active === active) return;
           m.active = active;
+          m.dirty = true;
           if (!active) {
-            m.overlayAlpha = 0;
-            m.amplitude = REST_AMPLITUDE;
-            m.velocity = 0;
             m.targetVelocity = 0;
           }
           wakeLoopFnRef.current?.();
@@ -201,18 +307,20 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
       if (!container || typeof window === 'undefined') return;
 
       const isSoftwareGl = detectSoftwareGl();
+      isSoftwareGlRef.current = isSoftwareGl;
       let renderer: THREE.WebGLRenderer;
 
       try {
         renderer = new THREE.WebGLRenderer({
           alpha: true,
           antialias: !isSoftwareGl,
+          preserveDrawingBuffer: false,
           powerPreference: 'high-performance',
           premultipliedAlpha: false,
         });
       } catch {
         availableRef.current = false;
-        emitStatus(false);
+        onStatusRef.current?.(itemsRef.current.map(() => false), false);
         return;
       }
 
@@ -225,6 +333,7 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
 
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.NoToneMapping;
+      renderer.autoClear = true;
       renderer.setClearColor(0x000000, 0);
       renderer.setPixelRatio(computeCurrentPixelRatio());
 
@@ -245,18 +354,36 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
 
       rendererRef.current = renderer;
       availableRef.current = true;
-      emitStatus(true);
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.1, 40);
-      cameraRef.current = camera;
 
-      const geometry = new THREE.PlaneGeometry(CARD_ASPECT, 1.0, WAVE_SEGMENTS, WAVE_SEGMENTS);
-      const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+      const geometry = new THREE.PlaneGeometry(BASE_CARD_ASPECT, 1.0, SEGMENTS_X, SEGMENTS_Y);
+      const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      maxAnisotropyRef.current = maxAnisotropy;
+      const maxTextureSize = renderer.capabilities.maxTextureSize || 2048;
 
       const currentItems = itemsRef.current;
+      const itemAspects = currentItems.map(getItemAspect);
+      const readyByIndex = currentItems.map(() => false);
+      readyByIndexRef.current = readyByIndex;
+
       const materials: THREE.ShaderMaterial[] = [];
       const meshes: THREE.Mesh[] = [];
+      const loadedTextures: THREE.Texture[] = [];
+      const editorialTextures = editorialTexturesRef.current;
+      editorialTextures.clear();
+
+      // 1x1 transparent placeholder so GLSL sampler2D is always bound safely before load completes
+      const placeholderData = new Uint8Array([0, 0, 0, 0]);
+      const placeholderTex = new THREE.DataTexture(placeholderData, 1, 1, THREE.RGBAFormat);
+      placeholderTex.colorSpace = THREE.SRGBColorSpace;
+      placeholderTex.needsUpdate = true;
+
+      const emitStatus = (available: boolean) => {
+        onStatusRef.current?.([...readyByIndexRef.current], available);
+      };
+      emitStatusRef.current = emitStatus;
 
       const safeInitial = Math.max(0, Math.min(currentItems.length - 1, Math.round(initialActiveIndex)));
       for (let i = 0; i < currentItems.length; i += 1) {
@@ -269,12 +396,16 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
           depthTest: false,
           depthWrite: false,
           uniforms: {
+            uMap: { value: placeholderTex },
             uTime: { value: 0 },
-            uAmplitude: { value: REST_AMPLITUDE },
+            uAmplitude: { value: idleEnabledRef.current ? IDLE_AMPLITUDE : 0 },
             uVelocity: { value: 0 },
-            uWaveActive: { value: 0 },
+            uDragPhase: { value: 0 },
+            uWaveActive: { value: idleEnabledRef.current ? 1 : 0 },
             uOpacity: { value: isInitial ? 1 : 0 },
             uFocus: { value: isInitial ? 1 : 0 },
+            uChroma: { value: idleEnabledRef.current ? IDLE_CHROMA : 0 },
+            uSoftness: { value: REST_SOFTNESS },
           },
         });
         const mesh = new THREE.Mesh(geometry, mat);
@@ -286,38 +417,124 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
       }
 
       materialsRef.current = materials;
-      meshesRef.current = meshes;
 
       let disposed = false;
       let contextLost = false;
+      let shadersCompiled = false;
       let dprMediaQuery: MediaQueryList | null = null;
 
-      const updateContainerDiagnostics = (isActiveDrawing: boolean) => {
-        container.setAttribute('data-webgl-role', 'kinetic-sheen-only');
-        container.setAttribute('data-webgl-active', isActiveDrawing ? 'true' : 'false');
+      const tryWarmupShaders = () => {
+        if (disposed || contextLost || shadersCompiled || isSoftwareGl) return;
+        if (!readyByIndexRef.current.every(Boolean)) return;
+        shadersCompiled = true;
+        try {
+          renderer.compile(scene, camera);
+        } catch {
+          // Non-fatal; shaders will compile on draw if compile fails
+        }
+      };
+
+      // Load certificate image textures & build initial editorial canvas texture
+      const loader = new THREE.TextureLoader();
+      loader.setCrossOrigin('anonymous');
+
+      const loadEditorialForTheme = async (targetTheme: ThemeMode, token: number) => {
+        const dprCap = isSoftwareGl ? 1 : Math.min(2, window.devicePixelRatio || 1);
+        const texMax = isSoftwareGl || window.innerWidth < 768 ? Math.min(2048, maxTextureSize) : maxTextureSize;
+        const dims = computeEditorialCanvasDimensions(1414, 1000, dprCap, texMax);
+        const renderedCanvas = await renderEngineeringEditorialCanvas(targetTheme, dims.width, dims.height);
+        if (disposed || token !== editorialGenTokenRef.current) return;
+
+        const nextTex = new THREE.CanvasTexture(renderedCanvas);
+        configureSharpTexture(nextTex, maxAnisotropy);
+        eagerUploadTexture(renderer, nextTex, contextLost);
+
+        for (let i = 0; i < currentItems.length; i += 1) {
+          if (currentItems[i].plateKind !== 'editorial-engineering') continue;
+          const prevTex = editorialTextures.get(i);
+          materials[i].uniforms.uMap.value = nextTex;
+          editorialTextures.set(i, nextTex);
+          readyByIndexRef.current[i] = true;
+          if (prevTex && prevTex !== nextTex) {
+            prevTex.dispose();
+          }
+        }
+        tryWarmupShaders();
+        motionRef.current.dirty = true;
+        emitStatus(availableRef.current && !contextLost);
+        wakeLoopFnRef.current?.();
+      };
+
+      const hasEditorial = currentItems.some((item) => item.plateKind === 'editorial-engineering');
+      if (hasEditorial) {
+        const token = ++editorialGenTokenRef.current;
+        void loadEditorialForTheme(themeRef.current, token);
+      }
+
+      currentItems.forEach((item, idx) => {
+        if (item.plateKind === 'editorial-engineering' || !item.imageSrc) return;
+        loader.load(
+          item.imageSrc,
+          (texture) => {
+            if (disposed) {
+              texture.dispose();
+              return;
+            }
+            configureSharpTexture(texture, maxAnisotropy);
+            eagerUploadTexture(renderer, texture, contextLost);
+            loadedTextures.push(texture);
+            materials[idx].uniforms.uMap.value = texture;
+            readyByIndexRef.current[idx] = true;
+            tryWarmupShaders();
+            motionRef.current.dirty = true;
+            emitStatus(availableRef.current && !contextLost);
+            wakeLoopFnRef.current?.();
+          },
+          undefined,
+          () => {
+            if (disposed) return;
+            readyByIndexRef.current[idx] = false;
+            emitStatus(availableRef.current && !contextLost);
+          }
+        );
+      });
+
+      const updateContainerDiagnostics = (isDrawing: boolean) => {
+        container.setAttribute('data-webgl-role', 'curved-paper-stage');
+        container.setAttribute('data-webgl-active', isDrawing ? 'true' : 'false');
         container.setAttribute('data-webgl-dpr', String(renderer.getPixelRatio()));
         container.setAttribute('data-webgl-buffer', `${canvas.width}x${canvas.height}`);
+        container.setAttribute('data-webgl-segments', `${SEGMENTS_X}x${SEGMENTS_Y}`);
         container.setAttribute('data-webgl-max-anisotropy', String(maxAnisotropy));
       };
 
       const handleContextLost = (event: Event) => {
         event.preventDefault();
+        if (disposed) return;
         contextLost = true;
         availableRef.current = false;
         canvas.style.opacity = '0';
         canvas.style.visibility = 'hidden';
+        updateContainerDiagnostics(false);
         emitStatus(false);
       };
 
       const handleContextRestored = () => {
+        if (disposed) return;
         contextLost = false;
+        shadersCompiled = false;
         availableRef.current = true;
-        motionRef.current.overlayAlpha = 0;
-        motionRef.current.amplitude = REST_AMPLITUDE;
+        motionRef.current.amplitude = IDLE_AMPLITUDE;
         motionRef.current.velocity = 0;
+        motionRef.current.velSpringVel = 0;
         motionRef.current.targetVelocity = 0;
+        motionRef.current.waveInertia = 0;
+        motionRef.current.waveInertiaVel = 0;
+        motionRef.current.tiltRad = 0;
+        motionRef.current.dirty = true;
         syncSizeFnRef.current?.();
         emitStatus(true);
+        wakeLoopFnRef.current?.();
       };
 
       canvas.addEventListener('webglcontextlost', handleContextLost);
@@ -333,17 +550,18 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
         const rect = container.getBoundingClientRect();
         const stageW = Math.max(1, Math.round(rect.width || window.innerWidth));
         const stageH = Math.max(1, Math.round(rect.height || dimsRef.current.stageHeightPx));
-        const cardH = Math.max(1, dimsRef.current.panelWidthPx / CARD_ASPECT);
+        const baseCardH = Math.max(1, dimsRef.current.panelWidthPx / BASE_CARD_ASPECT);
 
         renderer.setSize(stageW, stageH, false);
         camera.aspect = stageW / stageH;
 
-        const visibleWorldH = (stageH / cardH) * CAMERA_MARGIN_SCALE;
+        const visibleWorldH = (stageH / baseCardH) * CAMERA_MARGIN_SCALE;
         camera.position.set(0, 0, visibleWorldH / (2 * HALF_TAN));
         camera.lookAt(0, 0, 0);
         camera.updateProjectionMatrix();
 
-        updateContainerDiagnostics(motionRef.current.active && motionRef.current.overlayAlpha > 0.004);
+        motionRef.current.dirty = true;
+        wakeLoopFnRef.current?.();
       };
 
       const onDprChange = () => {
@@ -361,6 +579,7 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
       syncSizeFnRef.current = syncSize;
       syncSize();
       watchDprChanges();
+      emitStatus(true);
 
       const resizeObserver =
         typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncSize) : null;
@@ -417,103 +636,187 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
       const tick = (now: number) => {
         if (disposed) return;
 
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        // Strictly clamp deltaTime <= 0.033s to prevent first-frame velocity spikes
+        const dt = Math.min(0.033, Math.max(0.001, (now - lastTime) / 1000));
         lastTime = now;
 
         const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
         const m = motionRef.current;
+        const allowMotion = idleEnabledRef.current;
 
-        const keep = Math.pow(1 - VELOCITY_DAMPING, dt * 60);
-
-        if (now - m.lastDragSignalMs > 50) {
-          m.targetVelocity *= keep;
-        }
-        m.velocity = m.targetVelocity + (m.velocity - m.targetVelocity) * keep;
-        if (Math.abs(m.velocity) < 0.0005 && Math.abs(m.targetVelocity) < 0.0005) {
+        if (!allowMotion) {
           m.velocity = 0;
+          m.velSpringVel = 0;
+          m.targetVelocity = 0;
+          m.waveInertia = 0;
+          m.waveInertiaVel = 0;
+          m.dragPhase = 0;
+          m.tiltRad = 0;
+          m.amplitude = 0;
+          idleBlendRef.current = 0;
+          elapsedTime = 0;
+        } else {
+          idleBlendRef.current = Math.min(1, idleBlendRef.current + dt / 0.55);
+
+          const keep = Math.pow(1 - VELOCITY_DAMPING, dt * 60);
+          if (now - m.lastSignalMs > 55) {
+            m.targetVelocity *= keep;
+          }
+          // Soft damped spring (2 substeps for frame-rate stability) returns velocity to 0 organically
+          const subDt = dt * 0.5;
+          for (let s = 0; s < 2; s += 1) {
+            const springForce =
+              (m.targetVelocity - m.velocity) * VEL_SPRING_STIFFNESS -
+              m.velSpringVel * VEL_SPRING_DAMPING;
+            m.velSpringVel += springForce * subDt;
+            m.velocity += m.velSpringVel * subDt;
+          }
+          if (
+            Math.abs(m.velocity) < 0.0008 &&
+            Math.abs(m.velSpringVel) < 0.002 &&
+            Math.abs(m.targetVelocity) < 0.0008
+          ) {
+            m.velocity = 0;
+            m.velSpringVel = 0;
+            m.targetVelocity = 0;
+          }
         }
 
-        const velNorm = Math.min(1, Math.abs(m.velocity));
+        const velNorm = allowMotion
+          ? Math.min(1, Math.max(Math.abs(m.velocity), Math.abs(m.waveInertia) * 0.65))
+          : 0;
         if (Math.abs(velNorm - lastReportedVel) > 0.002 || (velNorm === 0 && lastReportedVel !== 0)) {
           lastReportedVel = velNorm;
           onVelocityRef.current?.(velNorm);
         }
 
-        const shouldDrawSheen =
-          !contextLost && visibleRef.current && !isHidden && m.active && velNorm > 0.02;
+        if (allowMotion) {
+          // Decoupled bottom-edge wave inertia pendulum provides natural ~300ms follow-through sway
+          const waveNext = stepWaveInertiaPendulum(
+            m.waveInertia,
+            m.waveInertiaVel,
+            m.velocity,
+            dt
+          );
+          m.waveInertia = waveNext.waveInertia;
+          m.waveInertiaVel = waveNext.waveInertiaVel;
 
-        if (shouldDrawSheen) {
-          const velRamp = Math.max(0, Math.min(1, (velNorm - 0.04) / 0.25));
-          m.overlayAlpha = velRamp * velRamp * (3 - 2 * velRamp);
-          m.amplitude = REST_AMPLITUDE + velNorm * (MAX_AMPLITUDE - REST_AMPLITUDE);
-          elapsedTime += dt;
-          const dpr = renderer.getPixelRatio();
-          const cardH = Math.max(1, dimsRef.current.panelWidthPx / CARD_ASPECT);
-          const pxToWorld = CAMERA_MARGIN_SCALE / cardH;
-          const poses = posesRef.current;
-
-          for (let i = 0; i < meshes.length; i += 1) {
-            const mesh = meshes[i];
-            const mat = materials[i];
-            const pose = poses[i];
-
-            if (!pose || pose.opacity <= 0.01) {
-              mesh.visible = false;
-              continue;
-            }
-
-            const snappedX = snapToDevicePixel(pose.xPx, dpr);
-            mesh.visible = true;
-            mesh.position.set(snappedX * pxToWorld, 0, pose.zIndex * 0.0005);
-            mesh.scale.set(pose.scale, pose.scale, 1);
-            mesh.renderOrder = pose.zIndex;
-
-            const absD = Math.abs(pose.circularOffset);
-            const waveFocus = Math.exp(-absD * absD * 4.6);
-            const nextFocus = computeMonochromeFocus(pose.circularOffset).focus;
-
-            mat.uniforms.uTime.value = elapsedTime;
-            mat.uniforms.uAmplitude.value = m.amplitude;
-            mat.uniforms.uVelocity.value = m.velocity;
-            mat.uniforms.uWaveActive.value = waveFocus;
-            mat.uniforms.uOpacity.value = pose.opacity * m.overlayAlpha;
-            mat.uniforms.uFocus.value = nextFocus;
+          // Subtle Z-axis velocity tilt (max ±1.5°) tracks card speed and settles strictly upright
+          const targetTilt = computeVelocityTiltRad(m.velocity);
+          const tiltAlpha = 1 - Math.exp(-12.5 * dt);
+          m.tiltRad += (targetTilt - m.tiltRad) * tiltAlpha;
+          if (Math.abs(m.tiltRad) < 0.00012 && Math.abs(targetTilt) < 0.00012) {
+            m.tiltRad = 0;
           }
+        }
 
-          try {
-            renderer.render(scene, camera);
-          } catch {
-            contextLost = true;
-            availableRef.current = false;
-            m.active = false;
-            m.overlayAlpha = 0;
-            m.amplitude = 0;
-            canvas.style.opacity = '0';
-            canvas.style.visibility = 'hidden';
-            updateContainerDiagnostics(false);
-            emitStatus(false);
-            return;
-          }
-          canvas.style.visibility = 'visible';
-          canvas.style.opacity = '1';
-          updateContainerDiagnostics(true);
-          scheduleNext();
-        } else {
-          m.overlayAlpha = 0;
-          m.amplitude = 0;
-          if (!contextLost) {
-            try {
-              renderer.clear();
-            } catch {
-              contextLost = true;
-              availableRef.current = false;
-              emitStatus(false);
-            }
-          }
+        const anyReady = readyByIndexRef.current.some(Boolean);
+        const canDraw = !contextLost && visibleRef.current && !isHidden && anyReady;
+
+        if (!canDraw) {
           canvas.style.opacity = '0';
           canvas.style.visibility = 'hidden';
           updateContainerDiagnostics(false);
+          m.dirty = false;
+          return;
         }
+
+        // Advance continuous idle breathing wave and lagging bottom-hem drag phase only once active
+        const idleBlend = idleBlendRef.current;
+        if (allowMotion) {
+          elapsedTime += dt;
+          m.dragPhase += m.waveInertia * dt * DRAG_PHASE_SPEED;
+        }
+
+        const effectiveWaveVel = allowMotion ? Math.max(-1, Math.min(1, m.waveInertia)) : 0;
+        const effectiveAbsWaveVel = Math.abs(effectiveWaveVel);
+        const chroma = allowMotion
+          ? Math.min(
+              MAX_CHROMA,
+              (IDLE_CHROMA +
+                Math.pow(Math.min(1, effectiveAbsWaveVel), 1.1) * (MAX_CHROMA - IDLE_CHROMA)) *
+                idleBlend
+            )
+          : 0;
+        m.amplitude = allowMotion
+          ? (IDLE_AMPLITUDE + effectiveAbsWaveVel * (MAX_AMPLITUDE - IDLE_AMPLITUDE)) * idleBlend
+          : 0;
+
+        const dpr = renderer.getPixelRatio();
+        const baseCardH = Math.max(1, dimsRef.current.panelWidthPx / BASE_CARD_ASPECT);
+        const pxToWorld = CAMERA_MARGIN_SCALE / baseCardH;
+        const poses = posesRef.current;
+
+        for (let i = 0; i < meshes.length; i += 1) {
+          const mesh = meshes[i];
+          const mat = materials[i];
+          const pose = poses[i];
+
+          if (!readyByIndexRef.current[i] || !pose || pose.opacity <= 0.01) {
+            mesh.visible = false;
+            continue;
+          }
+
+          // Scale visual mesh ~5.5% smaller inside stationary viewfinder brackets so wavy edges float cleanly
+          const itemAspect = itemAspects[i] || BASE_CARD_ASPECT;
+          const heightScale = BASE_CARD_ASPECT / itemAspect;
+          const finalScale = pose.scale * FLOATING_CARD_SCALE;
+          const isFullyAtRest =
+            !allowMotion ||
+            (Math.abs(m.velocity) < 0.002 &&
+              effectiveAbsWaveVel < 0.002 &&
+              Math.abs(m.tiltRad) < 0.0002);
+          const snappedX = isFullyAtRest ? snapToDevicePixel(pose.xPx, dpr) : pose.xPx;
+
+          mesh.visible = true;
+          mesh.position.set(snappedX * pxToWorld, 0, pose.zIndex * 0.0005);
+          mesh.scale.set(finalScale, finalScale * heightScale, 1);
+          mesh.rotation.z = m.tiltRad;
+          mesh.renderOrder = pose.zIndex;
+
+          const absD = Math.abs(pose.circularOffset);
+          // Keep all visible slides (center + peeking prev/next edges) curving organically in 3D
+          const spatialWeight = allowMotion
+            ? Math.min(
+                1,
+                0.66 + 0.34 * Math.exp(-absD * absD * 2.4) + 0.22 * Math.exp(-(absD - 1) * (absD - 1) * 1.8)
+              ) * idleBlend
+            : 0;
+          const focus = computeMonochromeFocus(pose.circularOffset).focus;
+
+          mat.uniforms.uTime.value = elapsedTime + i * 0.9;
+          mat.uniforms.uAmplitude.value = m.amplitude;
+          mat.uniforms.uVelocity.value = effectiveWaveVel;
+          mat.uniforms.uDragPhase.value = m.dragPhase;
+          mat.uniforms.uWaveActive.value = spatialWeight;
+          mat.uniforms.uOpacity.value = pose.opacity;
+          mat.uniforms.uFocus.value = focus;
+          mat.uniforms.uChroma.value = chroma;
+          mat.uniforms.uSoftness.value = REST_SOFTNESS;
+        }
+
+        try {
+          renderer.clear(true, true, false);
+          renderer.render(scene, camera);
+        } catch {
+          contextLost = true;
+          availableRef.current = false;
+          m.active = false;
+          m.amplitude = IDLE_AMPLITUDE;
+          canvas.style.opacity = '0';
+          canvas.style.visibility = 'hidden';
+          updateContainerDiagnostics(false);
+          emitStatus(false);
+          return;
+        }
+
+        canvas.style.visibility = 'visible';
+        canvas.style.opacity = '1';
+        updateContainerDiagnostics(true);
+        m.dirty = false;
+
+        // Keep breathing continuously while visible (pauses cleanly on tab hide or unmount)
+        scheduleNext();
       };
 
       const stopScheduledLoop = () => {
@@ -539,28 +842,32 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
         onHide: () => {
           stopScheduledLoop();
           const m = motionRef.current;
-          m.overlayAlpha = 0;
-          m.amplitude = REST_AMPLITUDE;
+          m.amplitude = IDLE_AMPLITUDE;
           m.velocity = 0;
+          m.velSpringVel = 0;
           m.targetVelocity = 0;
-          canvas.style.opacity = '0';
-          canvas.style.visibility = 'hidden';
+          m.waveInertia = 0;
+          m.waveInertiaVel = 0;
+          m.tiltRad = 0;
           updateContainerDiagnostics(false);
         },
         onResume: () => {
           if (disposed) return;
           lastTime = performance.now();
+          motionRef.current.dirty = true;
           syncSize();
-          if (!contextLost && motionRef.current.active) {
+          if (!contextLost && visibleRef.current) {
             wakeLoopFnRef.current?.();
           }
         },
       });
 
       updateContainerDiagnostics(false);
+      wakeLoopFnRef.current();
 
       return () => {
         disposed = true;
+        editorialGenTokenRef.current += 1;
         unsubscribeLifecycle();
         stopScheduledLoop();
         resizeObserver?.disconnect();
@@ -569,36 +876,117 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
         canvas.removeEventListener('webglcontextlost', handleContextLost);
         canvas.removeEventListener('webglcontextrestored', handleContextRestored);
 
+        loadedTextures.forEach((tex) => tex.dispose());
+        editorialTextures.forEach((tex) => tex.dispose());
+        editorialTextures.clear();
+        placeholderTex.dispose();
         materials.forEach((mat) => mat.dispose());
         geometry.dispose();
         renderer.dispose();
+        try {
+          renderer.forceContextLoss();
+        } catch {
+          // Ignore if browser already released the context
+        }
+
         rendererRef.current = null;
-        cameraRef.current = null;
         materialsRef.current = [];
-        meshesRef.current = [];
         syncSizeFnRef.current = null;
         wakeLoopFnRef.current = null;
+        emitStatusRef.current = null;
 
         motionRef.current.active = false;
-        motionRef.current.overlayAlpha = 0;
-        motionRef.current.amplitude = REST_AMPLITUDE;
+        motionRef.current.amplitude = IDLE_AMPLITUDE;
         motionRef.current.velocity = 0;
+        motionRef.current.velSpringVel = 0;
         motionRef.current.targetVelocity = 0;
+        motionRef.current.waveInertia = 0;
+        motionRef.current.waveInertiaVel = 0;
+        motionRef.current.tiltRad = 0;
         availableRef.current = false;
-        emitStatus(false);
+        onStatusRef.current?.(currentItems.map(() => false), false);
       };
     }, []);
 
+    // Regenerate the procedural Engineering editorial plate texture cleanly when Light/Dark theme toggles
     useEffect(() => {
+      if (typeof window === 'undefined') return;
+      const renderer = rendererRef.current;
+      const materials = materialsRef.current;
+      const currentItems = itemsRef.current;
+      if (!renderer || materials.length === 0 || !availableRef.current) return;
+      if (!currentItems.some((item) => item.plateKind === 'editorial-engineering')) return;
+
+      const token = ++editorialGenTokenRef.current;
+      const isSoftwareGl = isSoftwareGlRef.current;
+      const dprCap = isSoftwareGl ? 1 : Math.min(2, window.devicePixelRatio || 1);
+      const maxTextureSize = renderer.capabilities.maxTextureSize || 2048;
+      const texMax = isSoftwareGl || window.innerWidth < 768 ? Math.min(2048, maxTextureSize) : maxTextureSize;
+      const dims = computeEditorialCanvasDimensions(1414, 1000, dprCap, texMax);
+      let cancelled = false;
+
+      void renderEngineeringEditorialCanvas(theme, dims.width, dims.height).then((renderedCanvas) => {
+        if (cancelled || token !== editorialGenTokenRef.current || !rendererRef.current) return;
+        const nextTex = new THREE.CanvasTexture(renderedCanvas);
+        configureSharpTexture(nextTex, maxAnisotropyRef.current);
+        eagerUploadTexture(renderer, nextTex, false);
+
+        for (let i = 0; i < currentItems.length; i += 1) {
+          if (currentItems[i].plateKind !== 'editorial-engineering') continue;
+          const prevTex = editorialTexturesRef.current.get(i);
+          materials[i].uniforms.uMap.value = nextTex;
+          editorialTexturesRef.current.set(i, nextTex);
+          readyByIndexRef.current[i] = true;
+          if (prevTex && prevTex !== nextTex) {
+            prevTex.dispose();
+          }
+        }
+        motionRef.current.dirty = true;
+        emitStatusRef.current?.(availableRef.current);
+        wakeLoopFnRef.current?.();
+      });
+
+      return () => {
+        cancelled = true;
+      };
+    }, [theme]);
+
+    useEffect(() => {
+      motionRef.current.dirty = true;
       if (!visible) {
         motionRef.current.active = false;
-        motionRef.current.overlayAlpha = 0;
-        motionRef.current.amplitude = REST_AMPLITUDE;
+        motionRef.current.amplitude = 0;
         motionRef.current.velocity = 0;
+        motionRef.current.velSpringVel = 0;
         motionRef.current.targetVelocity = 0;
-        wakeLoopFnRef.current?.();
+        motionRef.current.waveInertia = 0;
+        motionRef.current.waveInertiaVel = 0;
+        motionRef.current.dragPhase = 0;
+        motionRef.current.tiltRad = 0;
+        idleBlendRef.current = 0;
       }
+      wakeLoopFnRef.current?.();
     }, [visible]);
+
+    useEffect(() => {
+      const m = motionRef.current;
+      m.dirty = true;
+      if (!idleEnabled) {
+        m.active = false;
+        m.amplitude = 0;
+        m.velocity = 0;
+        m.velSpringVel = 0;
+        m.targetVelocity = 0;
+        m.waveInertia = 0;
+        m.waveInertiaVel = 0;
+        m.dragPhase = 0;
+        m.tiltRad = 0;
+        idleBlendRef.current = 0;
+      } else {
+        m.lastSignalMs = performance.now();
+      }
+      wakeLoopFnRef.current?.();
+    }, [idleEnabled]);
 
     useEffect(() => {
       syncSizeFnRef.current?.();
@@ -609,7 +997,7 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
         ref={mountRef}
         aria-hidden="true"
         data-testid="webgl-flag-stage"
-        className="pointer-events-none absolute left-0 right-0 top-1/2 z-[105] -translate-y-1/2 border-0 bg-transparent shadow-none outline-none"
+        className="pointer-events-none absolute left-0 right-0 top-1/2 z-[102] -translate-y-1/2 border-0 bg-transparent shadow-none outline-none"
         style={{ height: `${evenStageHeightPx}px` }}
       />
     );

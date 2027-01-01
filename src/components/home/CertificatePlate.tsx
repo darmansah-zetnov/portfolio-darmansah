@@ -19,15 +19,21 @@ export function StationaryCornerFrame({
   theme,
   widthPx,
   aspectRatio = 1414 / 1000,
+  offsetPxOverride,
 }: {
   theme: ThemeMode;
   widthPx: number;
   aspectRatio?: number;
+  offsetPxOverride?: number;
 }) {
   const isLight = theme === 'light';
   const color = isLight ? 'border-[#303030]/[0.88]' : 'border-white/[0.55]';
   const armBase = 'pointer-events-none box-border absolute transition-[color,width,height] duration-300';
-  const frame = computeCornerFrameGeometry(widthPx, aspectRatio);
+  const baseFrame = computeCornerFrameGeometry(widthPx, aspectRatio);
+  const frame =
+    typeof offsetPxOverride === 'number' && Number.isFinite(offsetPxOverride)
+      ? { ...baseFrame, offsetPx: offsetPxOverride }
+      : baseFrame;
 
   return (
     <div
