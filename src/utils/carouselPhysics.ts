@@ -333,3 +333,96 @@ export function consumeWheelStep(
 export function computeWaveVelocityNorm(slideVelocity: number): number {
   return clamp(-slideVelocity * CAROUSEL_PHYSICS.waveVelocityGain, -1, 1);
 }
+
+export interface VerticalConveyorPose {
+  /** Signed vertical offset in CSS px from viewport center (+ is below, - is above). */
+  yPx: number;
+  /** Slight world-Z depth push so neighbors recede subtly behind the focal card. */
+  zOffsetPx: number;
+  /** Three.js X-axis tilt in radians (+ tilts top away, - tilts bottom away). */
+  rotateXRad: number;
+  /** Subtle organic editorial Z roll in radians (strictly 0 at rest on center card). */
+  rotateZRad: number;
+  /** Perspective scale factor (1.0 at center, ~0.90 on adjacent cards). */
+  scale: number;
+  /** Opacity (1.0 at center, crisp receding monochrome sheets on adjacent cards). */
+  opacity: number;
+  /** Integer stacking order keeping active card cleanly above neighbors. */
+  zIndex: number;
+}
+
+/**
+ * Computes responsive desktop (>=1024px) center card width so the active certificate
+ * sits cleanly between upper and lower peeking archive cards inside 100vh.
+ */
+export function getDesktopConveyorCardWidth(
+  viewportWidth: number,
+  viewportHeight: number,
+  aspectRatio = 1414 / 1000
+): number {
+  const byWidth = viewportWidth * 0.36;
+  const maxCardHeight = Math.max(240, viewportHeight * 0.415);
+  const byHeight = maxCardHeight * aspectRatio;
+  return Math.round(clamp(Math.min(byWidth, byHeight), 340, 560) / 2) * 2;
+}
+
+/**
+ * Computes deterministic vertical 3D conveyor pose for the desktop editorial belt.
+ * Advancing progress (+1) glides cards smoothly from bottom (+yPx) to top (-yPx).
+ */
+export function computeVerticalConveyorPose(
+  circularOffset: number,
+  cardHeightPx: number,
+  totalSlides = 4
+): VerticalConveyorPose {
+  const absD = Math.abs(circularOffset);
+  // Tight cylindrical spacing keeps upper/lower peeking cards nestled close to the center brackets
+  const safeStepY = Math.max(170, cardHeightPx * 1.005);
+
+  // Subtle curved spacing as cards peel back around the invisible 3D drum
+  const curvedSign = circularOffset === 0 ? 0 : Math.sign(circularOffset);
+  const yPx = circularOffset * safeStepY + curvedSign * Math.pow(Math.min(absD, 1.6), 2.0) * 18;
+  const zOffsetPx = -Math.min(260, absD * 108);
+
+  // Upper card (d < 0) tilts top backward (+rotateX); lower card (d > 0) tilts bottom backward (-rotateX)
+  const maxTiltXRad = (21 * Math.PI) / 180;
+  const tiltT = clamp(absD, 0, 1.35);
+  const rotateXRad = circularOffset === 0 ? 0 : -curvedSign * maxTiltXRad * Math.pow(Math.min(1, tiltT), 0.9);
+
+  // Subtle organic editorial belt skew on receding cards (strictly 0 on center active card)
+  const maxSkewZRad = (2.1 * Math.PI) / 180;
+  const rotateZRad = circularOffset === 0 ? 0 : curvedSign * maxSkewZRad * clamp(absD, 0, 1);
+
+  const scale =
+    absD <= 1
+      ? 1 - 0.09 * Math.pow(absD, 0.9)
+      : Math.max(0.72, 0.91 - (absD - 1) * 0.14);
+
+  // Keep immediate upper/lower neighbors crisp & legible; smoothly fade out before wrap point (|d| >= 1.8 for 4 slides)
+  const fadeStart = Math.max(1.18, totalSlides * 0.34);
+  const fadeEnd = Math.max(1.62, totalSlides * 0.46);
+  let opacity = 1;
+  if (absD <= 1) {
+    opacity = 1 - 0.12 * Math.pow(absD, 0.85);
+  } else if (absD <= fadeStart) {
+    opacity = 0.88;
+  } else if (absD < fadeEnd) {
+    const t = (absD - fadeStart) / Math.max(0.01, fadeEnd - fadeStart);
+    opacity = 0.88 * (1 - t * t * (3 - 2 * t));
+  } else {
+    opacity = 0;
+  }
+
+  const zIndex = Math.round(100 - absD * 22);
+
+  return {
+    yPx: Math.abs(yPx) < 0.001 ? 0 : yPx,
+    zOffsetPx: Math.abs(zOffsetPx) < 0.001 ? 0 : zOffsetPx,
+    rotateXRad: Math.abs(rotateXRad) < 1e-6 ? 0 : rotateXRad,
+    rotateZRad: Math.abs(rotateZRad) < 1e-6 ? 0 : rotateZRad,
+    scale,
+    opacity: clamp(opacity, 0, 1),
+    zIndex,
+  };
+}
+

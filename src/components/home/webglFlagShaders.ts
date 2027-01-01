@@ -13,6 +13,7 @@ export const FLAG_VERTEX_SHADER = /* glsl */ `
   uniform float uVelocity;
   uniform float uDragPhase;
   uniform float uWaveActive;
+  uniform float uVerticalMode;
 
   out vec2 vUv;
   out vec3 vWorldPosition;
@@ -22,44 +23,60 @@ export const FLAG_VERTEX_SHADER = /* glsl */ `
 
   vec3 computeDisplacedLocal(vec2 sampleUv, out float outBottomWeight) {
     float centeredX = (sampleUv.x - 0.5) * 2.0; // -1..1
+    float centeredY = (sampleUv.y - 0.5) * 2.0; // -1..1
     float absX = abs(centeredX);
+    float absY = abs(centeredY);
     float clampedVel = clamp(uVelocity, -1.0, 1.0);
     float absVel = abs(clampedVel);
     float motion = clamp(uWaveActive, 0.0, 1.0);
+    float vertMode = clamp(uVerticalMode, 0.0, 1.0);
 
-    // Top-anchored weighting: strictly 0.0 at top edge (uv.y = 1.0), 1.0 at bottom edge (uv.y = 0.0)
+    // Top-anchored weighting for horizontal mobile mode (0 at top, 1 at bottom)
     float bottomWeight = pow(clamp(1.0 - sampleUv.y, 0.0, 1.0), 1.8);
-    outBottomWeight = bottomWeight;
+    // Vertical belt weighting favors outer top/bottom edges & corners while keeping center flat
+    float edgeWeight = mix(
+      bottomWeight,
+      pow(clamp(max(absY, absX * 0.58), 0.0, 1.0), 1.65),
+      vertMode
+    );
+    outBottomWeight = edgeWeight;
 
-    // 1. Gentle continuous idle breeze wave weighted strictly toward the free bottom edge
-    // Adding uDragPhase shifts wave crests opposite swipe direction (uVelocity < 0 -> phase drops -> crest moves +X right)
-    float idleWaveZ =
+    // --- HORIZONTAL MODE (mobile < 1024px): exact top-anchored hanging paper ---
+    float idleWaveZ_H =
       (sin(sampleUv.x * 4.2 + uTime * 1.05 + uDragPhase * 0.85) * 0.018 +
        cos(sampleUv.x * 2.1 - uTime * 0.72 + uDragPhase * 0.45) * 0.012 +
        sin(uTime * 0.85 + sampleUv.y * 2.4) * 0.008) * bottomWeight * motion;
-
-    // Subtle organic bottom-corner ripple curl
     float cornerFactor = smoothstep(0.38, 1.0, absX);
-    float idleCornerZ = sin(uTime * 0.92 + centeredX * 1.6 + uDragPhase * 0.75) * 0.014 * cornerFactor * bottomWeight * motion;
+    float idleCornerZ_H = sin(uTime * 0.92 + centeredX * 1.6 + uDragPhase * 0.75) * 0.014 * cornerFactor * bottomWeight * motion;
+    float dragBillowZ_H = -sin(sampleUv.x * 3.14159265) * absVel * 0.064 * bottomWeight * motion;
+    float dragRippleZ_H = sin(sampleUv.x * 3.8 + uTime * 1.35 + uDragPhase * 2.1) * uAmplitude * 1.55 * bottomWeight * motion;
+    float dragTiltZ_H = centeredX * (-clampedVel * 0.040) * bottomWeight * motion;
+    float hemLagX_H = -clampedVel * 0.032 * bottomWeight * motion;
+    float hemWaveX_H = sin(sampleUv.x * 3.14159265 + uTime * 0.9 + uDragPhase * 0.65) * 0.006 * bottomWeight * motion;
+    float hemLiftY_H = (absVel * 0.016 * motion + 0.004 * (0.5 + 0.5 * sin(sampleUv.x * 4.2 + uTime * 1.05 + uDragPhase * 0.85))) * bottomWeight;
 
-    // 2. Dynamic velocity-driven lag & billowing fold on the free bottom half
-    float dragBillowZ = -sin(sampleUv.x * 3.14159265) * absVel * 0.064 * bottomWeight * motion;
-    float dragRippleZ = sin(sampleUv.x * 3.8 + uTime * 1.35 + uDragPhase * 2.1) * uAmplitude * 1.55 * bottomWeight * motion;
-    float dragTiltZ = centeredX * (-clampedVel * 0.040) * bottomWeight * motion;
-
-    // Natural horizontal trailing lag & slight vertical hem lift opposite swipe direction
-    float hemLagX = -clampedVel * 0.032 * bottomWeight * motion;
-    float hemWaveX = sin(sampleUv.x * 3.14159265 + uTime * 0.9 + uDragPhase * 0.65) * 0.006 * bottomWeight * motion;
-    float hemLiftY = (absVel * 0.016 * motion + 0.004 * (0.5 + 0.5 * sin(sampleUv.x * 4.2 + uTime * 1.05 + uDragPhase * 0.85))) * bottomWeight;
+    // --- VERTICAL 3D CONVEYOR MODE (desktop >= 1024px): reference drum bend & trailing billow ---
+    float drumArchZ = -(centeredY * centeredY) * 0.036 * motion;
+    float idleWaveZ_V =
+      (sin(sampleUv.y * 3.8 + uTime * 0.95 + uDragPhase * 0.9) * 0.012 +
+       cos(sampleUv.x * 3.2 - uTime * 0.68) * 0.010) * (0.3 + 0.7 * edgeWeight) * motion;
+    float dragBillowZ_V = -sin(sampleUv.y * 3.14159265) * absVel * 0.072 * motion;
+    float dragWaveZ_V = sin(sampleUv.x * 4.2 + sampleUv.y * 2.4 + uTime * 1.15 + uDragPhase * 1.8) * uAmplitude * 1.35 * motion;
+    float dragTiltZ_V = centeredY * (clampedVel * 0.042) * motion;
+    float trailLagY_V = clampedVel * 0.028 * (absX * absX) * motion;
 
     vec3 basePos = vec3(
       (sampleUv.x - 0.5) * 1.414,
       (sampleUv.y - 0.5) * 1.0,
       0.0
     );
-    basePos.x += hemLagX + hemWaveX;
-    basePos.y += hemLiftY;
-    basePos.z += idleWaveZ + idleCornerZ + dragBillowZ + dragRippleZ + dragTiltZ;
+    basePos.x += (hemLagX_H + hemWaveX_H) * (1.0 - vertMode);
+    basePos.y += mix(hemLiftY_H, trailLagY_V, vertMode);
+    basePos.z += mix(
+      idleWaveZ_H + idleCornerZ_H + dragBillowZ_H + dragRippleZ_H + dragTiltZ_H,
+      drumArchZ + idleWaveZ_V + dragBillowZ_V + dragWaveZ_V + dragTiltZ_V,
+      vertMode
+    );
     return basePos;
   }
 
@@ -415,3 +432,167 @@ export async function renderEngineeringEditorialCanvas(
 
   return canvas;
 }
+
+/**
+ * GLSL ES 3.00 vertex shader for the giant 3D curved editorial typography ribbon
+ * floating behind the desktop vertical conveyor belt.
+ * - Outer left/right wings bend gently along a concave cylindrical arc and flare subtly in Y
+ *   to recreate deep studio lens curvature & editorial perspective behind the certificates.
+ */
+export const MARQUEE_WORD_VERTEX_SHADER = /* glsl */ `
+  uniform float uVelocity;
+  uniform float uTime;
+
+  out vec2 vUv;
+  out float vEdgeCurve;
+
+  void main() {
+    vUv = uv;
+    vec3 pos = position;
+
+    float nx = (uv.x - 0.5) * 2.0; // -1..1 across viewport width
+    float absX = abs(nx);
+    float curve2 = nx * nx;
+
+    // Gentle concave cylindrical wrap receding backward at outer edges + subtle lens bow
+    pos.z -= curve2 * 0.72;
+    pos.y *= (1.0 + curve2 * 0.24);
+    pos.y += curve2 * 0.045 * sin(uTime * 0.28 + nx * 1.4);
+    // Subtle kinetic shear when gliding vertically across the archive belt
+    pos.y += clamp(uVelocity, -1.0, 1.0) * nx * 0.06;
+
+    vEdgeCurve = absX;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+  }
+`;
+
+/**
+ * GLSL ES 3.00 fragment shader applying smooth optical depth-of-field blur (3px-5px equiv),
+ * delicate red-blue chromatic aberration fringing, and low atmospheric opacity so the
+ * giant wordmark rests naturally far behind the 3D card conveyor.
+ */
+export const MARQUEE_WORD_FRAGMENT_SHADER = /* glsl */ `
+  precision highp float;
+
+  uniform sampler2D uMap;
+  uniform float uOffsetU;
+  uniform float uTileScaleU;
+  uniform float uVelocity;
+  uniform float uBaseOpacity;
+  uniform float uIsLight;
+
+  in vec2 vUv;
+  in float vEdgeCurve;
+
+  out vec4 fragColor;
+
+  float sampleAlpha(vec2 uv) {
+    vec2 wrapped = vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0));
+    return texture(uMap, wrapped).a;
+  }
+
+  // Smooth isotropic 2D Gaussian blur (aspect-corrected for ~14.6:1 wide ribbon texture)
+  float sampleGaussian(vec2 uv, float rx, float ry) {
+    float sum = sampleAlpha(uv) * 0.20;
+    sum += (sampleAlpha(uv + vec2(rx, 0.0)) + sampleAlpha(uv - vec2(rx, 0.0))) * 0.11;
+    sum += (sampleAlpha(uv + vec2(0.0, ry)) + sampleAlpha(uv - vec2(0.0, ry))) * 0.11;
+    sum += (sampleAlpha(uv + vec2(rx * 0.72, ry * 0.72)) + sampleAlpha(uv - vec2(rx * 0.72, ry * 0.72))) * 0.075;
+    sum += (sampleAlpha(uv + vec2(rx * 0.72, -ry * 0.72)) + sampleAlpha(uv - vec2(rx * 0.72, -ry * 0.72))) * 0.075;
+    sum += (sampleAlpha(uv + vec2(rx * 1.9, 0.0)) + sampleAlpha(uv - vec2(rx * 1.9, 0.0))) * 0.04;
+    sum += (sampleAlpha(uv + vec2(0.0, ry * 1.9)) + sampleAlpha(uv - vec2(0.0, ry * 1.9))) * 0.04;
+    return sum / 0.99;
+  }
+
+  void main() {
+    float absVel = abs(clamp(uVelocity, -1.0, 1.0));
+    float uvX = (vUv.x - 0.5) * uTileScaleU + 0.5 + uOffsetU;
+    vec2 baseUv = vec2(uvX, vUv.y);
+
+    // Match visual blur radius in px horizontally and vertically (ribbon texture is ~14.6:1 wide)
+    float radiusPx = 0.0062 + vEdgeCurve * 0.0058 + absVel * 0.0048;
+    float rx = radiusPx * 0.125;
+    float ry = radiusPx * 1.35;
+
+    // Clean red-blue optical chromatic aberration along curved wings matching reference lens optics
+    float caX = (0.0014 + vEdgeCurve * 0.0020 + absVel * 0.0018);
+    float caY = (0.0024 + vEdgeCurve * 0.0032) * (vUv.x - 0.5) * -1.0;
+
+    float rAlpha = sampleGaussian(baseUv + vec2(caX, caY), rx, ry);
+    float gAlpha = sampleGaussian(baseUv, rx, ry);
+    float bAlpha = sampleGaussian(baseUv - vec2(caX, caY), rx, ry);
+
+    float maxCh = max(rAlpha, max(gAlpha, bAlpha));
+    if (maxCh < 0.003) discard;
+
+    // Gentle side vignette fades far-wing words into the horizon
+    float sideFade = 1.0 - smoothstep(0.78, 1.0, vEdgeCurve) * 0.45;
+    float alpha = maxCh * uBaseOpacity * sideFade;
+
+    float fringeR = clamp((rAlpha - gAlpha) * 2.5, 0.0, 1.0);
+    float fringeB = clamp((bAlpha - gAlpha) * 2.5, 0.0, 1.0);
+
+    vec3 finalRgb;
+    if (uIsLight > 0.5) {
+      // Light mode (#BFBFBF): deep charcoal core with subtle warm red / cool blue optical fringe
+      finalRgb = vec3(
+        mix(0.06, 0.68, fringeR) * (1.0 - fringeB * 0.45),
+        mix(0.06, 0.14, max(fringeR, fringeB) * 0.5),
+        mix(0.07, 0.72, fringeB) * (1.0 - fringeR * 0.45)
+      );
+    } else {
+      // Dark mode (#000000): clean silver core with vivid subtle amber-red / cyan-blue chromatic dispersion
+      finalRgb = vec3(
+        mix(0.92, 1.0, fringeR) - fringeB * 0.22,
+        mix(0.92, 0.86, max(fringeR, fringeB) * 0.5),
+        mix(0.94, 1.0, fringeB) - fringeR * 0.26
+      );
+    }
+
+    fragColor = vec4(clamp(finalRgb, 0.0, 1.0), alpha);
+  }
+`;
+
+/**
+ * Generates a crisp wide alpha-channel canvas strip containing each slide's giant wordmark
+ * evenly spaced in its own slot (0..N-1) for seamless horizontal GPU ribbon scrolling.
+ */
+export function renderBackgroundMarqueeCanvas(
+  words: readonly string[],
+  slotWidth = 1024,
+  height = 280
+): HTMLCanvasElement {
+  const safeWords = words.length > 0 ? words : ['ARCHIVE'];
+  const canvas = document.createElement('canvas');
+  canvas.width = slotWidth * safeWords.length;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const baseFontPx = Math.round(height * 0.72);
+  const fontFamily = '"Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  if ('letterSpacing' in ctx) {
+    (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${-Math.round(baseFontPx * 0.04)}px`;
+  }
+
+  for (let i = 0; i < safeWords.length; i += 1) {
+    const label = safeWords[i].toUpperCase();
+    const maxW = slotWidth * 0.76;
+    let fontSize = baseFontPx;
+    ctx.font = `500 ${fontSize}px ${fontFamily}`;
+    const measured = ctx.measureText(label).width;
+    if (measured > maxW && measured > 0) {
+      fontSize = Math.floor(fontSize * (maxW / measured));
+      ctx.font = `500 ${fontSize}px ${fontFamily}`;
+    }
+    const cx = i * slotWidth + slotWidth * 0.5;
+    ctx.fillText(label, cx, height * 0.52);
+  }
+
+  return canvas;
+}
+

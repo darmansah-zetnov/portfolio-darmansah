@@ -5,10 +5,12 @@ import {
   applyMomentumFriction,
   computeReleaseVelocitySlidesPerSec,
   computeVelocityTiltRad,
+  computeVerticalConveyorPose,
   computeWaveVelocityNorm,
   computeWeightedDragProgress,
   consumeWheelStep,
   createWheelAccumulatorState,
+  getDesktopConveyorCardWidth,
   normalizeWheelDeltaPx,
   predictMagneticSnapTarget,
   stepCriticallyDampedDetent,
@@ -183,4 +185,37 @@ test('velocity tilt stays strictly within ±1.5 degrees and matches hanging lag 
   assert.ok(Math.abs(computeVelocityTiltRad(1) + maxRad) < 1e-6);
   assert.equal(computeVelocityTiltRad(0), 0);
   assert.ok(Math.abs(computeVelocityTiltRad(-99)) <= maxRad + 1e-9);
+});
+
+test('desktop vertical conveyor sizing keeps upper and lower peeking cards visible inside 100vh', () => {
+  const w1440 = getDesktopConveyorCardWidth(1440, 900);
+  const h1440 = w1440 / (1414 / 1000);
+  assert.ok(w1440 >= 420 && w1440 <= 560);
+  assert.ok(h1440 <= 900 * 0.43);
+
+  const w1024 = getDesktopConveyorCardWidth(1024, 720);
+  assert.ok(w1024 >= 340 && w1024 <= 460);
+  assert.equal(w1024 % 2, 0);
+});
+
+test('vertical 3D conveyor flows bottom-to-top with symmetric receding tilts and fades smoothly before wrap', () => {
+  const cardH = 360;
+  const center = computeVerticalConveyorPose(0, cardH, 4);
+  assert.equal(center.yPx, 0);
+  assert.equal(center.rotateXRad, 0);
+  assert.equal(center.rotateZRad, 0);
+  assert.equal(center.scale, 1);
+  assert.equal(center.opacity, 1);
+
+  const above = computeVerticalConveyorPose(-1, cardH, 4);
+  const below = computeVerticalConveyorPose(1, cardH, 4);
+  assert.ok(above.yPx < 0 && below.yPx > 0);
+  assert.ok(Math.abs(above.yPx + below.yPx) < 1e-6);
+  // Upper card tilts top away (+rotateX); lower card tilts bottom away (-rotateX)
+  assert.ok(above.rotateXRad > 0 && below.rotateXRad < 0);
+  assert.ok(above.opacity > 0.75 && below.opacity > 0.75);
+  assert.ok(above.zIndex < center.zIndex && below.zIndex < center.zIndex);
+
+  const far = computeVerticalConveyorPose(1.9, cardH, 4);
+  assert.equal(far.opacity, 0);
 });

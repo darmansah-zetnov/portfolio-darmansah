@@ -10,6 +10,9 @@ import type { ThemeMode } from '../../context/ThemeContext';
 import {
   FLAG_FRAGMENT_SHADER,
   FLAG_VERTEX_SHADER,
+  MARQUEE_WORD_FRAGMENT_SHADER,
+  MARQUEE_WORD_VERTEX_SHADER,
+  renderBackgroundMarqueeCanvas,
   renderEngineeringEditorialCanvas,
 } from './webglFlagShaders';
 import { computeMonochromeFocus } from '../../audio/types';
@@ -28,6 +31,14 @@ import { subscribePageLifecycle } from '../../utils/pageLifecycle';
 export interface WebGLPanelPose {
   /** Exact horizontal pixel offset from carousel center. */
   xPx: number;
+  /** Optional vertical pixel offset from stage center (desktop vertical conveyor). */
+  yPx?: number;
+  /** Optional world-Z depth push in CSS px equivalent (desktop vertical conveyor). */
+  zOffsetPx?: number;
+  /** Optional Three.js X-axis tilt in radians (desktop vertical conveyor). */
+  rotateXRad?: number;
+  /** Optional Three.js Z-axis skew in radians (desktop vertical conveyor). */
+  rotateZRad?: number;
   /** Circular signed distance from active focus index (0 = center, ±1 = adjacent preview). */
   circularOffset: number;
   /** Scale factor (1.0 at center, 0.88 on adjacent previews). */
@@ -41,6 +52,8 @@ export interface WebGLPanelPose {
 export interface WebGLFlagStageHandle {
   /** Imperatively syncs all slide poses & kinetic velocity without React re-renders. */
   syncPanelPoses: (poses: readonly WebGLPanelPose[], dragVelocityNorm?: number) => void;
+  /** Imperatively syncs continuous carousel progress for 3D curved background marquee parallax. */
+  syncContinuousProgress?: (continuousProgress: number) => void;
   /** Injects an inertial impulse so programmatic transitions flex the paper sheets organically. */
   boostWave: (intensity?: number, direction?: number) => void;
   /** Marks active drag/momentum/transition state for the 3D curved-paper stage. */
@@ -55,6 +68,10 @@ interface WebGLFlagStageProps {
   visible: boolean;
   /** Enables idle breathing wave & kinetic response only after preloader curtain finishes. */
   idleEnabled?: boolean;
+  /** Horizontal (mobile <1024px) or full-viewport vertical 3D conveyor (desktop >=1024px). */
+  layoutMode?: 'horizontal' | 'vertical';
+  /** Optional words rendered on the curved 3D optical-blur ribbon behind desktop conveyor cards. */
+  backgroundWords?: readonly string[];
   initialActiveIndex?: number;
   onWebGLStatusChange?: (readyByIndex: boolean[], available: boolean) => void;
   onVelocityChange?: (velocityNorm: number) => void;
@@ -62,7 +79,9 @@ interface WebGLFlagStageProps {
 
 const BASE_CARD_ASPECT = 1414 / 1000;
 const FOV_DEG = 35;
+const VERTICAL_FOV_DEG = 50;
 const HALF_TAN = Math.tan(((FOV_DEG * 0.5) * Math.PI) / 180);
+const VERTICAL_HALF_TAN = Math.tan(((VERTICAL_FOV_DEG * 0.5) * Math.PI) / 180);
 
 /** Subtle ~5.5% inset leaving clean ~8-10px breathing room inside the stationary corner brackets. */
 const FLOATING_CARD_SCALE = 0.945;
@@ -160,6 +179,8 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
       theme,
       visible,
       idleEnabled = true,
+      layoutMode = 'horizontal',
+      backgroundWords,
       initialActiveIndex = 0,
       onWebGLStatusChange,
       onVelocityChange,
@@ -169,6 +190,11 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
     const mountRef = useRef<HTMLDivElement | null>(null);
     const itemsRef = useRef(items);
     itemsRef.current = items;
+
+    const backgroundWordsRef = useRef<readonly string[]>(backgroundWords ?? []);
+    backgroundWordsRef.current = backgroundWords ?? [];
+    const marqueeProgressRef = useRef<number>(initialActiveIndex);
+    const marqueeMatRef = useRef<THREE.ShaderMaterial | null>(null);
 
     const themeRef = useRef<ThemeMode>(theme);
     themeRef.current = theme;
@@ -183,6 +209,9 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
     const idleEnabledRef = useRef(idleEnabled);
     idleEnabledRef.current = idleEnabled;
     const idleBlendRef = useRef(idleEnabled ? 1 : 0);
+
+    const layoutModeRef = useRef<'horizontal' | 'vertical'>(layoutMode);
+    layoutModeRef.current = layoutMode;
 
     const onStatusRef = useRef(onWebGLStatusChange);
     onStatusRef.current = onWebGLStatusChange;
@@ -241,6 +270,10 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
             const prev = target[i];
             if (prev) {
               prev.xPx = next.xPx;
+              prev.yPx = next.yPx ?? 0;
+              prev.zOffsetPx = next.zOffsetPx ?? 0;
+              prev.rotateXRad = next.rotateXRad ?? 0;
+              prev.rotateZRad = next.rotateZRad ?? 0;
               prev.circularOffset = next.circularOffset;
               prev.scale = next.scale;
               prev.opacity = next.opacity;
@@ -269,6 +302,10 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
             m.targetVelocity = 0;
           }
           wakeLoopFnRef.current?.();
+        },
+        syncContinuousProgress(continuousProgress: number) {
+          marqueeProgressRef.current = continuousProgress;
+          motionRef.current.dirty = true;
         },
         boostWave(intensity = 1, direction = 1) {
           if (!idleEnabledRef.current) return;
@@ -402,6 +439,7 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
             uVelocity: { value: 0 },
             uDragPhase: { value: 0 },
             uWaveActive: { value: idleEnabledRef.current ? 1 : 0 },
+            uVerticalMode: { value: layoutModeRef.current === 'vertical' ? 1 : 0 },
             uOpacity: { value: isInitial ? 1 : 0 },
             uFocus: { value: isInitial ? 1 : 0 },
             uChroma: { value: idleEnabledRef.current ? IDLE_CHROMA : 0 },
@@ -417,6 +455,49 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
       }
 
       materialsRef.current = materials;
+
+      // Dedicated 3D curved horizontal background typography ribbon (desktop vertical conveyor only)
+      const marqueeWords = backgroundWordsRef.current;
+      const shouldMountMarquee = layoutModeRef.current === 'vertical' && marqueeWords.length > 0;
+      const marqueeWordCount = Math.max(1, marqueeWords.length);
+      let marqueeGeo: THREE.PlaneGeometry | null = null;
+      let marqueeMat: THREE.ShaderMaterial | null = null;
+      let marqueeMesh: THREE.Mesh | null = null;
+      let marqueeTex: THREE.CanvasTexture | null = null;
+
+      if (shouldMountMarquee) {
+        marqueeGeo = new THREE.PlaneGeometry(1.0, 1.0, 48, 8);
+        marqueeMat = new THREE.ShaderMaterial({
+          glslVersion: THREE.GLSL3,
+          vertexShader: MARQUEE_WORD_VERTEX_SHADER,
+          fragmentShader: MARQUEE_WORD_FRAGMENT_SHADER,
+          transparent: true,
+          blending: THREE.CustomBlending,
+          blendEquation: THREE.AddEquation,
+          blendSrc: THREE.OneFactor,
+          blendDst: THREE.OneMinusSrcAlphaFactor,
+          blendEquationAlpha: THREE.AddEquation,
+          blendSrcAlpha: THREE.OneFactor,
+          blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+          depthTest: false,
+          depthWrite: false,
+          uniforms: {
+            uMap: { value: placeholderTex },
+            uOffsetU: { value: (marqueeProgressRef.current + 0.5) / marqueeWordCount - 0.5 },
+            uTileScaleU: { value: 1.38 / marqueeWordCount },
+            uVelocity: { value: 0 },
+            uTime: { value: 0 },
+            uBaseOpacity: { value: themeRef.current === 'light' ? 0.22 : 0.30 },
+            uIsLight: { value: themeRef.current === 'light' ? 1 : 0 },
+          },
+        });
+        marqueeMesh = new THREE.Mesh(marqueeGeo, marqueeMat);
+        marqueeMesh.frustumCulled = false;
+        marqueeMesh.renderOrder = -100;
+        marqueeMesh.visible = false;
+        scene.add(marqueeMesh);
+        marqueeMatRef.current = marqueeMat;
+      }
 
       let disposed = false;
       let contextLost = false;
@@ -469,6 +550,39 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
       if (hasEditorial) {
         const token = ++editorialGenTokenRef.current;
         void loadEditorialForTheme(themeRef.current, token);
+      }
+
+      if (shouldMountMarquee && marqueeMat && marqueeMesh) {
+        const initMarqueeTexture = async () => {
+          if (typeof document !== 'undefined' && document.fonts?.ready) {
+            try {
+              await document.fonts.ready;
+            } catch {
+              // Proceed with fallback font metrics
+            }
+          }
+          if (disposed || !marqueeMat || !marqueeMesh) return;
+          const safeMaxTex = Math.min(4096, maxTextureSize);
+          const slotW = Math.max(512, Math.floor(safeMaxTex / marqueeWordCount));
+          const marqueeCanvas = renderBackgroundMarqueeCanvas(marqueeWords, slotW, 280);
+          const nextMarqueeTex = new THREE.CanvasTexture(marqueeCanvas);
+          nextMarqueeTex.wrapS = THREE.RepeatWrapping;
+          nextMarqueeTex.wrapT = THREE.ClampToEdgeWrapping;
+          nextMarqueeTex.generateMipmaps = false;
+          nextMarqueeTex.minFilter = THREE.LinearFilter;
+          nextMarqueeTex.magFilter = THREE.LinearFilter;
+          nextMarqueeTex.needsUpdate = true;
+          eagerUploadTexture(renderer, nextMarqueeTex, contextLost);
+          if (marqueeTex && marqueeTex !== nextMarqueeTex) {
+            marqueeTex.dispose();
+          }
+          marqueeTex = nextMarqueeTex;
+          marqueeMat.uniforms.uMap.value = nextMarqueeTex;
+          marqueeMesh.visible = true;
+          motionRef.current.dirty = true;
+          wakeLoopFnRef.current?.();
+        };
+        void initMarqueeTexture();
       }
 
       currentItems.forEach((item, idx) => {
@@ -551,14 +665,29 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
         const stageW = Math.max(1, Math.round(rect.width || window.innerWidth));
         const stageH = Math.max(1, Math.round(rect.height || dimsRef.current.stageHeightPx));
         const baseCardH = Math.max(1, dimsRef.current.panelWidthPx / BASE_CARD_ASPECT);
+        const isVert = layoutModeRef.current === 'vertical';
+        const activeFov = isVert ? VERTICAL_FOV_DEG : FOV_DEG;
+        const activeHalfTan = isVert ? VERTICAL_HALF_TAN : HALF_TAN;
 
         renderer.setSize(stageW, stageH, false);
+        camera.fov = activeFov;
         camera.aspect = stageW / stageH;
 
         const visibleWorldH = (stageH / baseCardH) * CAMERA_MARGIN_SCALE;
-        camera.position.set(0, 0, visibleWorldH / (2 * HALF_TAN));
+        const camZ = visibleWorldH / (2 * activeHalfTan);
+        camera.position.set(0, 0, camZ);
         camera.lookAt(0, 0, 0);
         camera.updateProjectionMatrix();
+
+        // Scale the curved marquee plane cleanly behind the vertical conveyor belt
+        if (marqueeMesh) {
+          const marqueeZ = -1.65;
+          const distToCam = camZ - marqueeZ;
+          const visibleHAtZ = 2 * distToCam * activeHalfTan;
+          const visibleWAtZ = visibleHAtZ * camera.aspect;
+          marqueeMesh.position.set(0, 0, marqueeZ);
+          marqueeMesh.scale.set(visibleWAtZ * 1.12, visibleHAtZ * 0.42, 1);
+        }
 
         motionRef.current.dirty = true;
         wakeLoopFnRef.current?.();
@@ -758,6 +887,7 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
           }
 
           // Scale visual mesh ~5.5% smaller inside stationary viewfinder brackets so wavy edges float cleanly
+          const isVertical = layoutModeRef.current === 'vertical';
           const itemAspect = itemAspects[i] || BASE_CARD_ASPECT;
           const heightScale = BASE_CARD_ASPECT / itemAspect;
           const finalScale = pose.scale * FLOATING_CARD_SCALE;
@@ -767,11 +897,18 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
               effectiveAbsWaveVel < 0.002 &&
               Math.abs(m.tiltRad) < 0.0002);
           const snappedX = isFullyAtRest ? snapToDevicePixel(pose.xPx, dpr) : pose.xPx;
+          // Three.js +Y is up; DOM CSS +Y is down, so negate yPx cleanly
+          const rawY = pose.yPx ?? 0;
+          const snappedY = isFullyAtRest ? snapToDevicePixel(rawY, dpr) : rawY;
+          const worldZ = (pose.zOffsetPx ?? 0) * pxToWorld + pose.zIndex * 0.0005;
 
           mesh.visible = true;
-          mesh.position.set(snappedX * pxToWorld, 0, pose.zIndex * 0.0005);
+          mesh.position.set(snappedX * pxToWorld, -snappedY * pxToWorld, worldZ);
           mesh.scale.set(finalScale, finalScale * heightScale, 1);
-          mesh.rotation.z = m.tiltRad;
+          mesh.rotation.x = pose.rotateXRad ?? 0;
+          mesh.rotation.z = isVertical
+            ? (pose.rotateZRad ?? 0) + m.tiltRad * 0.45
+            : m.tiltRad;
           mesh.renderOrder = pose.zIndex;
 
           const absD = Math.abs(pose.circularOffset);
@@ -789,10 +926,23 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
           mat.uniforms.uVelocity.value = effectiveWaveVel;
           mat.uniforms.uDragPhase.value = m.dragPhase;
           mat.uniforms.uWaveActive.value = spatialWeight;
+          mat.uniforms.uVerticalMode.value = isVertical ? 1 : 0;
           mat.uniforms.uOpacity.value = pose.opacity;
           mat.uniforms.uFocus.value = focus;
           mat.uniforms.uChroma.value = chroma;
           mat.uniforms.uSoftness.value = REST_SOFTNESS;
+        }
+
+        // Sync giant curved background typography ribbon 1:1 with continuous carousel progress
+        if (marqueeMat && marqueeMesh && marqueeTex) {
+          const wrappedProg =
+            ((marqueeProgressRef.current % marqueeWordCount) + marqueeWordCount) % marqueeWordCount;
+          marqueeMat.uniforms.uOffsetU.value = (wrappedProg + 0.5) / marqueeWordCount - 0.5;
+          marqueeMat.uniforms.uVelocity.value = effectiveWaveVel;
+          marqueeMat.uniforms.uTime.value = elapsedTime;
+          marqueeMat.uniforms.uIsLight.value = themeRef.current === 'light' ? 1 : 0;
+          marqueeMat.uniforms.uBaseOpacity.value = themeRef.current === 'light' ? 0.22 : 0.30;
+          marqueeMesh.visible = true;
         }
 
         try {
@@ -879,6 +1029,9 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
         loadedTextures.forEach((tex) => tex.dispose());
         editorialTextures.forEach((tex) => tex.dispose());
         editorialTextures.clear();
+        marqueeTex?.dispose();
+        marqueeMat?.dispose();
+        marqueeGeo?.dispose();
         placeholderTex.dispose();
         materials.forEach((mat) => mat.dispose());
         geometry.dispose();
@@ -891,6 +1044,7 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
 
         rendererRef.current = null;
         materialsRef.current = [];
+        marqueeMatRef.current = null;
         syncSizeFnRef.current = null;
         wakeLoopFnRef.current = null;
         emitStatusRef.current = null;
@@ -910,6 +1064,12 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
 
     // Regenerate the procedural Engineering editorial plate texture cleanly when Light/Dark theme toggles
     useEffect(() => {
+      if (marqueeMatRef.current) {
+        marqueeMatRef.current.uniforms.uIsLight.value = theme === 'light' ? 1 : 0;
+        marqueeMatRef.current.uniforms.uBaseOpacity.value = theme === 'light' ? 0.22 : 0.30;
+        motionRef.current.dirty = true;
+        wakeLoopFnRef.current?.();
+      }
       if (typeof window === 'undefined') return;
       const renderer = rendererRef.current;
       const materials = materialsRef.current;
@@ -990,15 +1150,21 @@ export const WebGLFlagStage = forwardRef<WebGLFlagStageHandle, WebGLFlagStagePro
 
     useEffect(() => {
       syncSizeFnRef.current?.();
-    }, [panelWidthPx, evenStageHeightPx]);
+    }, [panelWidthPx, evenStageHeightPx, layoutMode]);
 
+    const isVertical = layoutMode === 'vertical';
     return (
       <div
         ref={mountRef}
         aria-hidden="true"
         data-testid="webgl-flag-stage"
-        className="pointer-events-none absolute left-0 right-0 top-1/2 z-[102] -translate-y-1/2 border-0 bg-transparent shadow-none outline-none"
-        style={{ height: `${evenStageHeightPx}px` }}
+        data-layout-mode={layoutMode}
+        className={
+          isVertical
+            ? 'pointer-events-none fixed inset-0 z-[10] border-0 bg-transparent shadow-none outline-none'
+            : 'pointer-events-none absolute left-0 right-0 top-1/2 z-[102] -translate-y-1/2 border-0 bg-transparent shadow-none outline-none'
+        }
+        style={isVertical ? { height: '100dvh', width: '100vw' } : { height: `${evenStageHeightPx}px` }}
       />
     );
   }

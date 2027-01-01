@@ -33,10 +33,12 @@ import {
   CAROUSEL_PHYSICS,
   applyMomentumFriction,
   computeReleaseVelocitySlidesPerSec,
+  computeVerticalConveyorPose,
   computeWaveVelocityNorm,
   computeWeightedDragProgress,
   consumeWheelStep,
   createWheelAccumulatorState,
+  getDesktopConveyorCardWidth,
   normalizeWheelDeltaPx,
   predictMagneticSnapTarget,
   stepCriticallyDampedDetent,
@@ -96,6 +98,9 @@ interface ShowcaseEntry {
   categoryIndex: number;
   indexLabel: LocalizedText;
   indexMeta: string;
+  marqueeLabel: string;
+  outerMetaTopLeft: LocalizedText;
+  outerMetaBottomRight: LocalizedText;
   item: AchievementItem;
   title: LocalizedText;
   description: LocalizedText;
@@ -112,6 +117,9 @@ function buildShowcaseEntries(): ShowcaseEntry[] {
     achievementId: string;
     categoryIndex: number;
     copyKey: keyof typeof HOMEPAGE_SHOWCASE_COPY;
+    marqueeLabel: string;
+    outerMetaTopLeft: LocalizedText;
+    outerMetaBottomRight: LocalizedText;
     captionOverride?: {
       title: LocalizedText;
       description: LocalizedText;
@@ -122,18 +130,27 @@ function buildShowcaseEntries(): ShowcaseEntry[] {
       achievementId: 'jcl-best-outlet-head',
       categoryIndex: 0,
       copyKey: 'leadership',
+      marqueeLabel: 'LEADERSHIP',
+      outerMetaTopLeft: { en: 'OPERATIONAL LEAD', id: 'PEMIMPIN OPERASI' },
+      outerMetaBottomRight: { en: 'STORE MANAGEMENT', id: 'MANAJEMEN TOKO' },
     },
     {
       id: 'innovation-finalist',
       achievementId: 'ai-talent-hub-finalist',
       categoryIndex: 1,
       copyKey: 'innovation',
+      marqueeLabel: 'INNOVATION',
+      outerMetaTopLeft: { en: 'AI TALENT HUB', id: 'AI TALENT HUB' },
+      outerMetaBottomRight: { en: 'PROTOTYPE & VR', id: 'PROTOTIPE & VR' },
     },
     {
       id: 'innovation-telkom',
       achievementId: 'telkom-ai-talent-hub',
       categoryIndex: 1,
       copyKey: 'innovation',
+      marqueeLabel: 'TALENT HUB',
+      outerMetaTopLeft: { en: 'AI TALENT HUB', id: 'AI TALENT HUB' },
+      outerMetaBottomRight: { en: 'AI DEVELOPMENT', id: 'PENGEMBANGAN AI' },
       captionOverride: HOMEPAGE_TELKOM_CERTIFICATE_COPY,
     },
     {
@@ -141,6 +158,9 @@ function buildShowcaseEntries(): ShowcaseEntry[] {
       achievementId: 'engineering-systems-structure',
       categoryIndex: 2,
       copyKey: 'engineering',
+      marqueeLabel: 'ENGINEERING',
+      outerMetaTopLeft: { en: 'CYBERSECURITY TRACK', id: 'JALUR CYBERSECURITY' },
+      outerMetaBottomRight: { en: 'SYSTEMS & SECURITY', id: 'SISTEM & KEAMANAN' },
     },
   ];
 
@@ -154,6 +174,9 @@ function buildShowcaseEntries(): ShowcaseEntry[] {
       categoryIndex: spec.categoryIndex,
       indexLabel: copy.indexLabel,
       indexMeta: copy.indexMeta,
+      marqueeLabel: spec.marqueeLabel,
+      outerMetaTopLeft: spec.outerMetaTopLeft,
+      outerMetaBottomRight: spec.outerMetaBottomRight,
       item,
       title: spec.captionOverride?.title ?? copy.title,
       description: spec.captionOverride?.description ?? copy.description,
@@ -163,6 +186,7 @@ function buildShowcaseEntries(): ShowcaseEntry[] {
 }
 
 const SHOWCASE_ENTRIES: ShowcaseEntry[] = buildShowcaseEntries();
+const DESKTOP_MARQUEE_WORDS: readonly string[] = SHOWCASE_ENTRIES.map((entry) => entry.marqueeLabel);
 
 function findFirstSlideIndexForCategory(categoryIndex: number): number {
   const idx = SHOWCASE_ENTRIES.findIndex((entry) => entry.categoryIndex === categoryIndex);
@@ -342,11 +366,20 @@ export function CertificateGallery({
 
   const [activeIndex, setActiveIndex] = useState(startSlideIndex);
   const [isSyncingReturnFocus, setIsSyncingReturnFocus] = useState(initialFocusIndex >= 0);
-  const [panelWidthPx, setPanelWidthPx] = useState<number>(() =>
-    typeof window !== 'undefined'
-      ? roundToEvenPx(getGalleryWaveConfig(window.innerWidth, window.innerHeight).panelWidthPx)
-      : 660
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : false
   );
+  const isDesktopRef = useRef(isDesktop);
+  isDesktopRef.current = isDesktop;
+  const [panelWidthPx, setPanelWidthPx] = useState<number>(() => {
+    if (typeof window === 'undefined') return 520;
+    if (window.innerWidth >= 1024) {
+      return getDesktopConveyorCardWidth(window.innerWidth, window.innerHeight);
+    }
+    return roundToEvenPx(getGalleryWaveConfig(window.innerWidth, window.innerHeight).panelWidthPx);
+  });
+  const panelWidthPxRef = useRef(panelWidthPx);
+  panelWidthPxRef.current = panelWidthPx;
   const [reducedMotion, setReducedMotion] = useState<boolean>(prefersReducedMotionNow);
   const webglAvailableRef = useRef(false);
   const webglAllReadyRef = useRef(false);
@@ -382,7 +415,18 @@ export function CertificateGallery({
     const onChange = () => setReducedMotion(mq.matches);
     onChange();
     mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
+
+    const desktopMq = window.matchMedia('(min-width: 1024px)');
+    const onDesktopChange = () => {
+      setIsDesktop(desktopMq.matches);
+    };
+    onDesktopChange();
+    desktopMq.addEventListener('change', onDesktopChange);
+
+    return () => {
+      mq.removeEventListener('change', onChange);
+      desktopMq.removeEventListener('change', onDesktopChange);
+    };
   }, []);
 
   /**
@@ -756,12 +800,15 @@ export function CertificateGallery({
       !reducedMotion &&
       certIntroPhaseRef.current !== 'hidden';
 
+    const desktopMode = isDesktopRef.current;
+    const currentCardW = desktopMode ? panelWidthPxRef.current : config.panelWidthPx;
+    const currentCardH = Math.max(180, currentCardW / (1414 / 1000));
+
     for (let i = 0; i < TOTAL_SLIDES; i += 1) {
       const posEl = panelRefs.current[i];
       const scaleEl = scaleRefs.current[i];
       const visualEl = visualRefs.current[i];
       const plateEl = plateVisualRefs.current[i];
-      const pose = computeGalleryPanelPose(i, continuousProgress, config, TOTAL_SLIDES);
       const d = wrapCircularOffset(i - continuousProgress, TOTAL_SLIDES);
       const absD = Math.abs(d);
       const nearT = Math.min(1, absD);
@@ -770,6 +817,45 @@ export function CertificateGallery({
       const visual = computeCertificateVisualState(d, TOTAL_SLIDES, prevAbsD);
       prevAbsOffsetsRef.current[i] = absD;
 
+      if (desktopMode) {
+        const vPose = computeVerticalConveyorPose(d, currentCardH, TOTAL_SLIDES);
+        const snappedY = snapToDevicePixel(vPose.yPx, dpr);
+
+        if (posEl) {
+          const ty = motionActive ? vPose.yPx.toFixed(2) : String(snappedY);
+          posEl.style.transform = `translate3d(-50%, -50%, 0) translate3d(0px, ${ty}px, 0px)`;
+          posEl.style.willChange = 'transform';
+          posEl.style.zIndex = String(vPose.zIndex);
+          posEl.style.pointerEvents = vPose.opacity > 0.25 ? 'auto' : 'none';
+        }
+        if (scaleEl) {
+          scaleEl.style.transform = vPose.scale === 1 ? 'none' : `scale(${vPose.scale.toFixed(4)})`;
+        }
+        if (visualEl) {
+          visualEl.style.opacity = absD < 0.01 ? '1' : vPose.opacity.toFixed(4);
+          visualEl.style.filter = absD < 0.08 ? 'none' : 'grayscale(100%)';
+          visualEl.setAttribute('data-visual-state', visual.lifecycle);
+        }
+        if (plateEl) {
+          plateEl.style.opacity =
+            hideHtmlForWebGL && webglReadyByIndexRef.current[i] ? '0' : '1';
+        }
+
+        webglPoses.push({
+          xPx: 0,
+          yPx: vPose.yPx,
+          zOffsetPx: vPose.zOffsetPx,
+          rotateXRad: vPose.rotateXRad,
+          rotateZRad: vPose.rotateZRad,
+          circularOffset: d,
+          scale: vPose.scale,
+          opacity: vPose.opacity,
+          zIndex: vPose.zIndex,
+        });
+        continue;
+      }
+
+      const pose = computeGalleryPanelPose(i, continuousProgress, config, TOTAL_SLIDES);
       const displayScale =
         absD < 0.001
           ? 1
@@ -794,8 +880,6 @@ export function CertificateGallery({
       }
 
       // Layer 3: Image appearance wrapper owns ONLY continuous opacity & pure grayscale filter.
-      // Hit layers (<Link>/<button>) stay inside visualEl at full focusable visibility; only the
-      // inner HTML plate sibling fades out when WebGL renders that slide's textured 3D mesh.
       if (visualEl) {
         visualEl.style.opacity = visual.lifecycle === 'active' ? '1' : visual.opacity.toFixed(4);
         visualEl.style.filter = visual.filter;
@@ -814,6 +898,10 @@ export function CertificateGallery({
         opacity: visual.opacity,
         zIndex: pose.zIndex,
       });
+    }
+
+    if (desktopMode) {
+      webglStageRef.current?.syncContinuousProgress?.(continuousProgress);
     }
 
     webglStageRef.current?.setMotionActive(motionActive);
@@ -1041,15 +1129,21 @@ export function CertificateGallery({
       renderCarousel(progressRef.current);
     }
     syncIndicatorToCurrentLayout();
-  }, [panelWidthPx, reducedMotion, renderCarousel, syncIndicatorToCurrentLayout]);
+  }, [isDesktop, panelWidthPx, reducedMotion, renderCarousel, syncIndicatorToCurrentLayout]);
 
   // Responsive layout & exact certificate width sync + cleanup on unmount
   useEffect(() => {
     const syncLayout = () => {
       if (typeof window === 'undefined') return;
       const { width, height } = measureContainerSize();
-      const cfg = getGalleryWaveConfig(width, height);
-      const nextWidth = roundToEvenPx(cfg.panelWidthPx);
+      const vw = typeof window !== 'undefined' ? window.innerWidth : width;
+      const vh = typeof window !== 'undefined' ? window.innerHeight : height;
+      const desktopNow = vw >= 1024;
+      isDesktopRef.current = desktopNow;
+      const nextWidth = desktopNow
+        ? getDesktopConveyorCardWidth(vw, vh)
+        : roundToEvenPx(getGalleryWaveConfig(width, height).panelWidthPx);
+      panelWidthPxRef.current = nextWidth;
       setPanelWidthPx(nextWidth);
       if (!reducedMotion) {
         renderCarousel(progressRef.current);
@@ -1088,6 +1182,7 @@ export function CertificateGallery({
     };
   }, [
     cancelActiveDrag,
+    isDesktop,
     measureContainerSize,
     reducedMotion,
     renderCarousel,
@@ -1103,7 +1198,7 @@ export function CertificateGallery({
     });
     observer.observe(listEl);
     return () => observer.disconnect();
-  }, [reducedMotion, syncIndicatorToCurrentLayout]);
+  }, [isDesktop, reducedMotion, syncIndicatorToCurrentLayout]);
 
   // Reposition the single barcode indicator whenever activeIndex changes outside an active transition
   // (avoids overwriting animateToProgress's synchronized indicator glide mid-flight at |d| = 0.5)
@@ -1272,8 +1367,14 @@ export function CertificateGallery({
       }
 
       const { width, height } = measureContainerSize();
-      const cfg = getGalleryWaveConfig(width, height);
-      setPanelWidthPx(roundToEvenPx(cfg.panelWidthPx));
+      const vw = typeof window !== 'undefined' ? window.innerWidth : width;
+      const vh = typeof window !== 'undefined' ? window.innerHeight : height;
+      const nextWidth =
+        vw >= 1024
+          ? getDesktopConveyorCardWidth(vw, vh)
+          : roundToEvenPx(getGalleryWaveConfig(width, height).panelWidthPx);
+      panelWidthPxRef.current = nextWidth;
+      setPanelWidthPx(nextWidth);
 
       const commitFinalState = () => {
         if (cancelled) return;
@@ -1523,10 +1624,11 @@ export function CertificateGallery({
     };
   }, [navigateToIndex, ready, reducedMotion, renderCarousel, renderIndicatorDom, setInteractionVelocity]);
 
-  // Non-passive wheel/trackpad handler with normalized accumulation & cooldown so each scroll advances strictly 1 card
+  // Non-passive wheel/trackpad handler attached to entire stage on desktop (>=1024px)
+  // so scrolling anywhere on screen glides the vertical 3D conveyor 1 card at a time.
   useEffect(() => {
-    const trackEl = trackRef.current;
-    if (!trackEl || reducedMotion) return;
+    const wheelTarget = isDesktop ? stageRef.current : trackRef.current;
+    if (!wheelTarget || reducedMotion) return;
 
     const handleWheel = (event: WheelEvent) => {
       if (isSyncingReturnFocusRef.current || certIntroPhaseRef.current !== 'done') return;
@@ -1557,7 +1659,7 @@ export function CertificateGallery({
       targetProgressRef.current = snapTarget;
       intendedTargetIndexRef.current = snapIndex;
 
-      // Subtle directional impulse flexes the bottom wave gracefully on each detent notch
+      // Subtle directional impulse flexes the sheet wave gracefully on each detent notch
       detentVelocityRef.current = stepDir * CAROUSEL_PHYSICS.wheelStepImpulseVelocity;
       smoothVelRef.current = detentVelocityRef.current;
       webglStageRef.current?.boostWave(0.62, stepDir);
@@ -1568,13 +1670,13 @@ export function CertificateGallery({
       }
     };
 
-    trackEl.addEventListener('wheel', handleWheel, { passive: false });
+    wheelTarget.addEventListener('wheel', handleWheel, { passive: false });
     return () => {
-      trackEl.removeEventListener('wheel', handleWheel);
+      wheelTarget.removeEventListener('wheel', handleWheel);
     };
-  }, [reducedMotion, triggerCardClick]);
+  }, [isDesktop, reducedMotion, triggerCardClick]);
 
-  // Weighted pointer drag and touch swipe with horizontal axis lock & critically damped magnetic detent
+  // Weighted pointer drag and touch swipe: vertical Y on desktop (>=1024px), horizontal X on mobile
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (reducedMotion || certIntroPhaseRef.current !== 'done' || event.button !== 0) return;
     pointerDownRef.current = true;
@@ -1583,7 +1685,7 @@ export function CertificateGallery({
     didDragRef.current = false;
     dragStartXRef.current = event.clientX;
     dragStartYRef.current = event.clientY;
-    lastMoveXRef.current = event.clientX;
+    lastMoveXRef.current = isDesktopRef.current ? event.clientY : event.clientX;
     lastMoveTimeRef.current = performance.now();
     velocityXRef.current = 0;
     lastSoundSlideRef.current = null;
@@ -1594,17 +1696,27 @@ export function CertificateGallery({
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!pointerDownRef.current || reducedMotion || certIntroPhaseRef.current !== 'done') return;
 
+    const desktopMode = isDesktopRef.current;
     const dx = event.clientX - dragStartXRef.current;
     const dy = event.clientY - dragStartYRef.current;
 
     if (dragLockedAxisRef.current === 'none') {
       if (Math.hypot(dx, dy) < 8) return;
-      if (Math.abs(dy) > Math.abs(dx)) {
+      if (desktopMode) {
+        if (Math.abs(dx) > Math.abs(dy) * 1.4) {
+          dragLockedAxisRef.current = 'x';
+          pointerDownRef.current = false;
+          return;
+        }
         dragLockedAxisRef.current = 'y';
-        pointerDownRef.current = false;
-        return;
+      } else {
+        if (Math.abs(dy) > Math.abs(dx)) {
+          dragLockedAxisRef.current = 'y';
+          pointerDownRef.current = false;
+          return;
+        }
+        dragLockedAxisRef.current = 'x';
       }
-      dragLockedAxisRef.current = 'x';
       isDraggingRef.current = true;
       isMomentumActiveRef.current = true;
       isManualDragMomentumRef.current = false;
@@ -1620,20 +1732,22 @@ export function CertificateGallery({
       event.currentTarget.setPointerCapture?.(event.pointerId);
     }
 
-    if (dragLockedAxisRef.current !== 'x') return;
+    if (desktopMode ? dragLockedAxisRef.current !== 'y' : dragLockedAxisRef.current !== 'x') return;
 
     const now = performance.now();
     const dt = Math.max(4, now - lastMoveTimeRef.current);
-    const instantVx = (event.clientX - lastMoveXRef.current) / dt;
-    // Smooth pointer velocity to filter noisy high-frequency touch deltas without losing flick feel
-    velocityXRef.current = velocityXRef.current * 0.35 + instantVx * 0.65;
-    lastMoveXRef.current = event.clientX;
+    const axisCoord = desktopMode ? event.clientY : event.clientX;
+    const instantVel = (axisCoord - lastMoveXRef.current) / dt;
+    velocityXRef.current = velocityXRef.current * 0.35 + instantVel * 0.65;
+    lastMoveXRef.current = axisCoord;
     lastMoveTimeRef.current = now;
 
+    const dragSpanPx = desktopMode ? Math.max(220, panelWidthPx / (1414 / 1000)) : panelWidthPx;
+    const deltaPx = desktopMode ? dy : dx;
     targetProgressRef.current = computeWeightedDragProgress(
       dragStartProgressRef.current,
-      dx,
-      panelWidthPx
+      deltaPx,
+      dragSpanPx
     );
     isMomentumActiveRef.current = true;
   };
@@ -1654,10 +1768,13 @@ export function CertificateGallery({
     isDraggingRef.current = false;
     dragLockedAxisRef.current = 'none';
 
+    const dragSpanPx = isDesktopRef.current
+      ? Math.max(220, panelWidthPx / (1414 / 1000))
+      : panelWidthPx;
     const releaseVel = computeReleaseVelocitySlidesPerSec({
       pointerVelocityXPxPerMs: velocityXRef.current,
       smoothedSlideVelocity: smoothVelRef.current,
-      panelWidthPx,
+      panelWidthPx: dragSpanPx,
       msSinceLastMove: performance.now() - lastMoveTimeRef.current,
     });
     const snapTarget = predictMagneticSnapTarget({
@@ -1856,9 +1973,22 @@ export function CertificateGallery({
                     ref={(el) => {
                       leftLabelRefs.current[rowIdx] = el;
                     }}
-                    className="type-meta flex h-full items-center whitespace-nowrap px-1.5 text-left text-[10.5px] font-normal leading-none tracking-[0.06em] will-change-transform sm:px-2 sm:text-[11px]"
+                    className="type-meta flex h-full items-center gap-1.5 whitespace-nowrap px-1.5 text-left text-[10.5px] font-normal leading-none tracking-[0.06em] will-change-transform sm:px-2 sm:text-[11px]"
                   >
-                    {getAchievementText(category.indexLabel, language)}
+                    <span>{getAchievementText(category.indexLabel, language)}</span>
+                    {isDesktop && isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-[9px] items-center gap-[1.5px] opacity-80"
+                      >
+                        <span className={`h-full w-[1px] ${isLight ? 'bg-[#171717]' : 'bg-[#F2F2F2]'}`} />
+                        <span className={`h-full w-[2px] ${isLight ? 'bg-[#171717]' : 'bg-[#F2F2F2]'}`} />
+                        <span className={`h-full w-[1px] ${isLight ? 'bg-[#171717]' : 'bg-[#F2F2F2]'}`} />
+                        <span className={`h-full w-[1px] ${isLight ? 'bg-[#171717]' : 'bg-[#F2F2F2]'}`} />
+                        <span className={`h-full w-[2.5px] ${isLight ? 'bg-[#171717]' : 'bg-[#F2F2F2]'}`} />
+                        <span className={`h-full w-[1px] ${isLight ? 'bg-[#171717]' : 'bg-[#F2F2F2]'}`} />
+                      </span>
+                    )}
                   </span>
 
                   <span
@@ -1882,9 +2012,22 @@ export function CertificateGallery({
                   className="pointer-events-none absolute inset-0 z-20 flex h-full w-full items-center justify-between gap-2 will-change-transform"
                 >
                   <span
-                    className={`type-meta flex h-full items-center whitespace-nowrap px-1.5 text-left text-[10.5px] font-normal leading-none tracking-[0.06em] sm:px-2 sm:text-[11px] ${invertedCapClass}`}
+                    className={`type-meta flex h-full items-center gap-1.5 whitespace-nowrap px-1.5 text-left text-[10.5px] font-normal leading-none tracking-[0.06em] sm:px-2 sm:text-[11px] ${invertedCapClass}`}
                   >
-                    {getAchievementText(category.indexLabel, language)}
+                    <span>{getAchievementText(category.indexLabel, language)}</span>
+                    {isDesktop && isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-[9px] items-center gap-[1.5px] opacity-90"
+                      >
+                        <span className={`h-full w-[1px] ${isLight ? 'bg-[#F2F2F2]' : 'bg-[#080808]'}`} />
+                        <span className={`h-full w-[2px] ${isLight ? 'bg-[#F2F2F2]' : 'bg-[#080808]'}`} />
+                        <span className={`h-full w-[1px] ${isLight ? 'bg-[#F2F2F2]' : 'bg-[#080808]'}`} />
+                        <span className={`h-full w-[1px] ${isLight ? 'bg-[#F2F2F2]' : 'bg-[#080808]'}`} />
+                        <span className={`h-full w-[2.5px] ${isLight ? 'bg-[#F2F2F2]' : 'bg-[#080808]'}`} />
+                        <span className={`h-full w-[1px] ${isLight ? 'bg-[#F2F2F2]' : 'bg-[#080808]'}`} />
+                      </span>
+                    )}
                   </span>
 
                   <span
@@ -1964,8 +2107,226 @@ export function CertificateGallery({
     );
   }
 
+  const desktopCounterLabel = `${String(activeIndex + 1).padStart(2, '0')} / ${String(TOTAL_SLIDES).padStart(2, '0')}`;
+  const sideMetaColor = isLight ? 'text-[#454545]' : 'text-[#9A9A9A]';
+
+  // Desktop (>= 1024px): Reference 3-column asymmetrical 100vh Vertical 3D Conveyor
+  if (isDesktop) {
+    return (
+      <section
+        key="vertical-desktop"
+        ref={stageRef}
+        aria-roledescription="carousel"
+        aria-label={language === 'id' ? 'Showcase Pencapaian' : 'Achievement Showcase'}
+        data-active-achievement-id={activeItem.id}
+        data-active-category={activeItem.category}
+        data-active-index={activeIndex}
+        data-layout-mode="vertical-desktop"
+        data-sync-state={isSyncingReturnFocus ? 'syncing' : 'settled'}
+        tabIndex={-1}
+        onKeyDown={handleKeyDown}
+        className={`relative isolate z-0 h-screen max-h-[100dvh] w-full overflow-hidden overscroll-none focus:outline-none ${
+          frameOverlayActive ? '' : 'transition-opacity duration-[400ms] ease-out'
+        } ${isStageVisible ? 'opacity-100' : 'opacity-0'}`}
+      >
+        {/* Layer 1: Full-viewport Three.js WebGL 3D vertical archive conveyor + curved optical-blur marquee ribbon */}
+        <WebGLFlagStage
+          ref={webglStageRef}
+          items={SHOWCASE_ITEMS}
+          panelWidthPx={panelWidthPx}
+          stageHeightPx={typeof window !== 'undefined' ? window.innerHeight : 900}
+          theme={theme}
+          visible={certIntroPhase !== 'hidden' && !reducedMotion}
+          idleEnabled={certIntroPhase === 'done' && !reducedMotion}
+          layoutMode="vertical"
+          backgroundWords={DESKTOP_MARQUEE_WORDS}
+          initialActiveIndex={startSlideIndex}
+          onWebGLStatusChange={handleWebGLStatusChange}
+          onVelocityChange={setInteractionVelocity}
+        />
+
+        {/* Layer 2: Center column vertical drag/click hit track & stationary 4-corner viewfinder brackets */}
+        <div
+          ref={trackRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          data-curtain-phase={certIntroPhase}
+          className={`fixed inset-y-0 left-1/2 z-20 flex w-[min(620px,50vw)] -translate-x-1/2 cursor-grab select-none items-center justify-center active:cursor-grabbing ${
+            certIntroPhase !== 'done' ? 'pointer-events-none' : ''
+          }`}
+          style={{ touchAction: 'none' }}
+        >
+          <div className="relative h-full w-full">
+            {SHOWCASE_ENTRIES.map((entry, idx) => {
+              const { item } = entry;
+              const isActive = idx === activeIndex;
+              const ariaTitle = `${getAchievementText(entry.indexLabel, language)} ${entry.indexMeta} ${getAchievementText(entry.title, language)}`;
+              const itemAspect =
+                item.naturalWidth && item.naturalHeight
+                  ? `${item.naturalWidth} / ${item.naturalHeight}`
+                  : '1414 / 1000';
+              return (
+                <div
+                  key={entry.id}
+                  data-achievement-id={item.id}
+                  ref={(el) => {
+                    panelRefs.current[idx] = el;
+                    if (el && !el.style.transform) {
+                      el.style.transform = 'translate3d(-50%, -50%, 0)';
+                    }
+                  }}
+                  className="absolute left-1/2 top-1/2"
+                  style={{ width: `${panelWidthPx}px`, maxWidth: '100%' }}
+                >
+                  <div
+                    ref={(el) => {
+                      scaleRefs.current[idx] = el;
+                    }}
+                    className="relative w-full"
+                    style={{ transformOrigin: 'center center' }}
+                  >
+                    <div
+                      ref={(el) => {
+                        visualRefs.current[idx] = el;
+                      }}
+                      className="relative w-full border-0 bg-transparent shadow-none outline-none"
+                      style={{ aspectRatio: itemAspect }}
+                    >
+                      <div
+                        ref={(el) => {
+                          plateVisualRefs.current[idx] = el;
+                        }}
+                        className="w-full scale-[0.945] transform-gpu"
+                      >
+                        <CertificatePlate
+                          item={item}
+                          language={language}
+                          theme={theme}
+                          isActive={isActive}
+                        />
+                      </div>
+                      {isActive ? (
+                        <Link
+                          to={item.route}
+                          draggable={false}
+                          onClick={createLinkClickHandler(item.route, {
+                            onBeforeNavigate: (event) => {
+                              if (didDragRef.current) {
+                                event.preventDefault();
+                                return false;
+                              }
+                              return true;
+                            },
+                          })}
+                          aria-label={`${ariaTitle} ${getAchievementText(item.ctaLabel, language)}`}
+                          className={`absolute inset-0 z-10 block cursor-pointer focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#111111]' : 'focus-visible:outline-[#F2F2F2]'}`}
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (didDragRef.current) return;
+                            navigateToIndex(idx, {
+                              duration: MANUAL_TRANSITION_SEC,
+                              ease: 'power3.out',
+                            });
+                          }}
+                          aria-label={ariaTitle}
+                          className={`absolute inset-0 z-10 block w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-[1.5px] focus-visible:outline-offset-8 ${isLight ? 'focus-visible:outline-[#111111]' : 'focus-visible:outline-[#F2F2F2]'}`}
+                        />
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Invisible measurement anchor matching center card width & aspect ratio */}
+          <div
+            ref={setFrameAnchorNode}
+            aria-hidden="true"
+            className="pointer-events-none fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+            style={{ width: `${panelWidthPx}px` }}
+          >
+            <div className="w-full" style={{ aspectRatio: `${activeFrameGeo.aspectRatio}` }} />
+          </div>
+
+          {/* Stationary 4-corner viewfinder brackets + subtle flanking index/year micro-labels */}
+          <div
+            className={`pointer-events-none fixed left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 ${
+              frameOverlayActive ? 'invisible' : ''
+            }`}
+            style={{ width: `${panelWidthPx}px`, aspectRatio: `${activeFrameGeo.aspectRatio}` }}
+          >
+            <StationaryCornerFrame
+              theme={theme}
+              widthPx={panelWidthPx}
+              aspectRatio={activeItem.aspectRatio}
+              offsetPxOverride={3}
+            />
+            {/* Outer Top-Left role/focus micro-label */}
+            <span
+              className={`type-meta pointer-events-none absolute right-[calc(100%+14px)] top-0 hidden whitespace-nowrap text-right font-mono text-[10px] font-normal uppercase leading-none tracking-[0.08em] lg:inline-block ${sideMetaColor}`}
+            >
+              {getAchievementText(activeEntry.outerMetaTopLeft, language)}
+            </span>
+            {/* Outer Bottom-Right field/domain micro-label */}
+            <span
+              className={`type-meta pointer-events-none absolute bottom-0 left-[calc(100%+14px)] hidden whitespace-nowrap text-left font-mono text-[10px] font-normal uppercase leading-none tracking-[0.08em] lg:inline-block ${sideMetaColor}`}
+            >
+              {getAchievementText(activeEntry.outerMetaBottomRight, language)}
+            </span>
+            {/* Mid-flank archive counter & year/status */}
+            <span
+              className={`type-meta pointer-events-none absolute right-[calc(100%+20px)] top-1/2 hidden -translate-y-1/2 whitespace-nowrap font-mono text-[10px] font-normal leading-none tracking-[0.08em] tabular-nums xl:right-[calc(100%+28px)] lg:inline-block ${isLight ? 'text-[#1F1F1F]' : 'text-[#D8D8D8]'}`}
+            >
+              {desktopCounterLabel}
+            </span>
+            <span
+              className={`type-meta pointer-events-none absolute left-[calc(100%+20px)] top-1/2 hidden -translate-y-1/2 whitespace-nowrap text-left font-mono text-[10px] font-normal uppercase leading-none tracking-[0.08em] xl:left-[calc(100%+28px)] lg:inline-block ${isLight ? 'text-[#1F1F1F]' : 'text-[#D8D8D8]'}`}
+            >
+              {activeEntry.indexMeta}
+            </span>
+          </div>
+        </div>
+
+        {/* Layer 3A: Bottom-Left Category Index + Barcode Progress Bar */}
+        <div
+          className="fixed z-30 w-[225px] xl:w-[275px]"
+          style={{
+            left: 'var(--page-gutter-left)',
+            bottom: 'var(--global-footer-clearance)',
+          }}
+        >
+          {renderEditorialIndex()}
+        </div>
+
+        {/* Layer 3B: Bottom-Right Active Certificate Description (aligned vertically with bottom-left index) */}
+        <div
+          className="fixed z-30 w-[250px] text-left xl:w-[390px] 2xl:w-[420px]"
+          style={{
+            right: 'var(--page-gutter-right)',
+            bottom: 'var(--global-footer-clearance)',
+          }}
+        >
+          {renderCaption(`type-cert-desc max-w-full !text-[12px] !leading-[1.48] transition-colors duration-500 xl:!text-[13.5px] xl:!leading-[1.45] ${mutedText}`)}
+          <div
+            className={`type-meta mt-2.5 text-[10px] font-normal uppercase leading-none tracking-[0.08em] ${sideMetaColor}`}
+          >
+            {language === 'id' ? 'ARSIP PILIHAN.' : 'SELECTED ARCHIVE.'}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // Mobile & Tablet (< 1024px): existing horizontal layout preserved verbatim
   return (
     <section
+      key="horizontal-mobile"
       ref={stageRef}
       aria-roledescription="carousel"
       aria-label={language === 'id' ? 'Showcase Pencapaian' : 'Achievement Showcase'}
@@ -2114,6 +2475,7 @@ export function CertificateGallery({
             theme={theme}
             visible={certIntroPhase !== 'hidden' && !reducedMotion}
             idleEnabled={certIntroPhase === 'done' && !reducedMotion}
+            layoutMode="horizontal"
             initialActiveIndex={startSlideIndex}
             onWebGLStatusChange={handleWebGLStatusChange}
             onVelocityChange={setInteractionVelocity}
